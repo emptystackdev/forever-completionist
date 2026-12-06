@@ -16,6 +16,12 @@ Upgrading from the old addon folder? See [moving or resetting settings](addon/Fo
 
 The map icon in the header jumps to your current zone from any view. The **Progress** tab covers your character, and **Missing** lists unfinished quests across zones. Enable **Hide completed** to hide 100% categories in Progress. The bracketed number on a quest row and card is the quest’s level.
 
+## Legacy exploration
+
+Open an **Explore** challenge in the game's Legacy panel. Click the pin beside an undiscovered area to show its location on the map. The game supplies the discovery status for the current character.
+
+Coordinates are adapted from [OpenMap](https://github.com/openmap-world/openmap) and matched against Forever's exploration criteria from the [client tables](https://wago.tools/db2/Criteria?build=1.60.1.71309). The addon includes the [OpenMap MIT notice](addon/ForeverCompletionist/Licenses/OpenMap-MIT.txt). To update the data, run `python addon/build_exploration.py PATH_TO_OPENMAP_EXPLORE_LUA PATH_TO_DB2_CSVS`.
+
 ## Library books
 
 Open **Books** or **`/fc books`** for the Forever library catalog. Search by title or item ID and filter the results to missing books or your current zone. Book cards show pickup spots, specific directions where available, and the turn-in for your faction. The list reads completed book quests and items currently in your bags or bank. The world map and minimap show missing books by default and remove a book's pins when you pick it up. Use **Map icons** to show all known locations or hide the icons. Minimap icons appear when you are close to a book and follow the current zoom and rotation. Clicking an icon opens the book card. TomTom is optional. The disputed Feralas location is labelled on its card.

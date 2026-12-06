@@ -30,4 +30,6 @@ DungeonRunStages.lua
 DungeonGuide.lua
 QuestProgress.lua
 UI.lua
+ExplorationData.lua
+LegacyExploration.lua
 Main.lua
