@@ -2,6 +2,7 @@ local addonName, KH = ...
 local L = KH.Locale.Text
 local UI = {}
 KH.UI = UI
+UI.MIN_SCALE, UI.MAX_SCALE = .6, 1.5
 local Skin = KH.Skin
 local ROWS = 10
 local ZONE_QUEST_ROWS, GLOBAL_QUEST_ROWS, BOOK_ROWS = 8, 12, 12
@@ -542,6 +543,65 @@ function UI.RenderQuestList()
         or L("quest.none_remaining"))
 end
 
+local function savePosition(frame)
+    local point, _, relativePoint, x, y = frame:GetPoint()
+    KH.settings.position = {point = point, relativePoint = relativePoint, x = x, y = y}
+end
+
+local function createScaleGrip(frame)
+    local grip = CreateFrame("Button", nil, frame)
+    grip:SetSize(24, 24)
+    grip:SetPoint("BOTTOMRIGHT", -5, 5)
+    grip:EnableMouse(true)
+    local texture = grip:CreateTexture(nil, "ARTWORK")
+    texture:SetTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    texture:SetVertexColor(.75, .54, .29)
+    texture:SetAllPoints()
+    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    grip:SetScript("OnEnter", function(self) UI.ShowTooltip(self, L("panel.resize"), {}) end)
+    grip:SetScript("OnLeave", UI.HideTooltip)
+
+    local resizing
+    local function stop()
+        if not resizing then return end
+        resizing = false
+        grip:SetScript("OnUpdate", nil)
+        savePosition(frame)
+    end
+
+    grip:SetScript("OnMouseDown", function(_, button)
+        if button ~= "LeftButton" then return end
+        local left, top = frame:GetLeft(), frame:GetTop()
+        if not left or not top then return end
+        UI.HideTooltip()
+        local startScale = KH.settings.scale
+        local cursorX, cursorY = GetCursorPosition()
+        local width, height = frame:GetWidth(), frame:GetHeight()
+        -- Work in UIParent units to hold the top-left corner in place as scale changes.
+        left, top = left * startScale, top * startScale
+        local maxScale = math.max(startScale, math.min(UI.MAX_SCALE, top / height,
+            (UIParent:GetWidth() - left) / width))
+        local diagonal = UIParent:GetEffectiveScale() * (width * width + height * height)
+        resizing = true
+        grip:SetScript("OnUpdate", function()
+            if not IsMouseButtonDown("LeftButton") then stop(); return end
+            local x, y = GetCursorPosition()
+            local change = ((x - cursorX) * width - (y - cursorY) * height) / diagonal
+            local scale = math.max(UI.MIN_SCALE, math.min(maxScale, startScale + change))
+            if scale == KH.settings.scale then return end
+            KH.settings.scale = scale
+            frame:SetScale(scale)
+            frame:ClearAllPoints()
+            frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left / scale, top / scale)
+        end)
+    end)
+    grip:SetScript("OnMouseUp", function(_, button)
+        if button == "LeftButton" then stop() end
+    end)
+    grip:SetScript("OnHide", stop)
+    return grip
+end
+
 function UI.Create()
     if UI.frame then return UI.frame end
     UI.loading, UI.zoneReady = true, false
@@ -568,8 +628,7 @@ function UI.Create()
     drag:SetScript("OnDragStart", function() if not KH.settings.locked then f:StartMoving() end end)
     drag:SetScript("OnDragStop", function()
         f:StopMovingOrSizing()
-        local point, _, relativePoint, x, y = f:GetPoint()
-        KH.settings.position = {point = point, relativePoint = relativePoint, x = x, y = y}
+        savePosition(f)
     end)
     UI.currentZone = button(f, L("zone.current"), INSET, HEADER_ACTION_Y, HEADER_ZONE_WIDTH,
         UI.OpenCurrentZone, "standard", 12)
@@ -703,6 +762,7 @@ function UI.Create()
     UI.foot = label(UI.details, "GameFontDisableSmall", 64, ZONE_DETAILS_TOP - FOOT_TOP, 332)
     UI.foot:SetWordWrap(false); UI.foot:SetHeight(14)
     UI.foot:SetText(L("progress.sources"))
+    UI.scaleGrip = createScaleGrip(f)
     UI.filter, UI.page = "remaining", 1
     UI.Layout()
     UI.Render()

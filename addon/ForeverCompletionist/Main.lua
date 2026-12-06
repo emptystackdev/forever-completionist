@@ -122,7 +122,7 @@ local function init()
     end
     local s = type(KronikaHordySettings) == "table" and KronikaHordySettings or {}
     KronikaHordySettings = s
-    s.scale = type(s.scale) == "number" and math.max(.6, math.min(1.5, s.scale)) or 1
+    s.scale = type(s.scale) == "number" and math.max(KH.UI.MIN_SCALE, math.min(KH.UI.MAX_SCALE, s.scale)) or 1
     s.expanded = s.expanded == true; s.locked = s.locked == true
     if s.view ~= "overall" and s.view ~= "quests" and s.view ~= "books"
         and s.view ~= "companions" and s.view ~= "mounts" then s.view = "zone" end
@@ -179,7 +179,9 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
         KH.UI.frame:Show(); KH.Refresh(); KH.UI.MaybeOpenCompletionMode()
     elseif command == "skala" or command == "scale" then
         local n = tonumber((value:gsub(",", ".")))
-        if n and n >= .6 and n <= 1.5 then KH.settings.scale = n; KH.UI.frame:SetScale(n)
+        if n and n >= KH.UI.MIN_SCALE and n <= KH.UI.MAX_SCALE then
+            KH.settings.scale = n
+            KH.UI.frame:SetScale(n)
         else print(L("command.scale_help")) end
     elseif command == "strefa" or command == "zone" then KH.UI.OpenZones()
     elseif command == "auto" then KH.settings.zoneID = nil; KH.Refresh()

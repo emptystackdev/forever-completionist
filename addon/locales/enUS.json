@@ -686,6 +686,7 @@
     "panel.close": "Close",
     "panel.pin": "Pin",
     "panel.refresh": "Refresh",
+    "panel.resize": "Drag to change window scale",
     "panel.unpin": "Unpin",
     "progress.blocked": "Quests with a level or requirement gate still count.",
     "progress.confirmation": "The database may have gaps. Only the game confirms that a quest was turned in.",

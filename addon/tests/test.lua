@@ -1106,6 +1106,54 @@ test("the addon title, character name and shortcuts have separate header lines",
     assert(zone.y + zone.h < tab.y)
 end)
 
+test("dragging the scale grip keeps its anchor, fits the screen and saves on release", function()
+    local addon, login = freshSession({scale = .8, locked = true})
+    login("PLAYER_LOGIN")
+    local frame, grip = addon.UI.frame, addon.UI.scaleGrip
+    local left, top = 300, frame:GetHeight() * 1.25
+    function frame:GetLeft() return left / self.scale end
+    function frame:GetTop() return top / self.scale end
+    local initialX, initialY = 250, 300
+    local x, y = initialX, initialY
+    local held = true
+    local oldCursor, oldButton = GetCursorPosition, IsMouseButtonDown
+    GetCursorPosition = function() return x, y end
+    IsMouseButtonDown = function(button) eq(button, "LeftButton"); return held end
+    UIParent:SetScale(.75)
+
+    grip.scripts.OnMouseDown(grip, "RightButton")
+    eq(grip.scripts.OnUpdate, nil)
+    grip.scripts.OnMouseDown(grip, "LeftButton")
+    x = initialX + frame:GetWidth() * .75 * .2
+    y = initialY - frame:GetHeight() * .75 * .2
+    grip.scripts.OnUpdate(grip)
+    assert(math.abs(frame.scale - 1) < .00001)
+    x, y = initialX + 2000, initialY - 2000
+    grip.scripts.OnUpdate(grip)
+    eq(frame.scale, 1.25)
+
+    held = false
+    grip.scripts.OnUpdate(grip)
+    eq(grip.scripts.OnUpdate, nil)
+    eq(addon.settings.scale, 1.25)
+    local position = addon.settings.position
+    eq(position.point, "TOPLEFT")
+    eq(position.relativePoint, "BOTTOMLEFT")
+    eq(position.x * frame.scale, left)
+    eq(position.y * frame.scale, top)
+
+    local reopened, reopen = freshSession(addon.settings)
+    reopen("PLAYER_LOGIN")
+    eq(reopened.UI.frame.scale, 1.25)
+    eq(reopened.settings.position, position)
+    SlashCmdList.FOREVERCOMPLETIONIST("scale 0.85")
+    eq(reopened.settings.scale, .85)
+    eq(reopened.UI.frame.scale, .85)
+
+    UIParent:SetScale(1)
+    GetCursorPosition, IsMouseButtonDown = oldCursor, oldButton
+end)
+
 test("window background fills available space at compact and expanded sizes",function()
     for _,f in ipairs({KH.UI.frame,KH.UI.picker,KH.UI.textWindow,KH.UI.questCard}) do
         local backdrop

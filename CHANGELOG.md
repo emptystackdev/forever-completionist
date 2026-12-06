@@ -1,5 +1,15 @@
 # Forever Completionist
 
+## Unreleased
+
+### English
+
+- Drag the lower-right corner to change the window scale. The addon remembers the scale for each character.
+
+### Polski
+
+- Przeciągnij prawy dolny róg, aby zmienić skalę okna. Addon zapamiętuje ją osobno dla każdej postaci.
+
 ## 0.17.0-beta.1
 
 ### English

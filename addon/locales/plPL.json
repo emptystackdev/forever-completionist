@@ -335,6 +335,7 @@
     "panel.close": "Zamknij",
     "panel.pin": "Przypnij",
     "panel.refresh": "Odśwież",
+    "panel.resize": "Przeciągnij, aby zmienić skalę okna",
     "panel.unpin": "Odblokuj",
     "progress.blocked": "Questy z wyższego poziomu i brakującymi warunkami pozostają w liczniku.",
     "progress.confirmation": "Baza może mieć braki. Ukończenie wymaga flagi gry; brak flagi nie oznacza, że zadania nigdy nie rozpoczęto.",
