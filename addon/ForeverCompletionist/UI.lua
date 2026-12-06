@@ -11,8 +11,9 @@ local GLOBAL_QUEST_TOP, ZONE_QUEST_TOP, ZONE_DETAILS_TOP = 218, 84, 288
 local PAGER_TOP, FOOT_TOP = 676, 714
 local WIDTH, INSET = 460, 36
 local CONTENT_WIDTH = WIDTH - 2 * INSET
-local HEADER_EXTRA, HEADER_ZONE_WIDTH = 28, 232
+local HEADER_EXTRA, HEADER_ZONE_WIDTH = 58, 232
 local HEADER_REPORT_X, HEADER_ACTION_Y, HEADER_ACTION_HEIGHT = WIDTH - 168, -69, 22
+local HEADER_SEARCH_Y = -100
 local FULL_HEIGHT, COMPACT_HEIGHT = 758 + HEADER_EXTRA, 324 + HEADER_EXTRA
 local COLUMN_WIDTH = (CONTENT_WIDTH - 24) / 2
 local CARD_WIDTH, CARD_HEIGHT = 584, 584
@@ -613,7 +614,7 @@ function UI.Create()
     f:SetMovable(true); f:EnableMouse(true)
     f.TitleText:SetHeight(0)
     f.TitleText:SetText(KH.displayName)
-    UI.character = label(f, "GameFontDisableSmall", INSET, -50, CONTENT_WIDTH - 186)
+    UI.character = label(f, "GameFontDisableSmall", INSET, -50, CONTENT_WIDTH)
     UI.character:SetWordWrap(false); UI.character:SetHeight(14)
     UI.character:SetText(playerName())
     f:SetScale(KH.settings.scale)
@@ -632,7 +633,6 @@ function UI.Create()
         local point, _, relativePoint, x, y = f:GetPoint()
         KH.settings.position = {point = point, relativePoint = relativePoint, x = x, y = y}
     end)
-    local searchWidth = 175
     local function searchQuests(query)
         query = query:match("^%s*(.-)%s*$")
         UI.globalQuery, UI.globalSearchPage = query ~= "" and query or nil, 1
@@ -641,11 +641,10 @@ function UI.Create()
         UI.Layout()
         UI.RenderQuestList()
     end
-    UI.globalSearch = edit(f, WIDTH - INSET - searchWidth, -43, searchWidth, L("quest.global_search"), searchQuests)
-    UI.globalSearch:SetHeight(22)
+    UI.globalSearch = edit(f, INSET, HEADER_SEARCH_Y, CONTENT_WIDTH, L("quest.global_search"), searchQuests)
     UI.globalSearch:SetTextInsets(24, 23, 0, 0)
     rowIcon(UI.globalSearch, "search", 14, 6)
-    UI.globalSearchHint = label(UI.globalSearch, "GameFontDisableSmall", 24, -4, searchWidth - 30)
+    UI.globalSearchHint = label(UI.globalSearch, "GameFontDisableSmall", 24, -4, CONTENT_WIDTH - 30)
     UI.globalSearchHint:SetWordWrap(false)
     UI.globalSearchHint:SetText(L("quest.global_search"))
     local function clearSearch()
@@ -654,7 +653,7 @@ function UI.Create()
         searchQuests("")
     end
     UI.globalSearch:SetScript("OnEscapePressed", clearSearch)
-    UI.clearGlobalSearch = button(UI.globalSearch, "×", searchWidth - 23, 0, 22, clearSearch, "quiet")
+    UI.clearGlobalSearch = button(UI.globalSearch, "×", CONTENT_WIDTH - 23, 0, 22, clearSearch, "quiet")
     UI.clearGlobalSearch:SetHeight(22)
     UI.clearGlobalSearch:Hide()
     UI.currentZone = button(f, L("zone.current"), INSET, HEADER_ACTION_Y, HEADER_ZONE_WIDTH,
