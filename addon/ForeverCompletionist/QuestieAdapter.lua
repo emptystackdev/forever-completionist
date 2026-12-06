@@ -24,6 +24,8 @@ local valorQuestStarters = {
     [79363] = {nil, nil, {281145}}, -- Silvia's Sword
 }
 local valorQuestFinisher = {{268}} -- Sirra Von'Indi
+-- QuestieDB's race mask can expose this Alliance repeatable to Horde.
+local applejackStill = 91736
 -- These Riverglades quest records have no ZoneOrSort in QuestieDB 1.1.7.
 -- The zone index fallback can omit their IDs, even if the quests are done.
 local riverglades = 16591
@@ -111,7 +113,7 @@ end
 local function questNameForCharacter(id)
     local name = query(id, "name")
     if type(name) ~= "string" or name == "" then return nil end
-    if valorQuestStarters[id] then
+    if valorQuestStarters[id] or id == applejackStill then
         if call(UnitFactionGroup, "player") == "Alliance" then return name end
         return nil, "WRONG_RACE"
     end

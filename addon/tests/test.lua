@@ -283,6 +283,28 @@ test("adapter uses live flags and class/race filtering without changing database
     assert(zoneMap[17][5]);eq(data[1].completed,nil)
 end)
 
+test("Applejack Still is an Alliance repeatable even when the database marks it available to Horde", function()
+    local id = 91736
+    local oldFaction, oldRepeatable = UnitFactionGroup, qdb.IsRepeatable
+    local faction = "Horde"
+    UnitFactionGroup = function() return faction end
+    qdb.IsRepeatable = function(questID) return questID == id or oldRepeatable(questID) end
+    data[id] = {name = "Applejack Still", zoneOrSort = 12, questLevel = 1}
+
+    local snapshot = KH.Adapter.Snapshot()
+    local card = KH.Adapter.CardQuest(id, snapshot)
+    eq(card.status, "excluded")
+    eq(card.reason, "WRONG_RACE")
+    faction = "Alliance"
+    local summary = KH.Core.Summarize({KH.Adapter.ReadQuest(id, snapshot)})
+    eq(summary.total, 0)
+    eq(summary.repeatable, 1)
+    eq(#KH.Core.Filter(summary, "remaining"), 0)
+    eq(KH.Core.Filter(summary, "extra")[1].id, id)
+
+    data[id], UnitFactionGroup, qdb.IsRepeatable = nil, oldFaction, oldRepeatable
+end)
+
 test("Valor weapon quests count only for Alliance despite the obsolete QuestieDB masks",function()
     local area, grant, silvia = 10, 79362, 79363
     local horde = {[area] = {[6] = true, [grant] = true, [silvia] = true}}
