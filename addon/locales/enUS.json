@@ -722,6 +722,7 @@
     "progress.incomplete_suffix": " · incomplete data",
     "progress.no_database_quests": "No quests in the database",
     "progress.no_main": "No main quests",
+    "progress.no_character_quests": "No quests for this character",
     "progress.no_main_database": "No main quests in the database",
     "progress.percent": "%d / %d quests — %d%%",
     "progress.scope": "Tracks quests listed in the database. Exploration and achievements have separate progress.",

@@ -628,6 +628,34 @@ test("other game flavors are rejected",function()
     Questie.IsForever=false;eq(KH.Adapter.Ready(),false);Questie.IsForever=true
 end)
 
+test("zones without quests are absent from browsing, while repeatables and dungeon guides remain", function()
+    local getZones, repeatable = zoneDB.GetZonesWithQuests, qdb.IsRepeatable
+    zoneDB.GetZonesWithQuests = function()
+        return {[12] = {[5] = true}, [14] = {[6] = true}, [2717] = {}}
+    end
+    qdb.IsRepeatable = function(id) return id == 6 or repeatable(id) end
+    local isolated = {Core = KH.Core, Locale = KH.Locale}
+    assert(loadfile(ADDON_PATH.."QuestieAdapter.lua"))("ForeverCompletionist", isolated)
+    local adapter = isolated.Adapter
+
+    local function verify(list)
+        local found = {}
+        for _, zone in ipairs(list) do found[zone.id] = true end
+        eq(found[12], nil)
+        eq(found[14], true)
+        eq(found[2717], true)
+    end
+    verify(adapter.ZoneList())
+    local overall
+    adapter.ScanOverallAsync(function(summary, err) assert(not err); overall = summary end)
+    drain()
+    eq(#overall.zones, 2)
+    verify(adapter.ZoneList(overall))
+    eq(adapter.Scan(12).total, 0)
+    eq(adapter.Scan(14).repeatable, 1)
+    zoneDB.GetZonesWithQuests, qdb.IsRepeatable = getZones, repeatable
+end)
+
 test("overall scan counts each quest once across all zones using the same exclusions",function()
     local summary
     KH.Adapter.ScanOverallAsync(function(s,err)assert(not err);summary=s end)
@@ -1724,6 +1752,8 @@ test("header shortcut, collection tabs, and book controls fit without overlap", 
     local groups = {{ui.currentZone, ui.bugReport, ui.modeButton, ui.language}, ui.viewTabs,
         ui.collectionTabs, ui.bookMapTabs, ui.bookTabs}
     local questSearch = bounds(ui.globalSearch, ui.frame)
+    eq(ui.globalSearchHint:GetPoint(), "CENTER")
+    eq(ui.globalSearchHint.justifyH, "CENTER")
     local shortcut = bounds(ui.currentZone, ui.frame)
     local questListSearch = bounds(ui.bookSearch, ui.frame)
     eq(questSearch.x, shortcut.x)

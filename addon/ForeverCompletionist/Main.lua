@@ -78,7 +78,13 @@ function KH.Refresh(forceOverall)
     if not ok then
         KH.lastError = tostring(summary)
         KH.UI.Error(L("loading.questie_error"))
-    elseif summary then KH.UI.Update(summary)
+    elseif summary then
+        if KH.settings.zoneID and #summary.rows == 0 and not KH.Adapter.IsDungeon(zoneID) then
+            KH.settings.zoneID = nil
+            KH.Refresh()
+        else
+            KH.UI.Update(summary)
+        end
     else KH.UI.Error(message) end
 end
 

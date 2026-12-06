@@ -223,11 +223,24 @@ function A.Index()
     return index
 end
 
-function A.ZoneList()
-    local map, err = A.Index()
-    if not map then return nil, err end
+function A.ZoneList(overall)
     local list = {}
-    for id in pairs(map) do table.insert(list, {id = id, name = A.ZoneName(id)}) end
+    if overall and overall.zones then
+        for _, zone in ipairs(overall.zones) do list[#list + 1] = {id = zone.zoneID, name = zone.zoneName} end
+    else
+        local map, err = A.Index()
+        if not map then return nil, err end
+        for id, quests in pairs(map) do
+            local hasQuest = false
+            for questID in pairs(quests) do
+                if questNameForCharacter(questID) and not unavailableQuests[questID] then
+                    hasQuest = true
+                    break
+                end
+            end
+            if hasQuest or A.IsDungeon(id) then list[#list + 1] = {id = id, name = A.ZoneName(id)} end
+        end
+    end
     table.sort(list, function(a, b) return a.name < b.name end)
     return list
 end
@@ -491,13 +504,15 @@ function A.ScanOverallAsync(callback)
                 for questID in pairs(map[id]) do
                     if byID[questID] then table.insert(areaQuests, byID[questID]) end
                 end
-                local s = KH.Core.Summarize(areaQuests)
                 local meta = metadata[id]
-                s.zoneID, s.zoneName = id, meta and meta.name or A.ZoneName(id)
-                s.category = meta and meta.group or "other"
-                s.rows = nil -- detail view reads its own current snapshot on demand
-                s.loaded = snapshot.loaded
-                table.insert(overall.zones, s)
+                if #areaQuests > 0 or (meta and meta.group == "dungeons") then
+                    local s = KH.Core.Summarize(areaQuests)
+                    s.zoneID, s.zoneName = id, meta and meta.name or A.ZoneName(id)
+                    s.category = meta and meta.group or "other"
+                    s.rows = nil -- detail view reads its own current snapshot on demand
+                    s.loaded = snapshot.loaded
+                    table.insert(overall.zones, s)
+                end
             end
             areaCursor = last + 1
         end)

@@ -644,7 +644,11 @@ function UI.Create()
     UI.globalSearch = edit(f, INSET, HEADER_SEARCH_Y, CONTENT_WIDTH, L("quest.global_search"), searchQuests)
     UI.globalSearch:SetTextInsets(24, 23, 0, 0)
     rowIcon(UI.globalSearch, "search", 14, 6)
-    UI.globalSearchHint = label(UI.globalSearch, "GameFontDisableSmall", 24, -4, CONTENT_WIDTH - 30)
+    UI.globalSearchHint = label(UI.globalSearch, "GameFontDisableSmall", 0, 0, CONTENT_WIDTH - 48)
+    UI.globalSearchHint:ClearAllPoints()
+    UI.globalSearchHint:SetPoint("CENTER")
+    UI.globalSearchHint:SetJustifyH("CENTER")
+    UI.globalSearchHint:SetJustifyV("MIDDLE")
     UI.globalSearchHint:SetWordWrap(false)
     UI.globalSearchHint:SetText(L("quest.global_search"))
     local function clearSearch()
@@ -920,7 +924,8 @@ function UI.Render()
         UI.extras:SetText(UI.loadingMessage)
     elseif s then
         UI.zone:SetText(s.zoneName .. (KH.settings.zoneID and "" or L("zone.current_suffix")))
-        local progress = s.percent and string.format(L("progress.percent"), s.done, s.total, math.floor(s.percent)) or L("progress.no_main_database")
+        local progress = s.percent and string.format(L("progress.percent"), s.done, s.total, math.floor(s.percent))
+            or L(#s.rows == 0 and "progress.no_character_quests" or "progress.no_main_database")
         UI.progress:SetText(progress)
         UI.bar:SetValue(s.percent and s.percent / 100 or 0)
         Skin.Progress(UI.bar, s.percent == 100)
@@ -948,7 +953,7 @@ end
 
 function UI.OpenZones()
     if not UI.zoneReady or UI.loading then return end
-    local list, err = KH.Adapter.ZoneList()
+    local list, err = KH.Adapter.ZoneList(UI.overallSummary)
     if not list then UI.Error(err); return end
     if not UI.picker then
         local f = Skin.Frame("ForeverCompletionistZonePicker", UIParent)
