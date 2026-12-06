@@ -647,6 +647,7 @@ assert(loadfile(ADDON_PATH.."CompanionData.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Companions.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."MountData.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Mounts.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."Toys.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."DungeonRunStages.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."DungeonGuide.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."QuestProgress.lua"))("ForeverCompletionist",KH)
@@ -1699,7 +1700,9 @@ test("header shortcut, collection tabs, and book controls fit without overlap", 
     local oldView = KH.settings.view
     ui.ShowView("books")
     local groups = {{ui.currentZone, ui.bugReport, ui.modeButton, ui.language}, ui.viewTabs,
-        ui.bookMapTabs, ui.bookTabs}
+        {ui.character, ui.globalSearch}, ui.collectionTabs, ui.bookMapTabs, ui.bookTabs}
+    local questSearch = bounds(ui.globalSearch, ui.frame)
+    assert(questSearch.y + questSearch.h < bounds(ui.currentZone, ui.frame).y)
     local shortcutY = bounds(ui.currentZone, ui.frame).y
     for _, widget in ipairs(groups[1]) do eq(bounds(widget, ui.frame).y, shortcutY) end
     for _, group in ipairs(groups) do
@@ -1738,8 +1741,8 @@ test("full navigation and filter captions fit in English and Polish", function()
         local instance, login = freshSession({})
         login("PLAYER_LOGIN")
         local ui = instance.UI
-        for _, group in ipairs({ui.viewTabs, ui.overviewTabs, ui.tabs, ui.questTabs, ui.bookMapTabs, ui.bookTabs,
-            ui.collections.mounts.scopeTabs, ui.collections.companions.scopeTabs}) do
+        for _, group in ipairs({ui.viewTabs, ui.collectionTabs, ui.overviewTabs, ui.tabs, ui.questTabs, ui.bookMapTabs, ui.bookTabs,
+            ui.collections.mounts.scopeTabs, ui.collections.companions.scopeTabs, ui.collections.toys.scopeTabs}) do
             local edge = 0
             for _, tab in ipairs(group) do
                 local rect = bounds(tab, ui.frame)
@@ -1832,6 +1835,98 @@ test("global quest list sorts confirmed gaps by level and filters quests that ca
     ui.UpdateOverall(KH.Core.Summarize(entries))
     eq(ui.questRows[1].shown,false);eq(ui.questEmpty.text,"Brak dopasowań.")
     ui.ShowView("zone")
+end)
+
+test("header search includes completed quests outside the current zone without changing view settings", function()
+    local ui = KH.UI
+    local previousZone, previousExpanded = KH.settings.zoneID, KH.settings.expanded
+    ui.UpdateOverall(KH.Core.Summarize({
+        quest(301, false, "LEVEL_TOO_LOW", {name = "The Needle Again", level = 4}),
+        quest(302, true, "AVAILABLE", {name = "Needle", level = 9, zoneOrSort = 14}),
+        quest(303, false, "AVAILABLE", {name = "Needle Supply", level = 3, active = true}),
+        quest(304, false, "BLACKLISTED", {name = "Needle Test", level = 1}),
+    }))
+    ui.ShowView("zone")
+    KH.settings.zoneID, KH.settings.expanded = 16591, false
+    ui.Layout()
+    local collapsedHeight = ui.frame.height
+    local search = ui.globalSearch
+    local function write(query)
+        search:SetText(query)
+        search.scripts.OnTextChanged(search, true)
+    end
+    write(" needle ")
+    eq(ui.zonePanel.shown, false)
+    eq(ui.questPanel.shown, true)
+    assert(ui.frame.height > collapsedHeight)
+    eq(ui.questRows[1].quest.id, 302)
+    eq(ui.questRows[1].quest.status, "done")
+    assert(ui.questRows[1].state.text:find("Durotar", 1, true))
+    eq(ui.questRows[2].quest.id, 303)
+    eq(ui.questRows[3].quest.id, 301)
+    eq(ui.questRows[4].shown, false)
+    eq(ui.questTabs[1].shown, false)
+    eq(KH.settings.view, "zone")
+    eq(KH.settings.zoneID, 16591)
+    write("#302")
+    eq(ui.questRows[1].quest.id, 302)
+    eq(ui.questRows[2].shown, false)
+    ui.questRows[1].scripts.OnClick(ui.questRows[1])
+    eq(ui.questCard.TitleText.text, "Needle")
+    ui.questCard.previous()
+    eq(search:GetText(), "#302")
+    search.scripts.OnEscapePressed(search)
+    eq(ui.zonePanel.shown, true)
+    eq(ui.frame.height, collapsedHeight)
+    eq(search:GetText(), "")
+    assert(ui.globalSearchHint.shown)
+    KH.settings.zoneID, KH.settings.expanded = previousZone, previousExpanded
+    ui.Layout()
+end)
+
+test("collection tabs remember the last selected collection and refresh Toy Box ownership", function()
+    local oldToyBox, oldHasToy, oldFaction = C_ToyBox, PlayerHasToy, UnitFactionGroup
+    local oldAccountScope = KronikaAzerothPreferences.collectionAccountWide
+    local owned = {[289439] = true}
+    C_ToyBox = {GetToyInfo = function(id)
+        if id == 279471 then return id, "Alcaz Operative Insignia" end
+    end}
+    PlayerHasToy = function(id) return owned[id] == true end
+    UnitFactionGroup = function() return "Horde" end
+    KronikaAzerothPreferences.collectionAccountWide = false
+    local ui = KH.UI
+    local rows, counts = KH.Toys.List(true, true, "", false)
+    assert(counts.ready)
+    eq(counts.owned, 1)
+    eq(counts.target, 15)
+    eq(#rows, 14)
+    eq(#KH.Toys.List(false, false, "280740", false), 0)
+    eq(#KH.Toys.List(true, false, "276896", false), 0)
+    eq(KH.Toys.List(true, false, "276896", true)[1].faction, "Alliance")
+    eq(#KH.Toys.List(true, false, "288185", true), 0)
+    ui.ShowView("books")
+    eq(ui.collectionTabs[1].selected.shown, true)
+    ui.collectionTabs[4].scripts.OnClick(ui.collectionTabs[4])
+    eq(ui.viewTabs[4].selected.shown, true)
+    ui.ShowView("zone")
+    eq(ui.collectionNav.shown, false)
+    ui.viewTabs[4].scripts.OnClick(ui.viewTabs[4])
+    eq(KH.settings.view, "toys")
+    eq(ui.collectionTabs[4].selected.shown, true)
+    local toys = ui.collections.toys
+    toys.search:SetText("#279471")
+    toys.search.scripts.OnTextChanged(toys.search, true)
+    eq(toys.rows[1].entry.status, "missing")
+    toys.rows[1].scripts.OnClick(toys.rows[1])
+    eq(ui.questCard.TitleText.text, "Alcaz Operative Insignia")
+    assert(not ui.questCard.collectionPreview or not ui.questCard.collectionPreview.shown)
+    owned[279471] = true
+    event("TOYS_UPDATED")
+    eq(toys.rows[1].entry.status, "owned")
+    eq(ui.questCard.collection.entry.status, "owned")
+    ui.ShowView("zone")
+    KronikaAzerothPreferences.collectionAccountWide = oldAccountScope
+    C_ToyBox, PlayerHasToy, UnitFactionGroup = oldToyBox, oldHasToy, oldFaction
 end)
 
 test("details show start, objectives, item sources, turn-in and prerequisites without false coordinates",function()
@@ -2147,7 +2242,7 @@ test("books command opens list, then a localized book card with waypoint actions
     addonSlash("books")
     eq(KH.settings.view, "books")
     eq(ui.bookPanel.shown, true); eq(ui.viewTabs[4].selected.shown, true)
-    eq(ui.bookHeading.text, "Książki")
+    eq(ui.collectionTabs[1].caption.text, "Książki")
     assert(ui.bookProgress.text:find("/ 40", 1, true))
     ui.bookNext.scripts.OnClick()
     eq(ui.bookPage, 2)
