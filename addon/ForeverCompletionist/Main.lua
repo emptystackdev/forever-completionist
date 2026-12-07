@@ -78,7 +78,13 @@ function KH.Refresh(forceOverall)
     if not ok then
         KH.lastError = tostring(summary)
         KH.UI.Error(L("loading.questie_error"))
-    elseif summary then KH.UI.Update(summary)
+    elseif summary then
+        if KH.settings.zoneID and #summary.rows == 0 and not KH.Adapter.IsDungeon(zoneID) then
+            KH.settings.zoneID = nil
+            KH.Refresh()
+        else
+            KH.UI.Update(summary)
+        end
     else KH.UI.Error(message) end
 end
 
@@ -125,7 +131,7 @@ local function init()
     s.scale = type(s.scale) == "number" and math.max(KH.UI.MIN_SCALE, math.min(KH.UI.MAX_SCALE, s.scale)) or 1
     s.expanded = s.expanded == true; s.locked = s.locked == true
     if s.view ~= "overall" and s.view ~= "quests" and s.view ~= "books"
-        and s.view ~= "companions" and s.view ~= "mounts" then s.view = "zone" end
+        and s.view ~= "companions" and s.view ~= "mounts" and s.view ~= "toys" then s.view = "zone" end
     if s.view ~= "zone" then s.expanded = true end
     s.visible = s.visible ~= false
     -- Older installs saved "all" even when the player had not chosen it.
@@ -191,6 +197,7 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
     elseif command == "books" or command == "ksiazki" then KH.UI.OpenBooks()
     elseif command == "pets" or command == "kompaniony" then KH.UI.ShowCollection("companions")
     elseif command == "mounts" or command == "wierzchowce" then KH.UI.ShowCollection("mounts")
+    elseif command == "toys" or command == "zabawki" then KH.UI.ShowCollection("toys")
     elseif command == "language" or command == "jezyk" then KH.UI.OpenLanguage()
     elseif command == "debug" then print(KH.displayName .. " · " .. (KH.lastError or L("command.no_errors")))
     elseif command == "help" or command == "pomoc" then
@@ -215,6 +222,8 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         if started and KH.settings.visible then KH.UI.RefreshCollection("companions") end
     elseif event == "NEW_MOUNT_ADDED" then
         if started and KH.settings.visible then KH.UI.RefreshCollection("mounts") end
+    elseif event == "TOYS_UPDATED" then
+        if started and KH.settings.visible then KH.UI.RefreshCollection("toys") end
     elseif event == "PLAYER_ENTERING_WORLD" then
         if started then
             refreshLibrary()
@@ -243,6 +252,7 @@ eventFrame:RegisterEvent("BAG_UPDATE_DELAYED")
 eventFrame:RegisterEvent("PET_JOURNAL_LIST_UPDATE")
 eventFrame:RegisterEvent("NEW_PET_ADDED")
 eventFrame:RegisterEvent("NEW_MOUNT_ADDED")
+eventFrame:RegisterEvent("TOYS_UPDATED")
 eventFrame:RegisterEvent("BANKFRAME_OPENED")
 eventFrame:RegisterEvent("QUEST_TURNED_IN")
 eventFrame:RegisterEvent("QUEST_LOG_UPDATE")

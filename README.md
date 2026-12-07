@@ -2,7 +2,7 @@
 
 Formerly **Azeroth Quest Completionist**.
 
-Track quests, collect books and pets, and plan dungeon runs in **World of Warcraft: Forever**. Open the addon with **`/fc`**. The original **`/aqc`** command also works. The interface and dungeon guides are available in English and Polish.
+Track quests, collect books, companion pets, mounts and toys, and plan dungeon runs in **World of Warcraft: Forever**. Open the addon with **`/fc`**. The original **`/aqc`** command also works. The interface and dungeon guides are available in English and Polish.
 
 - See quests still needed for a zone’s completion with **To 100%**.
 - Open quest cards for objectives, pickup and turn-in locations, and related quests.
@@ -14,7 +14,7 @@ Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the 
 
 Upgrading from the old addon folder? See [moving or resetting settings](addon/ForeverCompletionist/README.md#moving-or-resetting-settings).
 
-The map icon in the header jumps to your current zone from any view. The **Progress** tab covers your character, and **Missing** lists unfinished quests across zones. Enable **Hide completed** to hide 100% categories in Progress. The bracketed number on a quest row and card is the quest’s level.
+Use **Search all quests** in the header to find quests across zones and dungeons by name, zone, or ID. Results include completed quests for the current character. Press Escape to return to the previous view. The map icon in the header jumps to your current zone from any view. The **Progress** tab covers your character, and **Missing** lists unfinished quests across zones. Enable **Hide completed** to hide 100% categories in Progress. The bracketed number on a quest row and card is the quest’s level.
 
 ## Legacy exploration
 
@@ -24,19 +24,19 @@ Coordinates are adapted from [OpenMap](https://github.com/openmap-world/openmap)
 
 ## Library books
 
-Open **Books** or **`/fc books`** for the Forever library catalog. Search by title or item ID and filter the results to missing books or your current zone. Book cards show pickup spots, specific directions where available, and the turn-in for your faction. The list reads completed book quests and items currently in your bags or bank. The world map and minimap show missing books by default and remove a book's pins when you pick it up. Use **Map icons** to show all known locations or hide the icons. Minimap icons appear when you are close to a book and follow the current zoom and rotation. Clicking an icon opens the book card. TomTom is optional. The disputed Feralas location is labelled on its card.
+Open **Collections → Books** or **`/fc books`** for the Forever library catalog. Search by title or item ID and filter the results to missing books or your current zone. Book cards show pickup spots, specific directions where available, and the turn-in for your faction. The list reads completed book quests and items currently in your bags or bank. The world map and minimap show missing books by default and remove a book's pins when you pick it up. Use **Map icons** to show all known locations or hide the icons. Minimap icons appear when you are close to a book and follow the current zoom and rotation. Clicking an icon opens the book card. TomTom is optional. The disputed Feralas location is labelled on its card.
 
 The catalog adapts location data from [Librarian Books Forever](https://www.curseforge.com/wow/addons/librarian-forever/files/9944606) by Nacho Roca. The package includes its [MIT notice](addon/ForeverCompletionist/Licenses/Librarian-MIT.txt).
 
 ## Collection scope
 
-**My faction** shows shared entries and sources accessible to the current faction and class. **Whole account** includes both factions and other classes. The selected scope applies to the Pets and Mounts lists and their progress bars. Each collectible counts once within that scope. Cards display faction, account ownership and any known riding requirements separately.
+**My faction** shows shared entries and sources accessible to the current faction and class. **Whole account** includes both factions and other classes. The selected scope applies to the Pets, Mounts and Toys lists and their progress bars. Each collectible counts once within that scope. Cards display faction, account ownership and any known riding requirements separately.
 
 A faction-specific pet quest is assigned to its documented faction. Pets with a tradable teaching item stay available in both views, even if a vendor or quest giver serves only one side. [Forever companion sources](https://www.wowhead.com/forever/guide/lotr-a-collectors-guide-to-wow-forever-34946)
 
 ## Companion pets
 
-Open **Pets** or **`/fc pets`** to browse companions in WoW: Forever. The list reads your account collection from the game journal. Search by pet, source, species ID or teaching item ID. Pet cards show a draggable in-game model, acquisition steps where known, and a map point where one has been verified. Pets from the original 2004 Collector’s Edition and discontinued promotions appear only when they are in your journal. Entries with unconfirmed sources are searchable in the full list. **Only missing** shows uncollected entries with a documented Forever source. The progress target includes those sources and any other pets you already own.
+Open **Collections → Pets** or **`/fc pets`** to browse companions in WoW: Forever. The list reads your account collection from the game journal. Search by pet, source, species ID or teaching item ID. Pet cards show a draggable in-game model, acquisition steps where known, and a map point where one has been verified. Pets from the original 2004 Collector’s Edition and discontinued promotions appear only when they are in your journal. Entries with unconfirmed sources are searchable in the full list. **Only missing** shows uncollected entries with a documented Forever source. The progress target includes those sources and any other pets you already own.
 
 Clear **Show paid pets** to remove pets tied to a paid pack, collector’s edition, special subscription or paid zone access from the list and collection counter. Pets you can buy with in-game gold stay in the list. Both this setting and **Hide completed** are remembered across characters.
 
@@ -44,11 +44,17 @@ Species data comes from [Forever’s BattlePetSpecies table](https://wago.tools/
 
 ## Mounts
 
-Open **Mounts** or **`/fc mounts`** to browse the Forever Mount Journal with acquisition notes in English or Polish. Search by name, source, Mount ID, spell ID or teaching item. Turn on **Only missing** for uncollected mounts with a documented source. Clear **Show paid mounts** to hide store mounts and mounts that require access to a paid zone. This preference is independent of the pet filter.
+Open **Collections → Mounts** or **`/fc mounts`** to browse the Forever Mount Journal with acquisition notes in English or Polish. Search by name, source, Mount ID, spell ID or teaching item. Turn on **Only missing** for uncollected mounts with a documented source. Clear **Show paid mounts** to hide store mounts and mounts that require access to a paid zone. This preference is independent of the pet filter.
 
 Mount cards show a rotatable model and a **Map** action for verified locations. The target includes mounts with a documented source and mounts already learned in the selected scope. The catalog labels journal entries with unconfirmed sources separately. Those entries count toward the target only if already collected.
 
 Mount IDs use the [Forever client Mount DB2](https://wago.tools/db2/Mount/csv?build=1.60.1.71309). Acquisition notes were checked against [Forever mount records](https://www.wowhead.com/forever/guide/collections/mounts-locations-appearances), [riding trainers and vendors](https://www.wowhead.com/forever/guide/unlocking-riding-skill-mounts), [Forever vendor observations](https://forever.wowfun.fyi/en/mounts/), and [Blizzard’s edition details](https://worldofwarcraft.blizzard.com/en-us/forever/).
+
+## Toys
+
+Open **Collections → Toys** or **`/fc toys`** for a reviewed Forever toy catalog. Check account ownership, search by name, source, or item ID, and open a card for acquisition notes. **Only missing** shows toys with known sources, and **Show paid toys** controls the display of toys from paid packs. Retired toys and entries with an unconfirmed source appear when already collected.
+
+Acquisition notes use [Forever collection discoveries](https://www.wowhead.com/forever/guide/lotr-a-collectors-guide-to-wow-forever-34946), the [Alcaz secret walkthrough](https://www.wowhead.com/forever/guide/alcaz-operative-disguise-toy-secret-walkthrough), the [Blackrock Depths secret walkthrough](https://www.wowhead.com/forever/guide/travelers-symbols-toy-secret-walkthrough) and [Forever Legacy rewards](https://worldofwarcraft.blizzard.com/en-gb/news/24307383/get-to-know-the-world-of-warcraft-forever-legacy-system).
 
 ## Report a bug
 

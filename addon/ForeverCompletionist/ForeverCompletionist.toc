@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Forever Completionist
 ## Notes: Czytelny postep questow strefy w WoW: Forever. Wymaga Questie.
-## Notes-enUS: Track quests, collect books, companion pets and mounts, and plan dungeon runs in WoW: Forever.
+## Notes-enUS: Track quests, collect books, companion pets, mounts and toys, and plan dungeon runs in WoW: Forever.
 ## Author: emptystackdev
 ## Version: 0.17.0-beta.1
 ## OptionalDeps: Questie, QuestieDB, TomTom, ForeverRosettaStone, ForeverDungeonJournal
@@ -26,6 +26,7 @@ CompanionData.lua
 Companions.lua
 MountData.lua
 Mounts.lua
+Toys.lua
 DungeonRunStages.lua
 DungeonGuide.lua
 QuestProgress.lua

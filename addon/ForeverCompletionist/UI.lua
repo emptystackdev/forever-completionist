@@ -12,8 +12,9 @@ local GLOBAL_QUEST_TOP, ZONE_QUEST_TOP, ZONE_DETAILS_TOP = 218, 84, 288
 local PAGER_TOP, FOOT_TOP = 676, 714
 local WIDTH, INSET = 460, 36
 local CONTENT_WIDTH = WIDTH - 2 * INSET
-local HEADER_EXTRA, HEADER_ZONE_WIDTH = 28, 232
+local HEADER_EXTRA, HEADER_ZONE_WIDTH = 58, 232
 local HEADER_REPORT_X, HEADER_ACTION_Y, HEADER_ACTION_HEIGHT = WIDTH - 168, -69, 22
+local HEADER_SEARCH_Y = -100
 local FULL_HEIGHT, COMPACT_HEIGHT = 758 + HEADER_EXTRA, 324 + HEADER_EXTRA
 local COLUMN_WIDTH = (CONTENT_WIDTH - 24) / 2
 local CARD_WIDTH, CARD_HEIGHT = 584, 584
@@ -24,9 +25,14 @@ local CARD_TITLE_SIZE, CARD_META_SIZE, COLLECTION_PREVIEW_HEIGHT = 28, 14, 225
 local QUEST_ISSUE_URL = "https://github.com/emptystackdev/forever-completionist/issues/new?template=quest-report.yml"
 local ADDON_ISSUE_URL = "https://github.com/emptystackdev/forever-completionist/issues/new?template=addon-report.yml"
 local filters = {{"remaining", "quest.remaining"}, {"ready", "quest.ready_filter"}, {"done", "quest.done_filter"}, {"extra", "quest.outside_progress"}, {"all", "quest.all"}}
-local views = {{"zone", "zone.label"}, {"overall", "overview.tab"}, {"quests", "quest.tab"}, {"books", "books.title"}, {"companions", "pets.tab"}, {"mounts", "mounts.tab"}}
-local viewLabel = {}
+local views = {{"zone", "zone.label"}, {"overall", "overview.tab"}, {"quests", "quest.tab"},
+    {"collections", "collections.tab", "books"}}
+local collectionViews = {{"books", "books.title"}, {"companions", "pets.tab"}, {"mounts", "mounts.tab"}, {"toys", "toys.tab"}}
+local viewLabel, collectionView = {}, {}
 for _, view in ipairs(views) do viewLabel[view[1]] = view[2] end
+for _, view in ipairs(collectionViews) do
+    viewLabel[view[1]], collectionView[view[1]] = view[2], true
+end
 local bookFilters = {{"all", "quest.all"}, {"missing", "books.only_missing"}, {"zone", "books.current_zone"}}
 local bookMapModes = {{false, "books.pins_hidden"}, {"missing", "books.only_missing"}, {"all", "quest.all"}}
 local questFilters = {{"all", "quest.all"}, {"now", "quest.actionable"},
@@ -263,6 +269,12 @@ function UI.OverviewList()
 end
 
 function UI.ShowView(view)
+    UI.globalQuery = nil
+    UI.globalSearch:ClearFocus()
+    UI.globalSearch:SetText("")
+    UI.globalSearchHint:Show()
+    UI.clearGlobalSearch:Hide()
+    if view == "collections" then view = UI.lastCollectionView or "books" end
     KH.settings.view = viewLabel[view] and view or "zone"
     if KH.settings.view ~= "zone" then KH.settings.expanded = true end
     UI.HideTooltip()
@@ -437,7 +449,8 @@ local function questRow(parent, y)
             if link and ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
         else
             UI.HideTooltip()
-            local source = viewLabel[KH.settings.view]
+            UI.globalSearch:ClearFocus()
+            local source = UI.globalQuery and "quest.global_results" or viewLabel[KH.settings.view]
             UI.QuestDetails(self.quest, function() UI.questCard:Hide() end, source and L(source))
         end
     end)
@@ -455,7 +468,11 @@ local function renderQuestRow(row, q, showZone, showProgress)
     local group = q.group == "optional" and L("quest.breadcrumb_suffix") or q.group == "repeatable" and L("quest.repeatable_suffix") or ""
     local reason = status == "blocked" and (KH.Locale.Reason(q.reason) or statusText) or statusText
     local zone = showZone and KH.Adapter.QuestZone(q)
-    row.state:SetText(reason .. group .. (zone and " · " .. zone or "") .. " · #" .. q.id)
+    if showZone == "search" and zone then
+        row.state:SetText(zone .. " · " .. reason .. group .. " · #" .. q.id)
+    else
+        row.state:SetText(reason .. group .. (zone and " · " .. zone or "") .. " · #" .. q.id)
+    end
 end
 
 local function remainingQuests(summary)
@@ -474,6 +491,34 @@ local function remainingQuests(summary)
         return a.id < b.id
     end)
     return result
+end
+
+local function globalQuestMatches(summary, query)
+    local lower = strlower or string.lower
+    query = lower(query)
+    local id = tonumber(query:match("^#?(%d+)$"))
+    local exact, prefix, partial, zones = {}, {}, {}, {}
+    for _, q in ipairs(summary and summary.rows or {}) do
+        if q.status ~= "excluded" and q.reason ~= "BLACKLISTED" then
+            local name = lower(q.name)
+            local matches
+            if id == q.id or not id and name == query then matches = exact
+            elseif not id then
+                local at = name:find(query, 1, true)
+                if at then matches = at == 1 and prefix or partial
+                else
+                    local area = q.zoneOrSort or 0
+                    if zones[area] == nil then zones[area] = lower(KH.Adapter.QuestZone(q) or "") end
+                    if zones[area]:find(query, 1, true) then matches = partial end
+                end
+            end
+            if matches then matches[#matches + 1] = q end
+        end
+    end
+    for _, bucket in ipairs({prefix, partial}) do
+        for _, q in ipairs(bucket) do exact[#exact + 1] = q end
+    end
+    return exact
 end
 
 function UI.CreateQuestList()
@@ -497,41 +542,58 @@ function UI.CreateQuestList()
     for i = 1, GLOBAL_QUEST_ROWS do UI.questRows[i] = questRow(f, -GLOBAL_QUEST_TOP - (i - 1) * QUEST_ROW_STEP) end
     UI.questEmpty = label(f, "GameFontHighlight", INSET + 6, -230, CONTENT_WIDTH - 12)
     UI.questPrev, UI.questNext, UI.questPages = mainPager(f, PAGER_TOP, function()
-        UI.questPage = UI.questPage - 1; UI.RenderQuestList()
+        local page = UI.globalQuery and "globalSearchPage" or "questPage"
+        UI[page] = UI[page] - 1
+        UI.RenderQuestList()
     end, function()
-        UI.questPage = UI.questPage + 1; UI.RenderQuestList()
+        local page = UI.globalQuery and "globalSearchPage" or "questPage"
+        UI[page] = UI[page] + 1
+        UI.RenderQuestList()
     end)
     UI.questFoot = label(f, "GameFontDisableSmall", 64, -FOOT_TOP, 332)
     UI.questFoot:SetText(L("quest.availability_source"))
 end
 
 function UI.RenderQuestList()
-    if not UI.questRows or KH.settings.view ~= "quests" then return end
+    local global = UI.globalQuery ~= nil
+    if not UI.questRows or (not global and KH.settings.view ~= "quests") then return end
     local summary = UI.overallSummary
-    if UI.questListSource ~= summary or not UI.questList then
-        UI.questListSource, UI.questList = summary, remainingQuests(summary)
-    end
-    local rows, query = {}, string.lower(UI.questQuery or "")
-    local filter = UI.questFilter
-    for _, q in ipairs(UI.questList) do
-        if (filter == "all" or q.status == filter or (filter == "now" and actionableStatuses[q.status]))
-            and (query == "" or string.find(string.lower(q.name), query, 1, true)
-                or string.find(tostring(q.id), query, 1, true)
-                or string.find(string.lower(KH.Adapter.QuestZone(q) or ""), query, 1, true)) then
-            table.insert(rows, q)
+    local rows, query, filter = {}, string.lower(UI.questQuery or ""), UI.questFilter
+    if global then
+        query = UI.globalQuery
+        rows = globalQuestMatches(summary, query)
+    else
+        if UI.questListSource ~= summary or not UI.questList then
+            UI.questListSource, UI.questList = summary, remainingQuests(summary)
+        end
+        for _, q in ipairs(UI.questList) do
+            if (filter == "all" or q.status == filter or (filter == "now" and actionableStatuses[q.status]))
+                and (query == "" or string.find(string.lower(q.name), query, 1, true)
+                    or string.find(tostring(q.id), query, 1, true)
+                    or string.find(string.lower(KH.Adapter.QuestZone(q) or ""), query, 1, true)) then
+                table.insert(rows, q)
+            end
         end
     end
+    local page = global and "globalSearchPage" or "questPage"
     local pages = math.max(1, math.ceil(#rows / GLOBAL_QUEST_ROWS))
-    UI.questPage = math.max(1, math.min(UI.questPage, pages))
-    local offset = (UI.questPage - 1) * GLOBAL_QUEST_ROWS
+    UI[page] = math.max(1, math.min(UI[page], pages))
+    local offset = (UI[page] - 1) * GLOBAL_QUEST_ROWS
     UI.questPages:SetText(string.format(L("pagination.range"), #rows > 0 and offset + 1 or 0,
         math.min(offset + GLOBAL_QUEST_ROWS, #rows), #rows))
-    UI.questPrev:SetEnabled(UI.questPage > 1); UI.questNext:SetEnabled(UI.questPage < pages)
+    UI.questPrev:SetEnabled(UI[page] > 1); UI.questNext:SetEnabled(UI[page] < pages)
+    UI.questOrder:SetText(L(global and "quest.global_results" or "quest.character_scope"))
+    UI.questSearch:SetShown(not global)
     for i, b in ipairs(UI.questTabs) do
         local selected = questFilters[i][1] == UI.questFilter
+        b:SetShown(not global)
         b:SetEnabled(summary ~= nil and not selected); b.selected:SetShown(selected)
     end
-    for i, row in ipairs(UI.questRows) do renderQuestRow(row, rows[offset + i], true) end
+    for i, row in ipairs(UI.questRows) do
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", INSET, -(global and 158 or GLOBAL_QUEST_TOP) - (i - 1) * QUEST_ROW_STEP)
+        renderQuestRow(row, rows[offset + i], global and "search" or true)
+    end
     UI.questEmpty:SetShown(#rows == 0)
     UI.questEmpty:SetText(UI.loading and L("loading.data") or UI.overallMessage
         or not summary and (UI.overallLoading and L("loading.first_quests") or L("loading.waiting_sentence"))
@@ -630,6 +692,33 @@ function UI.Create()
         f:StopMovingOrSizing()
         savePosition(f)
     end)
+    local function searchQuests(query)
+        query = query:match("^%s*(.-)%s*$")
+        UI.globalQuery, UI.globalSearchPage = query ~= "" and query or nil, 1
+        UI.globalSearchHint:SetShown(query == "")
+        UI.clearGlobalSearch:SetShown(query ~= "")
+        UI.Layout()
+        UI.RenderQuestList()
+    end
+    UI.globalSearch = edit(f, INSET, HEADER_SEARCH_Y, CONTENT_WIDTH, L("quest.global_search"), searchQuests)
+    UI.globalSearch:SetTextInsets(24, 23, 0, 0)
+    rowIcon(UI.globalSearch, "search", 14, 6)
+    UI.globalSearchHint = label(UI.globalSearch, "GameFontDisableSmall", 0, 0, CONTENT_WIDTH - 48)
+    UI.globalSearchHint:ClearAllPoints()
+    UI.globalSearchHint:SetPoint("CENTER")
+    UI.globalSearchHint:SetJustifyH("CENTER")
+    UI.globalSearchHint:SetJustifyV("MIDDLE")
+    UI.globalSearchHint:SetWordWrap(false)
+    UI.globalSearchHint:SetText(L("quest.global_search"))
+    local function clearSearch()
+        UI.globalSearch:SetText("")
+        UI.globalSearch:ClearFocus()
+        searchQuests("")
+    end
+    UI.globalSearch:SetScript("OnEscapePressed", clearSearch)
+    UI.clearGlobalSearch = button(UI.globalSearch, "×", CONTENT_WIDTH - 23, 0, 22, clearSearch, "quiet")
+    UI.clearGlobalSearch:SetHeight(22)
+    UI.clearGlobalSearch:Hide()
     UI.currentZone = button(f, L("zone.current"), INSET, HEADER_ACTION_Y, HEADER_ZONE_WIDTH,
         UI.OpenCurrentZone, "standard", 12)
     UI.currentZone:SetHeight(HEADER_ACTION_HEIGHT)
@@ -662,10 +751,21 @@ function UI.Create()
     for i, spec in ipairs(views) do
         local b = button(body, L(spec[2]), INSET, -80, CONTENT_WIDTH,
             function() UI.ShowView(spec[1]) end, "tab", 13)
-        buttonIcon(b, spec[1], true)
+        buttonIcon(b, spec[3] or spec[1], true)
         selectionMarker(b); UI.viewTabs[i] = b
     end
     fitTabRow(UI.viewTabs, INSET - 12, -80, CONTENT_WIDTH + 24, 19)
+    UI.collectionNav = CreateFrame("Frame", nil, body)
+    UI.collectionNav:SetPoint("TOPLEFT", 0, -112)
+    UI.collectionNav:SetSize(WIDTH, 25)
+    UI.collectionTabs = {}
+    for i, spec in ipairs(collectionViews) do
+        local b = button(UI.collectionNav, L(spec[2]), INSET, 0, CONTENT_WIDTH,
+            function() UI.ShowView(spec[1]) end, "tab", 12)
+        selectionMarker(b)
+        UI.collectionTabs[i] = b
+    end
+    fitTabRow(UI.collectionTabs, INSET, 0, CONTENT_WIDTH, 16)
     UI.zonePanel = CreateFrame("Frame", nil, body); UI.zonePanel:SetAllPoints()
     UI.overallPanel = CreateFrame("Frame", nil, body); UI.overallPanel:SetAllPoints()
     UI.questPanel = CreateFrame("Frame", nil, body); UI.questPanel:SetAllPoints()
@@ -723,7 +823,7 @@ function UI.Create()
     UI.CreateOverviewList()
     UI.CreateQuestList()
     UI.CreateBookList()
-    UI.CreateCreatureLists(body)
+    UI.CreateCollectionLists(body)
     UI.RenderOverall()
     UI.expand = button(z, L("quest.show_list"), INSET, -246, 70, function()
         KH.settings.expanded = not KH.settings.expanded; UI.Layout(); UI.Render()
@@ -774,20 +874,29 @@ end
 function UI.Layout()
     if not UI.frame then return end
     local expanded = KH.settings.expanded and not UI.loading
-    local view = KH.settings.view
-    local zone, overall, quests = view == "zone", view == "overall", view == "quests"
+    local view = UI.globalQuery and "search" or KH.settings.view
+    local zone, overall, quests = view == "zone", view == "overall", view == "quests" or view == "search"
     local books = view == "books"
-    local browsingCollection = books or UI.collections[view] ~= nil
-    UI.frame:SetHeight(KH.settings.expanded and FULL_HEIGHT or COMPACT_HEIGHT)
+    local browsingCollection = collectionView[view] == true
+    if browsingCollection then UI.lastCollectionView = view end
+    UI.collectionNav:SetShown(browsingCollection)
+    for i, tab in ipairs(UI.collectionTabs) do
+        local selected = collectionViews[i][1] == view
+        tab:SetEnabled(not selected)
+        tab.selected:SetShown(selected)
+    end
+    UI.frame:SetHeight((KH.settings.expanded or UI.globalQuery) and FULL_HEIGHT or COMPACT_HEIGHT)
     UI.zonePanel:SetShown(zone); UI.overallPanel:SetShown(overall); UI.questPanel:SetShown(quests)
     UI.bookPanel:SetShown(books)
     for key, collection in pairs(UI.collections) do collection.panel:SetShown(key == view) end
-    UI.lock:SetShown(not browsingCollection); UI.refresh:SetShown(not browsingCollection)
+    local showActions = not browsingCollection and not UI.globalQuery
+    UI.lock:SetShown(showActions); UI.refresh:SetShown(showActions)
     UI.details:SetShown(expanded and zone)
     for i, b in ipairs(UI.viewTabs) do
-        local selected = views[i][1] == view
+        local key, icon = views[i][1], views[i][3]
+        local selected = key == view or key == "collections" and browsingCollection
         b:SetEnabled(not selected); b.selected:SetShown(selected)
-        Skin.SetIcon(b.icon, views[i][1], selected)
+        Skin.SetIcon(b.icon, icon or key, selected)
     end
     UI.lock:ClearAllPoints(); UI.refresh:ClearAllPoints()
     UI.lock:SetPoint("TOPLEFT", INSET + (quests and 239 or overall and 0 or 72), quests and -116 or -246)
@@ -875,7 +984,8 @@ function UI.Render()
         UI.extras:SetText(UI.loadingMessage)
     elseif s then
         UI.zone:SetText(s.zoneName .. (KH.settings.zoneID and "" or L("zone.current_suffix")))
-        local progress = s.percent and string.format(L("progress.percent"), s.done, s.total, math.floor(s.percent)) or L("progress.no_main_database")
+        local progress = s.percent and string.format(L("progress.percent"), s.done, s.total, math.floor(s.percent))
+            or L(#s.rows == 0 and "progress.no_character_quests" or "progress.no_main_database")
         UI.progress:SetText(progress)
         UI.bar:SetValue(s.percent and s.percent / 100 or 0)
         Skin.Progress(UI.bar, s.percent == 100)
@@ -903,7 +1013,7 @@ end
 
 function UI.OpenZones()
     if not UI.zoneReady or UI.loading then return end
-    local list, err = KH.Adapter.ZoneList()
+    local list, err = KH.Adapter.ZoneList(UI.overallSummary)
     if not list then UI.Error(err); return end
     if not UI.picker then
         local f = Skin.Frame("ForeverCompletionistZonePicker", UIParent)
@@ -1182,7 +1292,7 @@ local function showCollectionScene(preview, display, sceneID)
 end
 
 local function renderCollectionPreview(card, previewData)
-    if not previewData then
+    if not previewData or not previewData.collection.provider.ModelInfo then
         if card.collectionPreview then card.collectionPreview:Hide() end
         return 0
     end
@@ -1936,8 +2046,6 @@ end
 function UI.CreateBookList()
     local panel = UI.bookPanel
     UI.bookFilter, UI.bookPage = "all", 1
-    UI.bookHeading = label(panel, "GameFontNormal", INSET, -122, CONTENT_WIDTH)
-    UI.bookHeading:SetText(L("books.title"))
     UI.bookBar = CreateFrame("StatusBar", nil, panel)
     UI.bookBar:SetSize(CONTENT_WIDTH, 18)
     UI.bookBar:SetPoint("TOPLEFT", INSET, -148)
@@ -2067,7 +2175,7 @@ local function collectionMeta(entry, includeSource)
     return meta
 end
 
-local function openCreatureEntry(collection, entry)
+local function openCollectionEntry(collection, entry)
     local sections = {}
     if collection.view == "mounts" then
         local usability = KH.Mounts.UsabilityText(entry)
@@ -2090,21 +2198,18 @@ local function openCreatureEntry(collection, entry)
 end
 
 function UI.OpenCompanion(entry)
-    openCreatureEntry(UI.collections.companions, entry)
+    openCollectionEntry(UI.collections.companions, entry)
 end
 
-local function createCreatureList(parent, view, locale, provider, paidPreference, missingPreference)
+local function createCollectionList(parent, view, locale, provider, paidPreference, missingPreference)
     local panel = CreateFrame("Frame", nil, parent)
     panel:SetAllPoints()
     local collection = {panel = panel, page = 1, rows = {}, view = view,
         locale = locale, provider = provider, paidPreference = paidPreference, missingPreference = missingPreference}
-    local heading = label(panel, "GameFontNormal", INSET, -122, 172)
-    heading:SetText(L(locale .. ".title"))
-    heading:SetWordWrap(false)
     collection.scopeTabs = {}
     local scopeLabels = {"collections.scope.faction", "collections.scope.account"}
     for index, key in ipairs(scopeLabels) do
-        local tab = button(panel, L(key), INSET + 174, -115, 100, function()
+        local tab = button(panel, L(key), INSET, -139, CONTENT_WIDTH, function()
             KronikaAzerothPreferences.collectionAccountWide = index == 2
             for _, list in pairs(UI.collections) do list.page = 1 end
             UI.RenderCollections()
@@ -2112,11 +2217,11 @@ local function createCreatureList(parent, view, locale, provider, paidPreference
         selectionMarker(tab)
         collection.scopeTabs[index] = tab
     end
-    fitTabRow(collection.scopeTabs, INSET + 174, -115, CONTENT_WIDTH - 174, 12)
+    fitTabRow(collection.scopeTabs, INSET, -139, CONTENT_WIDTH, 12)
     local bar = CreateFrame("StatusBar", nil, panel)
     collection.bar = bar
     bar:SetSize(CONTENT_WIDTH, 18)
-    bar:SetPoint("TOPLEFT", INSET, -148)
+    bar:SetPoint("TOPLEFT", INSET, -169)
     Skin.Bar(bar)
     bar:SetMinMaxValues(0, 1)
     collection.progress = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -2127,30 +2232,30 @@ local function createCreatureList(parent, view, locale, provider, paidPreference
         collection.page = 1
         UI.RenderCollections()
     end
-    collection.showPaid = preferenceCheck(panel, L(locale .. ".include_paid"), INSET, -175, 167, function(checked)
+    collection.showPaid = preferenceCheck(panel, L(locale .. ".include_paid"), INSET, -193, 167, function(checked)
         KronikaAzerothPreferences[paidPreference] = checked
         reset()
     end)
-    collection.missing = preferenceCheck(panel, L("pets.only_missing"), INSET + 209, -175, 149, function(checked)
+    collection.missing = preferenceCheck(panel, L("pets.only_missing"), INSET + 209, -193, 149, function(checked)
         KronikaAzerothPreferences[missingPreference] = checked
         reset()
     end)
-    collection.sourceCount = label(panel, "GameFontDisableSmall", INSET + 6, -209, CONTENT_WIDTH - 12)
+    collection.sourceCount = label(panel, "GameFontDisableSmall", INSET + 6, -223, CONTENT_WIDTH - 12)
     local searchHint = L(locale .. ".search")
-    collection.search = edit(panel, INSET + 6, -237, CONTENT_WIDTH - 12, searchHint, reset)
+    collection.search = edit(panel, INSET + 6, -244, CONTENT_WIDTH - 12, searchHint, reset)
     collection.searchHint = label(collection.search, "GameFontDisableSmall", 8, -4, CONTENT_WIDTH - 28)
     collection.searchHint:SetWordWrap(false)
     collection.searchHint:SetText(searchHint)
 
     for i = 1, BOOK_ROWS do
-        collection.rows[i] = collectionRow(panel, -266 - (i - 1) * 33, view, function(entry)
+        collection.rows[i] = collectionRow(panel, -273 - (i - 1) * 33, view, function(entry)
             collection.search:ClearFocus()
-            openCreatureEntry(collection, entry)
+            openCollectionEntry(collection, entry)
         end, function(entry)
             return {collectionMeta(entry, true), provider.SourceText(entry)}
         end)
     end
-    collection.empty = label(panel, "GameFontHighlight", INSET, -270, CONTENT_WIDTH)
+    collection.empty = label(panel, "GameFontHighlight", INSET, -277, CONTENT_WIDTH)
     collection.prev, collection.next, collection.pages = mainPager(panel, PAGER_TOP, function()
         collection.page = collection.page - 1
         UI.RenderCollections()
@@ -2161,11 +2266,12 @@ local function createCreatureList(parent, view, locale, provider, paidPreference
     return collection
 end
 
-function UI.CreateCreatureLists(parent)
+function UI.CreateCollectionLists(parent)
     UI.collections = {
-        companions = createCreatureList(parent, "companions", "pets", KH.Companions,
+        companions = createCollectionList(parent, "companions", "pets", KH.Companions,
             "showPaidCompanions", "onlyMissingCompanions"),
-        mounts = createCreatureList(parent, "mounts", "mounts", KH.Mounts, "showPaidMounts", "onlyMissingMounts"),
+        mounts = createCollectionList(parent, "mounts", "mounts", KH.Mounts, "showPaidMounts", "onlyMissingMounts"),
+        toys = createCollectionList(parent, "toys", "toys", KH.Toys, "showPaidToys", "onlyMissingToys"),
     }
 end
 
@@ -2197,7 +2303,7 @@ function UI.RenderCollections()
     collection.prev:SetEnabled(collection.page > 1)
     collection.next:SetEnabled(collection.page < pages)
     collection.pages:SetText(L("pagination.range", #rows > 0 and offset + 1 or 0, math.min(offset + BOOK_ROWS, #rows), #rows))
-    local waiting = (onlyMissing or collection.view == "mounts") and not counts.ready
+    local waiting = (onlyMissing or collection.view ~= "companions") and not counts.ready
     local emptyMessage = waiting and collection.locale .. ".waiting"
         or query:find("%S") and "search.no_matches" or collection.locale .. ".empty"
     collection.empty:SetText(L(emptyMessage))
@@ -2230,7 +2336,7 @@ function UI.RefreshCollection(view)
         KronikaAzerothPreferences.collectionAccountWide == true)
     for _, entry in ipairs(rows) do
         if entry.id == preview.entry.id and entry.status ~= preview.entry.status then
-            openCreatureEntry(preview.collection, entry)
+            openCollectionEntry(preview.collection, entry)
             break
         end
     end
