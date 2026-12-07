@@ -12,12 +12,13 @@ local GLOBAL_QUEST_TOP, ZONE_QUEST_TOP, ZONE_DETAILS_TOP = 218, 84, 288
 local PAGER_TOP, FOOT_TOP = 676, 714
 local WIDTH, INSET = 460, 36
 local CONTENT_WIDTH = WIDTH - 2 * INSET
-local HEADER_EXTRA, HEADER_ZONE_WIDTH = 58, 232
-local HEADER_REPORT_X, HEADER_ACTION_Y, HEADER_ACTION_HEIGHT = WIDTH - 168, -69, 22
+local HEADER_EXTRA, HEADER_ZONE_WIDTH = 58, CONTENT_WIDTH - 60
+local HEADER_SETTINGS_X = WIDTH - INSET - 24
+local HEADER_REPORT_X, HEADER_ACTION_Y, HEADER_ACTION_HEIGHT = HEADER_SETTINGS_X - 29, -69, 22
 local HEADER_SEARCH_Y = -100
 local FULL_HEIGHT, COMPACT_HEIGHT = 758 + HEADER_EXTRA, 324 + HEADER_EXTRA
 local COLUMN_WIDTH = (CONTENT_WIDTH - 24) / 2
-local CARD_WIDTH, CARD_HEIGHT = 584, 584
+local CARD_WIDTH, CARD_HEIGHT, CARD_SIDEBAR_WIDTH = 584, 584, 207
 local CARD_INSET, CARD_BOTTOM, CARD_PAGE_MARGIN = 24, 65, 15
 local CARD_PAGE_WIDTH = CARD_WIDTH - 2 * CARD_INSET - 22
 local CARD_TEXT_WIDTH = CARD_PAGE_WIDTH - 2 * CARD_PAGE_MARGIN
@@ -26,7 +27,7 @@ local QUEST_ISSUE_URL = "https://github.com/emptystackdev/forever-completionist/
 local ADDON_ISSUE_URL = "https://github.com/emptystackdev/forever-completionist/issues/new?template=addon-report.yml"
 local filters = {{"remaining", "quest.remaining"}, {"ready", "quest.ready_filter"}, {"done", "quest.done_filter"}, {"extra", "quest.outside_progress"}, {"all", "quest.all"}}
 local views = {{"zone", "zone.label"}, {"overall", "overview.tab"}, {"quests", "quest.tab"},
-    {"collections", "collections.tab", "books"}}
+    {"collections", "collections.tab", "books"}, {"dungeons", "dungeon.list", "dungeon"}}
 local collectionViews = {{"books", "books.title"}, {"companions", "pets.tab"}, {"mounts", "mounts.tab"}, {"toys", "toys.tab"}}
 local viewLabel, collectionView = {}, {}
 for _, view in ipairs(views) do viewLabel[view[1]] = view[2] end
@@ -269,6 +270,7 @@ function UI.OverviewList()
 end
 
 function UI.ShowView(view)
+    if UI.settingsPanel then UI.settingsPanel:Hide() end
     UI.globalQuery = nil
     UI.globalSearch:ClearFocus()
     UI.globalSearch:SetText("")
@@ -282,6 +284,7 @@ function UI.ShowView(view)
     if UI.search then UI.search:ClearFocus() end
     if UI.overviewSearch then UI.overviewSearch:ClearFocus() end
     if UI.questSearch then UI.questSearch:ClearFocus() end
+    if UI.dungeonSearch then UI.dungeonSearch:ClearFocus() end
     if UI.bookSearch then UI.bookSearch:ClearFocus() end
     for _, collection in pairs(UI.collections) do collection.search:ClearFocus() end
     if UI.questCard and UI.questCard:IsShown() and not UI.questCard.afterDismiss then UI.questCard:Hide() end
@@ -371,6 +374,165 @@ function UI.CreateOverviewList()
     end)
     UI.overviewFoot = label(f, "GameFontDisableSmall", 64, -FOOT_TOP, 332)
     UI.overviewFoot:SetHeight(14); UI.overviewFoot:SetWordWrap(false)
+end
+
+local function setPortrait(texture, display)
+    if not display or type(SetPortraitTextureFromCreatureDisplayID) ~= "function" then return false end
+    if texture.portraitDisplay == display then return true end
+    texture.portraitDisplay = nil
+    texture:SetTexture(nil)
+    texture:SetTexCoord(0, 1, 0, 1)
+    texture:SetVertexColor(1, 1, 1)
+    local ok = pcall(SetPortraitTextureFromCreatureDisplayID, texture, display)
+    local asset = ok and texture:GetTexture()
+    if not asset or asset == 0 or asset == "" then return false end
+    texture.portraitDisplay = display
+    return true
+end
+
+local DUNGEON_ROWS = 10
+
+function UI.CreateDungeonList()
+    local panel = UI.dungeonPanel
+    UI.dungeonHeading = label(panel, "GameFontNormal", INSET, -115, 194)
+    UI.dungeonHeading:SetFont(FONT_PATH, 16, "")
+    UI.dungeonHeading:SetText(L("dungeon.plans"))
+    UI.dungeonProgress = listLabel(panel, INSET + 198, -120, CONTENT_WIDTH - 198, true)
+    UI.dungeonProgress:SetJustifyH("RIGHT")
+
+    UI.dungeonCurrent = button(panel, "", INSET, -113, CONTENT_WIDTH - 142, function(self)
+        UI.OpenDungeonZone(self.area, "run", function() UI.questCard:Hide() end)
+    end, "primary", 12)
+    buttonIcon(UI.dungeonCurrent, "dungeon")
+    UI.dungeonCurrent:SetScript("OnEnter", function(self)
+        UI.ShowTooltip(self, L("guide.dungeon_button"), {KH.Adapter.ZoneName(self.area)})
+    end)
+    UI.dungeonCurrent:SetScript("OnLeave", UI.HideTooltip)
+    UI.dungeonStep = button(panel, L("dungeon.open_tracker"), INSET + CONTENT_WIDTH - 134, -113, 134,
+        function() UI.OpenDungeonTracker() end, "standard", 11)
+
+    UI.dungeonSearch = edit(panel, INSET, -147, CONTENT_WIDTH, L("dungeon.search"), function(value)
+        UI.dungeonQuery, UI.dungeonPage = value:match("^%s*(.-)%s*$"), 1
+        UI.RenderDungeons()
+    end)
+    UI.dungeonSearch:SetTextInsets(24, 8, 0, 0)
+    rowIcon(UI.dungeonSearch, "search", 14, 6)
+    UI.dungeonSearchHint = listLabel(UI.dungeonSearch, 24, -4, CONTENT_WIDTH - 32, true)
+    UI.dungeonSearchHint:SetText(L("dungeon.search"))
+    UI.dungeonRows = {}
+    local width = CONTENT_WIDTH
+    for i = 1, DUNGEON_ROWS do
+        local row = CreateFrame("Button", nil, panel)
+        row:SetSize(width, 43)
+        row:SetPoint("TOPLEFT", INSET, -183 - (i - 1) * 49)
+        Skin.ListRow(row)
+        local tile = CreateFrame("Frame", nil, row)
+        tile:SetSize(34, 34)
+        tile:SetPoint("LEFT", 7, 0)
+        Skin.Field(tile)
+        row.icon = rowIcon(tile, "dungeon", 18, 8)
+        row.portrait = tile:CreateTexture(nil, "ARTWORK")
+        row.portrait:SetSize(30, 30)
+        row.portrait:SetPoint("CENTER")
+        row.name = listLabel(row, 52, -5, width - 126)
+        row.name:SetFont(FONT_PATH, 13, "")
+        row.name:SetHeight(18)
+        row.percent = listLabel(row, width - 85, -6, 60)
+        row.percent:SetJustifyH("RIGHT")
+        row.quests = listLabel(row, width - 142, -24, 117, true)
+        row.quests:SetJustifyH("RIGHT")
+        row.bar = CreateFrame("StatusBar", nil, row)
+        row.bar:SetSize(width - 201, 5)
+        row.bar:SetPoint("TOPLEFT", 53, -30)
+        Skin.Bar(row.bar)
+        row.bar:SetMinMaxValues(0, 1)
+        local arrow = listLabel(row, width - 16, -12, 12)
+        arrow:SetText("›")
+        row:SetScript("OnClick", function(self)
+            local phase = KH.Adapter.CurrentDungeon() == self.area and "run" or "prepare"
+            UI.OpenDungeonZone(self.area, phase, function() UI.questCard:Hide() end)
+        end)
+        row:SetScript("OnEnter", function(self)
+            local plan = L("guide.dungeon_button")
+            UI.ShowTooltip(self, KH.Adapter.ZoneName(self.area), self.boss and {self.boss, plan} or {plan})
+        end)
+        row:SetScript("OnLeave", UI.HideTooltip)
+        UI.dungeonRows[i] = row
+    end
+    UI.dungeonEmpty = label(panel, "GameFontHighlight", INSET, -197, width)
+    UI.dungeonEmpty:SetText(L("search.no_matches"))
+    UI.dungeonPrev, UI.dungeonNext, UI.dungeonPages = mainPager(panel, 686, function()
+        UI.dungeonPage = UI.dungeonPage - 1
+        UI.RenderDungeons()
+    end, function()
+        UI.dungeonPage = UI.dungeonPage + 1
+        UI.RenderDungeons()
+    end)
+end
+
+function UI.RenderDungeons()
+    if not UI.dungeonPanel or not UI.dungeonPanel:IsShown() then return end
+    local adapter = KH.Adapter
+    local catalog, list, zones = adapter.DungeonList(), {}, {}
+    local query = (UI.dungeonQuery or ""):lower()
+    for _, dungeon in ipairs(catalog) do
+        if dungeon.name:lower():find(query, 1, true) or tostring(dungeon.id):find(query, 1, true) then
+            list[#list + 1] = dungeon
+        end
+    end
+    for _, zone in ipairs(UI.overallSummary and UI.overallSummary.zones or {}) do
+        local route = KH.DungeonRunStages[zone.zoneID]
+        if route and (not zones[route.area] or zone.zoneID == route.area) then
+            zones[route.area] = zone
+        end
+    end
+    local complete = 0
+    for _, dungeon in ipairs(catalog) do
+        if knownPercent(zones[dungeon.id]) == 100 then complete = complete + 1 end
+    end
+    UI.dungeonProgress:SetText(UI.overallSummary and L("dungeon.complete_count", complete, #catalog)
+        or L(UI.overallLoading and "loading.calculating" or "loading.no_data"))
+
+    local pages = math.max(1, math.ceil(#list / DUNGEON_ROWS))
+    UI.dungeonPage = math.max(1, math.min(UI.dungeonPage or 1, pages))
+    local first = (UI.dungeonPage - 1) * DUNGEON_ROWS
+    for i, row in ipairs(UI.dungeonRows) do
+        local entry = list[first + i]
+        row:SetShown(entry ~= nil)
+        row:SetEnabled(UI.zoneReady and not UI.loading)
+        if entry then
+            row.area = entry.id
+            local summary = zones[entry.id]
+            local percent = knownPercent(summary)
+            local complete = percent == 100
+            row.name:SetText(complete and ("|cff73cf73" .. entry.name .. "|r") or entry.name)
+            row.percent:SetText(percent and (math.floor(percent) .. "%") or "—")
+            local portrait = entry.portrait
+            row.boss = portrait and portrait.name
+            local hasPortrait = setPortrait(row.portrait, portrait and portrait.display)
+            row.portrait:SetShown(hasPortrait)
+            row.icon:SetShown(not hasPortrait)
+            Skin.SetIcon(row.icon, complete and "done" or "dungeon")
+            row.bar:SetShown(percent ~= nil)
+            row.bar:SetValue(percent and percent / 100 or 0)
+            Skin.Progress(row.bar, complete)
+            row.quests:SetText(summary and (summary.total == 0 and L("progress.no_main")
+                or L("progress.count", summary.done, summary.total)) or "")
+        end
+    end
+    UI.dungeonPrev:SetEnabled(UI.dungeonPage > 1)
+    UI.dungeonNext:SetEnabled(UI.dungeonPage < pages)
+    UI.dungeonPages:SetText(string.format(L("pagination.range"), #list > 0 and first + 1 or 0,
+        math.min(first + DUNGEON_ROWS, #list), #list))
+    UI.dungeonEmpty:SetShown(#list == 0)
+    UI.dungeonSearchHint:SetShown(UI.dungeonSearch:GetText() == "")
+    local current = adapter.CurrentDungeon()
+    UI.dungeonHeading:SetShown(not current)
+    UI.dungeonProgress:SetShown(not current)
+    UI.dungeonStep:SetShown(current ~= nil)
+    UI.dungeonCurrent:SetShown(current ~= nil)
+    UI.dungeonCurrent.area = current
+    if current then UI.dungeonCurrent:SetText(adapter.ZoneName(current) .. "  ›") end
 end
 
 function UI.RenderOverview()
@@ -610,6 +772,13 @@ local function savePosition(frame)
     KH.settings.position = {point = point, relativePoint = relativePoint, x = x, y = y}
 end
 
+function UI.SetScale(scale)
+    scale = math.max(UI.MIN_SCALE, math.min(UI.MAX_SCALE, scale))
+    KH.settings.scale = scale
+    UI.frame:SetScale(scale)
+    UI.RefreshSettings()
+end
+
 local function createScaleGrip(frame)
     local grip = CreateFrame("Button", nil, frame)
     grip:SetSize(24, 24)
@@ -629,6 +798,7 @@ local function createScaleGrip(frame)
         resizing = false
         grip:SetScript("OnUpdate", nil)
         savePosition(frame)
+        UI.RefreshSettings()
     end
 
     grip:SetScript("OnMouseDown", function(_, button)
@@ -733,17 +903,19 @@ function UI.Create()
     UI.bugReport:SetHeight(HEADER_ACTION_HEIGHT)
     UI.bugReport:SetScript("OnEnter", function(self) UI.ShowTooltip(self, L("report.quest_title"), {}) end)
     UI.bugReport:SetScript("OnLeave", UI.HideTooltip)
-    UI.language = button(f, KH.Locale.Current():sub(1, 2):upper(), WIDTH - 83, HEADER_ACTION_Y, 42,
-        function() UI.OpenLanguage() end, "quiet")
-    UI.language:SetHeight(HEADER_ACTION_HEIGHT)
-    UI.language:SetScript("OnEnter", function(self) UI.ShowTooltip(self, L("locale.title"), {L("locale.hint")}) end)
-    UI.language:SetScript("OnLeave", UI.HideTooltip)
-    UI.modeButton = button(f, L(KronikaAzerothPreferences.ultraCompletionist and "mode.active_button" or "mode.button"),
-        WIDTH - 141, HEADER_ACTION_Y, 54, function() UI.OpenCompletionMode() end, "quiet")
-    UI.modeButton:SetHeight(HEADER_ACTION_HEIGHT)
-    UI.modeButton:SetScript("OnEnter", function(self) UI.ShowTooltip(self, L("mode.title"), {L("mode.description")}) end)
-    UI.modeButton:SetScript("OnLeave", UI.HideTooltip)
-    f:SetScript("OnHide", function() if UI.completionMode then UI.completionMode:Hide() end end)
+    UI.settingsButton = button(f, "", HEADER_SETTINGS_X, HEADER_ACTION_Y, 24,
+        function() UI.ToggleSettings() end, "quiet")
+    UI.settingsButton:SetHeight(HEADER_ACTION_HEIGHT)
+    local cog = UI.settingsButton:CreateTexture(nil, "ARTWORK")
+    cog:SetSize(18, 18)
+    cog:SetPoint("CENTER")
+    cog:SetTexture("Interface\\Buttons\\UI-OptionsButton")
+    UI.settingsButton:SetScript("OnEnter", function(self) UI.ShowTooltip(self, L("settings.title"), {}) end)
+    UI.settingsButton:SetScript("OnLeave", UI.HideTooltip)
+    f:SetScript("OnHide", function()
+        if UI.settingsPanel then UI.settingsPanel:Hide() end
+        if UI.completionMode then UI.completionMode:Hide() end
+    end)
 
     local body = CreateFrame("Frame", nil, f)
     body:SetPoint("TOPLEFT", 0, -HEADER_EXTRA); body:SetPoint("BOTTOMRIGHT", 0, 0)
@@ -770,6 +942,8 @@ function UI.Create()
     UI.overallPanel = CreateFrame("Frame", nil, body); UI.overallPanel:SetAllPoints()
     UI.questPanel = CreateFrame("Frame", nil, body); UI.questPanel:SetAllPoints()
     UI.bookPanel = CreateFrame("Frame", nil, body); UI.bookPanel:SetAllPoints()
+    UI.dungeonPanel = CreateFrame("Frame", nil, body); UI.dungeonPanel:SetAllPoints()
+    UI.CreateDungeonList()
     local z, o = UI.zonePanel, UI.overallPanel
     UI.zoneHeading = label(z, "GameFontNormal", INSET, -121, 68)
     UI.zoneHeading:SetText(L("zone.label"))
@@ -888,8 +1062,9 @@ function UI.Layout()
     UI.frame:SetHeight((KH.settings.expanded or UI.globalQuery) and FULL_HEIGHT or COMPACT_HEIGHT)
     UI.zonePanel:SetShown(zone); UI.overallPanel:SetShown(overall); UI.questPanel:SetShown(quests)
     UI.bookPanel:SetShown(books)
+    UI.dungeonPanel:SetShown(view == "dungeons")
     for key, collection in pairs(UI.collections) do collection.panel:SetShown(key == view) end
-    local showActions = not browsingCollection and not UI.globalQuery
+    local showActions = not browsingCollection and not UI.globalQuery and view ~= "dungeons"
     UI.lock:SetShown(showActions); UI.refresh:SetShown(showActions)
     UI.details:SetShown(expanded and zone)
     for i, b in ipairs(UI.viewTabs) do
@@ -913,6 +1088,7 @@ function UI.RenderOverall()
     local s = UI.overallSummary
     UI.RenderOverview()
     UI.RenderQuestList()
+    UI.RenderDungeons()
     renderCounters(UI.overallStats, s)
     local percent = knownPercent(s)
     UI.overallBar:SetValue(percent and percent / 100 or 0)
@@ -1015,28 +1191,32 @@ function UI.OpenZones()
     if not UI.zoneReady or UI.loading then return end
     local list, err = KH.Adapter.ZoneList(UI.overallSummary)
     if not list then UI.Error(err); return end
+    if UI.settingsPanel then UI.settingsPanel:Hide() end
     if not UI.picker then
         local f = Skin.Frame("ForeverCompletionistZonePicker", UIParent)
         UI.picker = f
         table.insert(UISpecialFrames, "ForeverCompletionistZonePicker")
         f:SetSize(380, 514); f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:SetClampedToScreen(true)
         f.TitleText:SetText(L("zone.choose"))
-        button(f, L("zone.follow_current"), INSET, -92, 380 - 2 * INSET, function()
+        f.follow = button(f, L("zone.follow_current"), INSET, -92, 380 - 2 * INSET, function()
             KH.settings.zoneID = nil; UI.page = 1; f:Hide(); UI.ShowView("zone"); KH.Refresh()
         end)
         f.search = edit(f, INSET + 6, -126, 380 - 2 * INSET - 12, L("zone.search"), function(text) f.query = text; f.page = 1; UI.RenderZones() end)
         f.rows = {}
         for i = 1, 10 do
             f.rows[i] = button(f, "", INSET, -158 - (i - 1) * 27, 380 - 2 * INSET, function(self)
-                KH.settings.zoneID = self.zoneID; UI.page = 1; f:Hide(); UI.ShowView("zone"); KH.Refresh()
+                f:Hide()
+                KH.settings.zoneID = self.zoneID; UI.page = 1; UI.ShowView("zone"); KH.Refresh()
             end)
         end
         f.prev = button(f, "<", INSET, -436, 35, function() f.page = math.max(1, f.page - 1); UI.RenderZones() end)
         f.next = button(f, ">", 380 - INSET - 35, -436, 35, function() f.page = f.page + 1; UI.RenderZones() end)
         f.count = label(f, "GameFontHighlightSmall", INSET + 48, -443, 210)
     end
-    UI.picker.list = list; UI.picker.page = UI.picker.page or 1
-    UI.picker:Show(); UI.RenderZones()
+    local f = UI.picker
+    f.list = list
+    f.page = f.page or 1
+    f:Show(); UI.RenderZones()
 end
 
 function UI.RenderZones()
@@ -1167,11 +1347,13 @@ local function createQuestCard()
     f.scroll, f.content, f.sections, f.actions = scroll, content, {}, {}
     f.feedback = label(f, "GameFontNormalSmall", CARD_INSET, -CARD_HEIGHT + 59, CARD_WIDTH - 2 * CARD_INSET)
     f.feedback:SetWordWrap(false)
-    Skin.Divider(f, CARD_INSET, -CARD_HEIGHT + 39, CARD_WIDTH - 2 * CARD_INSET)
+    f.footerRule = Skin.Divider(f, CARD_INSET, -CARD_HEIGHT + 39, CARD_WIDTH - 2 * CARD_INSET)
     local footer = -CARD_HEIGHT + 34
-    button(f, L("copy.button"), CARD_WIDTH - CARD_INSET - 162, footer, 162, function()
+    local copy = button(f, L("copy.button"), 0, footer, 162, function()
         copyWindow(L("copy.title"), f.copyText)
     end, "quiet")
+    copy:ClearAllPoints()
+    copy:SetPoint("BOTTOMRIGHT", -CARD_INSET, 8)
     f.back = button(f, L("panel.back"), CARD_INSET, footer, 88, function() if f.previous then f.previous() end end, "quiet")
     f.report = button(f, L("report.quest_title"), CARD_INSET + 108, footer, 138, function()
         if f.quest then openQuestReport(f.quest) end
@@ -1320,14 +1502,279 @@ local function renderCollectionPreview(card, previewData)
     return COLLECTION_PREVIEW_HEIGHT + 12
 end
 
-local function showCard(title, subtitle, sections, previous, page, quest, previewData)
+local function setCardIcon(texture, icon, art)
+    texture.portraitDisplay = nil
+    Skin.SetIcon(texture, icon or "dungeon")
+    if art then
+        texture:SetTexture("Interface\\Icons\\" .. art)
+        texture:SetTexCoord(.07, .93, .07, .93)
+        texture:SetVertexColor(1, 1, 1)
+    end
+end
+
+local function cardSection(card, index, section, y)
+    local block = card.sections[index]
+    if not block then
+        local frame = CreateFrame("Frame", nil, card.content)
+        block = {
+            frame = frame,
+            title = label(frame, "GameFontNormal", 0, 0, CARD_TEXT_WIDTH, true),
+            body = label(frame, "GameFontHighlight", 0, 0, CARD_TEXT_WIDTH, true),
+        }
+        block.body:SetWordWrap(true)
+        block.body:SetSpacing(3)
+        block.body:SetJustifyV("TOP")
+        card.sections[index] = block
+    end
+
+    local frame, visual = block.frame, section.visual
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", CARD_PAGE_MARGIN, -y)
+    frame:SetWidth(CARD_TEXT_WIDTH)
+    frame:Show()
+    local x, top, hasPortrait = 0, 0, false
+    if visual and visual.display then
+        if not block.portrait then
+            block.portrait = frame:CreateTexture(nil, "ARTWORK")
+            block.portrait:SetSize(64, 64)
+            block.portrait:SetPoint("TOPRIGHT", -10, -8)
+        end
+        hasPortrait = setPortrait(block.portrait, visual.display)
+    end
+    if block.portrait then block.portrait:SetShown(hasPortrait) end
+    if visual then
+        if not block.fill then
+            block.fill, block.trim = Skin.CardPanel(frame)
+            block.icon = frame:CreateTexture(nil, "ARTWORK")
+            block.icon:SetSize(27, 27)
+            block.icon:SetPoint("TOPLEFT", 12, -11)
+            block.kicker = label(frame, "GameFontDisableSmall", 50, -9, CARD_TEXT_WIDTH - 70, true)
+            block.kicker:SetFont(FONT_PATH, 11, "")
+            block.bar = CreateFrame("StatusBar", nil, frame)
+            block.bar:SetPoint("BOTTOMLEFT", 50, 10)
+            block.bar:SetSize(CARD_TEXT_WIDTH - 62, 4)
+            block.bar:SetMinMaxValues(0, 1)
+            Skin.Bar(block.bar)
+        end
+        local color = visual.color or {.74, .54, .29}
+        block.trim:SetColorTexture(color[1], color[2], color[3])
+        block.fill:SetColorTexture(color[1] * .24, color[2] * .24, color[3] * .24)
+        setCardIcon(block.icon, visual.icon, visual.art)
+        block.icon:Show()
+        block.trim:Show()
+        block.fill:Show()
+        block.kicker:SetText(visual.kicker or "")
+        block.kicker:SetShown(visual.kicker ~= nil)
+        block.bar:SetShown(visual.progress ~= nil)
+        if visual.progress then
+            block.bar:SetValue(visual.progress)
+            Skin.Progress(block.bar, visual.progress == 1)
+        end
+        x, top = 50, visual.kicker and 24 or 11
+    elseif block.fill then
+        block.fill:Hide()
+        block.trim:Hide()
+        block.icon:Hide()
+        block.kicker:Hide()
+        block.bar:Hide()
+    end
+    local width = CARD_TEXT_WIDTH - x - (hasPortrait and 82 or visual and 12 or 0)
+    block.title:ClearAllPoints()
+    block.title:SetPoint("TOPLEFT", x, -top)
+    block.title:SetFont(FONT_PATH, visual and visual.kicker and 19 or 14, "")
+    block.title:SetWidth(width)
+    block.title:SetWordWrap(true)
+    block.title:SetHeight(0)
+    block.title:SetText(section.title or "")
+    block.title:SetShown(section.title ~= nil)
+    if section.title then top = top + math.ceil(block.title:GetStringHeight()) + 4 end
+    block.body:ClearAllPoints()
+    block.body:SetPoint("TOPLEFT", x, -top)
+    block.body:SetWidth(width)
+    block.body:SetFont(FONT_PATH, visual and 12 or 14, "")
+    block.body:SetText(section.body or "")
+    block.body:SetShown(section.body ~= nil)
+    if section.body then top = top + math.ceil(block.body:GetStringHeight()) + 3 end
+    local height = visual and math.max(48, top + (visual.progress and 21 or 10)) or top
+    if hasPortrait then height = math.max(height, 80) end
+    frame:SetHeight(math.max(1, height))
+    return height
+end
+
+local function cardActionLayout(control, action)
+    local visual = action.visual
+    if visual and not control.visualIcon then
+        control.visualIcon = rowIcon(control, visual.icon, 20, 10)
+        control.subline = label(control, "GameFontDisableSmall", 38, 0, CARD_TEXT_WIDTH - 82, true)
+        control.subline:SetFont(FONT_PATH, 11, "")
+        control.subline:SetWordWrap(true)
+        control.focusLine = control:CreateTexture(nil, "OVERLAY")
+        control.focusLine:SetPoint("TOPLEFT")
+        control.focusLine:SetPoint("BOTTOMLEFT")
+        control.focusLine:SetWidth(2)
+    end
+    control:SetText(action.label)
+    control.mapIcon:SetShown(action.map == true)
+    control.marker:SetText(visual and visual.marker or (action.map and L("map.short_button") or "›"))
+    control.caption:ClearAllPoints()
+    if not visual then
+        if control.visualIcon then
+            control.visualIcon:Hide()
+            control.subline:Hide()
+            control.focusLine:Hide()
+        end
+        control.caption:SetPoint("LEFT", 9, 0)
+        control.caption:SetWidth(CARD_TEXT_WIDTH - (action.map and 99 or 82))
+        return math.max(action.height or (action.detail and 42 or 28),
+            math.ceil(control.caption:GetStringHeight()) + 10)
+    end
+    control.visualIcon:Show()
+    setCardIcon(control.visualIcon, visual.icon, visual.art)
+    control.focusLine:SetShown(visual.color ~= nil)
+    if visual.color then control.focusLine:SetColorTexture(unpack(visual.color)) end
+    local width = CARD_TEXT_WIDTH - (visual.marker and 100 or 64)
+    control.caption:SetWidth(width)
+    if not visual.detail then
+        control.subline:Hide()
+        control.caption:SetPoint("LEFT", 38, 0)
+        return math.max(32, math.ceil(control.caption:GetStringHeight()) + 10)
+    end
+    control.caption:SetPoint("TOPLEFT", 38, -7)
+    control.subline:ClearAllPoints()
+    control.subline:SetPoint("TOPLEFT", control.caption, "BOTTOMLEFT", 0, -2)
+    control.subline:SetWidth(width)
+    control.subline:SetText(visual.detail)
+    control.subline:Show()
+    return math.max(43, math.ceil(control.caption:GetStringHeight() + control.subline:GetStringHeight()) + 16)
+end
+
+local function renderCardPortrait(card, portrait)
+    if not card.cover then
+        local tile = CreateFrame("Frame", nil, card)
+        tile:SetPoint("TOPLEFT", CARD_INSET, -13)
+        tile:SetSize(64, 64)
+        Skin.Field(tile)
+        tile.art = tile:CreateTexture(nil, "ARTWORK")
+        tile.art:SetSize(58, 58)
+        tile.art:SetPoint("CENTER")
+        card.cover = tile
+    end
+    if not setPortrait(card.cover.art, portrait and portrait.display) then setCardIcon(card.cover.art, "dungeon") end
+    card.cover:Show()
+end
+
+local function createCardSidebar(card)
+    local side = CreateFrame("Frame", nil, card)
+    side:SetWidth(CARD_SIDEBAR_WIDTH - 12)
+    Skin.Page(side)
+
+    side.title = label(side, "GameFontNormal", 12, -9, CARD_SIDEBAR_WIDTH - 36, true)
+    side.title:SetFont(FONT_PATH, 14, "")
+    side.scroll = CreateFrame("ScrollFrame", nil, side, "UIPanelScrollFrameTemplate")
+    side.scroll:SetPoint("TOPLEFT", 9, -34)
+    side.scroll.scrollBarHideable = true
+    side.content = CreateFrame("Frame", nil, side.scroll)
+    side.content:SetSize(CARD_SIDEBAR_WIDTH - 45, 1)
+    side.scroll:SetScrollChild(side.content)
+    side.rows = {}
+
+    side.action = button(side, "", 0, 0, CARD_SIDEBAR_WIDTH - 30, function(self) self.action() end, "standard", 11)
+    side.action:ClearAllPoints()
+    side.action:SetPoint("BOTTOMLEFT", 9, 9)
+    buttonIcon(side.action, "pin")
+    return side
+end
+
+local function renderCardSidebar(card, sidebar, pageTop)
+    local side = card.sidebar
+    if not sidebar then
+        if side then side:Hide() end
+        return
+    end
+    side = side or createCardSidebar(card)
+    card.sidebar = side
+    side:ClearAllPoints()
+    side:SetPoint("TOPLEFT", CARD_INSET, -pageTop)
+    side:SetHeight(CARD_HEIGHT - pageTop - CARD_BOTTOM)
+    side.title:SetText(sidebar.title)
+    local footer = sidebar.footer
+    side.action:SetShown(footer ~= nil)
+    if footer then
+        side.action.action = footer.run
+        side.action:SetText(footer.label)
+        Skin.SetIcon(side.action.icon, footer.icon or "pin")
+    end
+
+    local width = side.content:GetWidth()
+    side.scroll:SetSize(width, side:GetHeight() - (footer and 79 or 45))
+    local y = 0
+    for i, entry in ipairs(sidebar.entries) do
+        local row = side.rows[i]
+        if not row then
+            row = button(side.content, "", 0, 0, width, function(self) self.action() end, "action", 11)
+            row.active = row:CreateTexture(nil, "BACKGROUND")
+            row.active:SetColorTexture(.31, .21, .09, .82)
+            row.active:SetAllPoints()
+            row.icon = rowIcon(row, "dungeon", 15, 5)
+            row.marker = label(row, "GameFontDisableSmall", 0, 0, 34, true)
+            row.marker:ClearAllPoints()
+            row.marker:SetPoint("RIGHT", -4, 0)
+            row.marker:SetJustifyH("RIGHT")
+            row.caption:ClearAllPoints()
+            row.caption:SetJustifyH("LEFT")
+            row.caption:SetWordWrap(true)
+            side.rows[i] = row
+        end
+        local left = entry.icon and 26 or 6
+        row:SetText(entry.label)
+        row.caption:ClearAllPoints()
+        row.caption:SetPoint("LEFT", left, 0)
+        row.caption:SetWidth(width - left - (entry.marker and 38 or 4))
+        row.icon:SetShown(entry.icon ~= nil)
+        if entry.icon then Skin.SetIcon(row.icon, entry.icon, entry.selected) end
+        row.marker:SetText(entry.marker or "")
+        row.active:SetShown(entry.selected == true)
+        row:SetEnabled(entry.run ~= nil or entry.section ~= nil)
+        row.action = entry.run or function()
+            if entry.section then
+                local offset = card.sections[entry.section].offset
+                card.scroll:SetVerticalScroll(math.min(offset, card.scroll:GetVerticalScrollRange()))
+            end
+        end
+        local height = math.max(26, math.ceil(row.caption:GetStringHeight()) + 8)
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", 0, -y)
+        row:SetHeight(height)
+        row:Show()
+        y = y + height + 2
+    end
+    for i = #sidebar.entries + 1, #side.rows do side.rows[i]:Hide() end
+    side.content:SetHeight(math.max(1, y))
+    side:Show()
+    side.scroll:UpdateScrollChildRect()
+    side.scroll:SetVerticalScroll(math.min(sidebar.scroll or 0, side.scroll:GetVerticalScrollRange()))
+end
+
+local function showCard(title, subtitle, sections, previous, page, quest, previewData, navigation, presentation)
+    if UI.settingsPanel then UI.settingsPanel:Hide() end
     local f = UI.questCard or createQuestCard()
     UI.questCard = f
     f:SetFrameStrata("DIALOG")
     f.refreshLibrary, f.collection = nil, previewData
     if UI.textWindow then UI.textWindow:Hide() end
-    f:SetScale(math.min(KH.settings.scale, (UIParent:GetWidth() - 24) / CARD_WIDTH,
+    local sidebar = presentation and presentation.sidebar
+    local extra = sidebar and CARD_SIDEBAR_WIDTH or 0
+    local width = CARD_WIDTH + extra
+    local titleInset = presentation and CARD_INSET + 77 or CARD_INSET
+    f:SetWidth(width)
+    f.footerRule:SetWidth(width - 2 * CARD_INSET)
+    f:SetScale(math.min(KH.settings.scale, (UIParent:GetWidth() - 24) / width,
         (UIParent:GetHeight() - 24) / CARD_HEIGHT))
+    if presentation then renderCardPortrait(f, presentation.portrait)
+    elseif f.cover then f.cover:Hide() end
+    f.TitleText:ClearAllPoints()
+    f.TitleText:SetPoint("TOPLEFT", titleInset, -13)
+    f.TitleText:SetWidth(width - titleInset - 54)
     f.TitleText:SetFont(FONT_PATH, CARD_TITLE_SIZE, "")
     f.TitleText:SetHeight(0)
     f.TitleText:SetText(title)
@@ -1338,16 +1785,39 @@ local function showCard(title, subtitle, sections, previous, page, quest, previe
     f.TitleText:SetHeight(titleHeight + 3)
     local metaTop = 13 + titleHeight + 6
     f.meta:ClearAllPoints()
-    f.meta:SetPoint("TOPLEFT", CARD_INSET, -metaTop)
+    f.meta:SetPoint("TOPLEFT", titleInset, -metaTop)
+    f.meta:SetWidth(width - titleInset - CARD_INSET)
     f.meta:SetHeight(0)
     f.meta:SetText(subtitle)
     local metaHeight = math.ceil(f.meta:GetStringHeight())
     f.meta:SetHeight(metaHeight + 3)
-    local headerHeight = metaTop + metaHeight + 12
+    local headerHeight = math.max(metaTop + metaHeight + 12, presentation and 89 or 0)
     Skin.HeaderHeight(f, headerHeight)
     local pageTop = headerHeight + 10
+    if navigation then
+        f.navigation = f.navigation or {}
+        for i, item in ipairs(navigation) do
+            local tab = f.navigation[i]
+            if not tab then
+                tab = button(f, "", 0, 0, 1, function(self) self.action() end, "tab", 14)
+                selectionMarker(tab)
+                if item.icon then buttonIcon(tab, item.icon) end
+                f.navigation[i] = tab
+            end
+            tab.action = item.run
+            tab:SetText(item.label)
+            if tab.icon then Skin.SetIcon(tab.icon, item.icon, item.selected) end
+            tab:SetEnabled(not item.selected)
+            tab.selected:SetShown(item.selected)
+            tab:Show()
+        end
+        fitTabRow(f.navigation, CARD_INSET, -pageTop, CARD_PAGE_WIDTH + extra, 42)
+        pageTop = pageTop + 34
+    elseif f.navigation then
+        for _, tab in ipairs(f.navigation) do tab:Hide() end
+    end
     f.scroll:ClearAllPoints()
-    f.scroll:SetPoint("TOPLEFT", CARD_INSET, -pageTop)
+    f.scroll:SetPoint("TOPLEFT", CARD_INSET + extra, -pageTop)
     f.scroll:SetPoint("BOTTOMRIGHT", -CARD_INSET - 22, CARD_BOTTOM)
     f.feedback:Hide()
     f.previous = previous
@@ -1367,30 +1837,9 @@ local function showCard(title, subtitle, sections, previous, page, quest, previe
 
     local copy, y, actionIndex = {title, subtitle}, 15 + renderCollectionPreview(f, previewData), 0
     for index, section in ipairs(sections) do
-        local block = f.sections[index]
-        if not block then
-            block = {
-                title = label(f.content, "GameFontNormal", 0, 0, CARD_TEXT_WIDTH, true),
-                body = label(f.content, "GameFontHighlight", 0, 0, CARD_TEXT_WIDTH, true),
-            }
-            block.title:SetFont(FONT_PATH, 14, "")
-            block.title:SetHeight(19)
-            block.body:SetFont(FONT_PATH, 14, "")
-            block.body:SetWordWrap(true)
-            block.body:SetSpacing(4)
-            block.body:SetJustifyV("TOP")
-            f.sections[index] = block
-        end
-        block.title:ClearAllPoints()
-        block.title:SetPoint("TOPLEFT", CARD_PAGE_MARGIN, -y)
-        block.title:SetText(section.title)
-        block.title:SetShown(section.title ~= nil)
-        block.body:ClearAllPoints()
-        block.body:SetPoint("TOPLEFT", CARD_PAGE_MARGIN, -y - 21)
-        block.body:SetText(section.body or "")
-        block.body:SetShown(section.body ~= nil)
-        y = y + (section.title and 21 or 0)
-        if section.body then y = y + math.max(18, math.ceil(block.body:GetStringHeight())) + 3 end
+        local top = y
+        y = y + cardSection(f, index, section, y) + (section.visual and 4 or 0)
+        f.sections[index].offset = math.max(0, top - 15)
         if section.title or section.body then
             copy[#copy + 1] = "\n" .. (section.title or "") .. (section.body and "\n" .. section.body or "")
         end
@@ -1415,21 +1864,18 @@ local function showCard(title, subtitle, sections, previous, page, quest, previe
             end
             control:ClearAllPoints()
             control:SetPoint("TOPLEFT", CARD_PAGE_MARGIN, -y)
-            control:SetText(action.label)
-            control.caption:SetWidth(CARD_TEXT_WIDTH - (action.map and 99 or 82))
-            control.mapIcon:SetShown(action.map == true)
-            control.marker:SetText(action.map and L("map.short_button") or "›")
+            local height = cardActionLayout(control, action)
             control.action = action.run
             control:Show()
             copy[#copy + 1] = action.label
-            local height = math.max(action.height or (action.detail and 42 or 28),
-                math.ceil(control.caption:GetStringHeight()) + 10)
+            if action.visual and action.visual.detail then copy[#copy + 1] = action.visual.detail end
             control:SetHeight(height)
             y = y + height + 3
         end
         y = y + 12
     end
     for i = #sections + 1, #f.sections do
+        f.sections[i].frame:Hide()
         f.sections[i].title:Hide()
         f.sections[i].body:Hide()
     end
@@ -1437,18 +1883,104 @@ local function showCard(title, subtitle, sections, previous, page, quest, previe
         f.actions[i].action = nil
         f.actions[i]:Hide()
     end
+    if sidebar and sidebar.copy then
+        copy[#copy + 1] = "\n" .. sidebar.title
+        for _, entry in ipairs(sidebar.entries) do copy[#copy + 1] = entry.label end
+    end
     f.copyText = table.concat(copy, "\n")
     f.content:SetHeight(math.max(CARD_HEIGHT - pageTop - CARD_BOTTOM, y))
     f.scroll:UpdateScrollChildRect()
     f.scroll:SetVerticalScroll(0)
+    renderCardSidebar(f, sidebar, pageTop)
 end
 
-local function addSection(list, title, body, actions)
+local function addSection(list, title, body, actions, visual)
     if type(body) == "table" then body = table.concat(body, "\n") end
     if body == "" then body = nil end
-    if body or (actions and #actions > 0) then
-        list[#list + 1] = {title = title, body = body, actions = actions}
+    if body or visual or (actions and #actions > 0) then
+        list[#list + 1] = {title = title, body = body, actions = actions, visual = visual}
     end
+end
+
+local function setUltraCompletionist(checked)
+    local prefs = KronikaAzerothPreferences
+    local changed = (prefs.ultraCompletionist == true) ~= checked
+    prefs.ultraCompletionist = checked
+    UI.RefreshSettings()
+    if changed then
+        UI.page, UI.questPage = 1, 1
+        UI.UpdateOverall(nil)
+        KH.Refresh(true)
+    end
+end
+
+function UI.RefreshSettings()
+    local f = UI.settingsPanel
+    if not f then return end
+    f.ultra:SetChecked(KronikaAzerothPreferences.ultraCompletionist == true)
+    f.dungeon:SetChecked(KH.settings.autoDungeonPlan)
+    f.scaleValue:SetText(string.format("%d%%", math.floor(KH.settings.scale * 100 + .5)))
+    f.scaleDown:SetEnabled(KH.settings.scale > UI.MIN_SCALE)
+    f.scaleUp:SetEnabled(KH.settings.scale < UI.MAX_SCALE)
+end
+
+local function createSettingsPanel()
+    local f = Skin.Frame("ForeverCompletionistSettings", UI.frame, 51)
+    f:SetSize(354, 239)
+    f:SetPoint("TOPRIGHT", UI.settingsButton, "BOTTOMRIGHT", 0, -6)
+    f:SetFrameStrata("DIALOG")
+    f:SetClampedToScreen(true)
+    f:EnableMouse(true)
+    f.TitleText:SetText(L("settings.title"))
+    table.insert(UISpecialFrames, "ForeverCompletionistSettings")
+
+    f.ultra = preferenceCheck(f, "Ultra Completionist", 24, -61, 280, setUltraCompletionist)
+    local ultraHint = label(f, "GameFontDisableSmall", 47, -83, 282)
+    ultraHint:SetText(L("settings.ultra_hint"))
+    f.dungeon = preferenceCheck(f, L("settings.dungeon"), 24, -109, 280, KH.SetDungeonPlanAuto)
+    local dungeonHint = label(f, "GameFontDisableSmall", 47, -131, 282)
+    dungeonHint:SetText(L("settings.dungeon_hint"))
+
+    local scale = label(f, "GameFontHighlightSmall", 26, -167, 162)
+    scale:SetText(L("settings.scale"))
+    local function stepScale(step)
+        local percent = math.floor(KH.settings.scale * 100 + .5)
+        UI.SetScale((percent + step) / 100)
+    end
+    f.scaleDown = button(f, "-", 209, -160, 28, function() stepScale(-5) end, "standard", 13)
+    f.scaleUp = button(f, "+", 299, -160, 28, function() stepScale(5) end, "standard", 13)
+    f.scaleValue = label(f, "GameFontHighlightSmall", 239, -167, 58)
+    f.scaleValue:SetJustifyH("CENTER")
+
+    local language = label(f, "GameFontHighlightSmall", 26, -203, 162)
+    language:SetText(L("settings.language"))
+    local current = KH.Locale.Current()
+    for _, entry in ipairs(KH.Locale.Languages()) do
+        if entry.code == current then
+            f.language = button(f, entry.name .. "  ›", 209, -196, 118, function()
+                UI.OpenLanguage()
+            end, "standard", 11)
+            break
+        end
+    end
+    f:SetScript("OnHide", UI.HideTooltip)
+    return f
+end
+
+function UI.ToggleSettings()
+    UI.HideTooltip()
+    local f = UI.settingsPanel
+    if f and f:IsShown() then f:Hide(); return end
+    if UI.questCard and UI.questCard:IsShown() then
+        if UI.questCard.afterDismiss then return end
+        UI.questCard:Hide()
+    end
+    if UI.picker then UI.picker:Hide() end
+    UI.globalSearch:ClearFocus()
+    f = f or createSettingsPanel()
+    UI.settingsPanel = f
+    UI.RefreshSettings()
+    f:Show()
 end
 
 function UI.OpenCompletionMode()
@@ -1473,17 +2005,8 @@ function UI.OpenCompletionMode()
         description:SetWordWrap(true)
         description:SetText(L("mode.description"))
         f.save = button(f, L("mode.save"), 280, -170, 100, function()
-            local prefs = KronikaAzerothPreferences
-            local checked = f.option:GetChecked() and true or false
-            local changed = (prefs.ultraCompletionist == true) ~= checked
-            prefs.ultraCompletionist = checked
-            UI.modeButton:SetText(L(checked and "mode.active_button" or "mode.button"))
+            setUltraCompletionist(not not f.option:GetChecked())
             f:Hide()
-            if changed then
-                UI.page, UI.questPage = 1, 1
-                UI.UpdateOverall(nil)
-                KH.Refresh(true)
-            end
         end, "primary")
         f:SetScript("OnHide", function()
             local prefs = KronikaAzerothPreferences
@@ -1801,22 +2324,26 @@ function UI.OpenStory(story, previous)
     showCard(translated.title, L("lore.story_subtitle") .. (fallback and " · Polski" or ""), sections, previous)
 end
 
-local checklistPhases = {
-    {"ready", "quest.ready"},
-    {"preparation", "guide.phase_preparation"},
-    {"before", "guide.phase_before"},
-    {"outside", "guide.phase_outside"},
-    {"inside", "guide.phase_inside"},
-    {"run", "guide.phase_run"},
-    {"uncertain", "guide.phase_uncertain"},
-    {"after", "guide.phase_after"},
-    {"optional", "guide.phase_optional"},
-}
-
-local function dungeonQuestAction(q, previous, detail)
-    local status = questStatus(q)
-    if detail then status = q.status == "active" and detail or (status .. "\n" .. detail) end
-    return questAction(q, previous, nil, status, nil, true)
+local function dungeonQuestAction(q, previous, detail, row)
+    local _, status = questStatus(q)
+    local icon = status
+    local caption = q.name
+    local description = detail or L("status." .. status)
+    if row then
+        if row.complete then icon = "done"
+        elseif not row.pending then
+            icon = "blocked"
+            if q.status == "available" then description = L("guide.plan_waiting") end
+        end
+        if row.label then
+            caption = row.label
+            description = detail and row.pending and (q.name .. "\n" .. description) or q.name
+        end
+    end
+    local action = questAction(q, previous)
+    action.label = caption
+    action.visual = {icon = icon, detail = description}
+    return action
 end
 
 local function turnInSections(quests, back)
@@ -1831,66 +2358,667 @@ local function turnInSections(quests, back)
     return sections
 end
 
-function UI.OpenDungeonRun(summary, previous, wing, scrollOffset)
-    local guide = KH.DungeonGuide
-    local run = guide.Run(summary, wing)
-    local sections, wingActions = {}, {}
-    local function reopen()
-        UI.OpenDungeonRun(summary, previous, wing)
+local dungeonPhases = {
+    {"prepare", "guide.plan_prepare", "pin"},
+    {"run", "guide.plan_inside", "dungeon"},
+    {"after", "guide.plan_after", "ready"},
+}
+
+local function dungeonNotes(sections, steps, reopen)
+    for _, step in ipairs(steps) do
+        addSection(sections, step.title, step.body, step.quest and {dungeonQuestAction(step.quest, reopen)},
+            {icon = "pin"})
     end
-    if wing then
-        wingActions[1] = {label = L("guide.run_all_wings"), run = function()
-            UI.OpenDungeonRun(summary, previous)
-        end}
-    else
-        for _, name in ipairs(run.wings) do
-            wingActions[#wingActions + 1] = {label = guide.WingName(name), run = function()
-                UI.OpenDungeonRun(summary, previous, name)
-            end}
+end
+
+local function dungeonQuestList(sections, labelKey, quests, reopen, endpoint)
+    local actions = {}
+    for _, quest in ipairs(quests) do
+        local detail = endpoint and endpoint(quest)[1]
+        if quest.breadcrumb then
+            local hint = L("guide.run_breadcrumb")
+            detail = detail and (detail .. "\n" .. hint) or hint
+        end
+        actions[#actions + 1] = dungeonQuestAction(quest, reopen, detail)
+    end
+    addSection(sections, L(labelKey), nil, actions)
+end
+
+local function dungeonSectionIndex(sections, footer)
+    local entries = {}
+    for i, section in ipairs(sections) do
+        if section.title then entries[#entries + 1] = {label = section.title, section = i, icon = "pin"} end
+    end
+    return {title = L("guide.plan_sections"), entries = entries, footer = footer}
+end
+
+local function dungeonPreparation(summary, reopen)
+    local guide, adapter = KH.DungeonGuide, KH.Adapter
+    local groups, note, steps, noteTitle, tips = guide.Checklist(summary)
+    local sections = {}
+    dungeonNotes(sections, steps, reopen)
+    local entrance = waypointActions(adapter.DungeonEntrance(summary.zoneID, summary.zoneName),
+        L("guide.plan_entrance_map"))
+    if entrance then entrance[1].icon = "pin" end
+    dungeonQuestList(sections, "guide.phase_before", groups.before, reopen, adapter.QuestStart)
+    dungeonQuestList(sections, "guide.phase_preparation", groups.preparation, reopen, adapter.QuestStart)
+    dungeonQuestList(sections, "guide.phase_outside", groups.outside, reopen, adapter.QuestStart)
+    dungeonQuestList(sections, "quest.in_progress", groups.run, reopen)
+    dungeonQuestList(sections, "guide.phase_uncertain", groups.uncertain, reopen, adapter.QuestStart)
+    dungeonQuestList(sections, "guide.phase_optional", groups.optional, reopen, adapter.QuestStart)
+    if note then addSection(sections, noteTitle or L("guide.before_title"), note, nil, {icon = "report"}) end
+    for _, tip in ipairs(tips or {}) do
+        local body = L(tip[2])
+        if tip[1] == "guide.zf_mallet" then
+            local itemCount = C_Item and C_Item.GetItemCount or GetItemCount
+            local haveMallet = itemCount and (itemCount(9240) or 0) > 0
+            body = L(haveMallet and "guide.run_mallet_have" or "guide.run_mallet_group") .. "\n\n" .. body
+        end
+        addSection(sections, L(tip[1]), body)
+    end
+    local stories = {}
+    for _, story in ipairs(KH.QuestStories.byZone[summary.zoneID] or {}) do
+        stories[#stories + 1] = {label = storyTitle(story), run = function() UI.OpenStory(story, reopen) end}
+    end
+    addSection(sections, L("lore.stories"), nil, stories)
+    if #sections == 0 then addSection(sections, L("guide.plan_prepare"), L("guide.plan_prepare_empty")) end
+    return sections, dungeonSectionIndex(sections, entrance and entrance[1])
+end
+
+local function dungeonAfter(summary, reopen)
+    local groups, _, _, _, _, quests = KH.DungeonGuide.Checklist(summary)
+    local sections = turnInSections(groups.ready, reopen)
+    local rot = quests[93404]
+    if rot and rot.status == "active" then
+        for _, objective in ipairs(KH.Adapter.LiveObjectives(rot)) do
+            if objective.index == 1 and objective.done then
+                addSection(sections, "Forlorn Gardens", L("guide.plan_rot_followup"), {questAction(rot, reopen)})
+                break
+            end
         end
     end
+    dungeonQuestList(sections, "guide.phase_after", groups.after, reopen, KH.Adapter.QuestStart)
+    if #sections == 0 then addSection(sections, L("guide.plan_after"), L("guide.plan_after_empty")) end
+    return sections, dungeonSectionIndex(sections)
+end
 
-    local subtitle = L("guide.run_title")
-    if wing then subtitle = subtitle .. " / " .. guide.WingName(wing) end
-    local turnIns
-    if #run.ready > 0 then
-        turnIns = {{label = L("status.ready") .. " (" .. #run.ready .. ")", run = function()
-            showCard(summary.zoneName, L("status.ready"), turnInSections(run.ready, reopen), reopen)
-        end}}
-    end
-    addSection(sections, L("guide.run_check"), string.format(L("guide.run_summary"), run.active, #run.ready), turnIns)
+local wingColors = {
+    Orange = {.92, .57, .25},
+    Purple = {.69, .54, .89},
+    Princess = {.41, .70, .62},
+}
 
-    addSection(sections, L("guide.run_select_wing"), nil, wingActions)
-
-    for _, stage in ipairs(run.stages) do
-        local actions = {}
-        for _, row in ipairs(stage.rows) do
+local function dungeonStageSection(sections, stage, reopen, pendingOnly, labelKey)
+    local actions = {}
+    for _, row in ipairs(stage.rows) do
+        if not pendingOnly or row.pending then
             local quest, detail = row.quest, row.detail
-            if not detail and quest.status ~= "active" and quest.status ~= "ready" then
+            if not detail and quest.status == "available" then
                 detail = KH.Adapter.QuestStart(quest, false)[1]
             end
-            actions[#actions + 1] = dungeonQuestAction(quest, reopen, detail)
+            actions[#actions + 1] = dungeonQuestAction(quest, reopen, detail, row)
         end
-        addSection(sections, stage.title, stage.note, actions)
     end
-    local unplaced, inside = {}, {}
-    for _, row in ipairs(run.unplaced) do
-        unplaced[#unplaced + 1] = dungeonQuestAction(row.quest, reopen, row.detail)
+    if #actions == 0 and not labelKey then return end
+    local body = stage.note
+    if #actions == 0 and labelKey and not body and not stage.direction then body = L("guide.plan_no_stop_quests") end
+    if stage.direction then body = body and stage.direction .. "\n" .. body or stage.direction end
+    local visual = labelKey and {kicker = L(labelKey), art = stage.art, color = wingColors[stage.wing],
+        display = stage.display} or nil
+    if stage.ongoing then visual = {icon = "quests", color = {.35, .59, .66}} end
+    addSection(sections, stage.title, body, actions, visual)
+end
+
+local function completedGoals(rows)
+    local done = 0
+    for _, row in ipairs(rows) do
+        if row.complete then done = done + 1 end
     end
-    for _, quest in ipairs(run.inside) do
-        inside[#inside + 1] = dungeonQuestAction(quest, reopen, KH.Adapter.QuestStart(quest, false)[1])
+    return done
+end
+
+local function dungeonRunSections(run, options, open, reopen)
+    local sections, sidebar = {}, nil
+    if run.warning then
+        addSection(sections, L("guide.alcaz_keep_alive"), L("guide.alcaz_warning_steps"),
+            nil, {icon = "available", color = {.92, .48, .24}})
     end
-    addSection(sections, L("guide.run_unplaced"), nil, unplaced)
-    addSection(sections, L("guide.phase_inside"), nil, inside)
-    if #run.stages == 0 and #inside == 0 and #unplaced == 0 and #run.ready == 0 then
-        addSection(sections, L("guide.status"), L("guide.run_empty"))
+    if options.phase == "exit" then
+        addSection(sections, L("guide.run_check"),
+            L(run.pending == 0 and "guide.plan_clear" or "guide.plan_pending", run.pending), nil, {icon = "ready"})
+        for _, stage in ipairs(run.stages) do dungeonStageSection(sections, stage, reopen, true) end
+        dungeonStageSection(sections, {title = L("guide.run_trash"), rows = run.ongoing, ongoing = true}, reopen, true)
+    else
+        local done = completedGoals(run.unplaced) + completedGoals(run.ongoing)
+        local nextStop, selectedStop
+        local route = {}
+        for _, stage in ipairs(run.stages) do
+            local name, stageDone = stage.title, completedGoals(stage.rows)
+            done = done + stageDone
+            if name == options.stage then selectedStop = stage end
+            if not nextStop and (stage.pending > 0 or stage.bossPending) then nextStop = stage end
+            local total = stageDone + stage.pending
+            local icon = "blocked"
+            if stage.pending > 0 or stage.bossPending then icon = "active"
+            elseif stage.defeated or total > 0 then icon = "done"
+            elseif #stage.rows == 0 then icon = (stage.encounter or stage.display) and "dungeon" or "pin" end
+            route[#route + 1] = {
+                label = stage.wing and not options.wing and (name:match("^[^/]+ / (.+)$") or name) or name,
+                icon = icon, marker = total > 0 and (stageDone .. "/" .. total) or nil, stop = stage,
+                run = function() open("run", options.wing, name) end,
+            }
+        end
+        local total = done + run.pending
+        if total > 0 then
+            local ratio = done / total
+            addSection(sections, string.format("%s   %d/%d", L("guide.plan_progress"), done, total), nil, nil,
+                {icon = ratio == 1 and "done" or "overall", progress = ratio})
+        end
+        local focusedStop = selectedStop or nextStop
+        if focusedStop then
+            local labelKey = selectedStop and "guide.plan_selected_stop" or "guide.plan_next_stop"
+            dungeonStageSection(sections, focusedStop, reopen, false, labelKey)
+        end
+        local entries = {}
+        if options.wing or #run.wings > 0 then
+            entries[1] = {label = L("guide.run_all_wings"), icon = "dungeon", selected = not options.wing,
+                run = function() open("run") end}
+        end
+        for _, wing in ipairs(run.wings) do
+            entries[#entries + 1] = {label = KH.DungeonGuide.WingName(wing), icon = "dungeon",
+                selected = options.wing == wing, run = function() open("run", wing) end}
+        end
+        if #entries > 0 and #route > 0 then
+            entries[#entries + 1] = {label = L("guide.plan_stops")}
+        end
+        if selectedStop then
+            entries[#entries + 1] = {label = L("guide.plan_resume"), icon = "pin",
+                run = function() open("run", options.wing) end}
+        end
+        for _, entry in ipairs(route) do
+            entry.selected = entry.stop == focusedStop
+            entries[#entries + 1] = entry
+        end
+        dungeonStageSection(sections, {title = L("guide.run_trash"), rows = run.ongoing, ongoing = true}, reopen, false)
+        sidebar = {title = L("guide.plan_route"), entries = entries, copy = true,
+            footer = {label = L("guide.run_check"), icon = "ready", run = function() open("exit", options.wing) end}}
+        if not focusedStop and total == 0 and #run.inside == 0 and #run.ongoing == 0 then
+            addSection(sections, L("guide.plan_inside"),
+                L(#run.ready > 0 and "guide.plan_clear" or "guide.run_empty"), nil, {icon = "dungeon"})
+        end
     end
-    showCard(summary.zoneName, subtitle, sections, previous)
+    dungeonStageSection(sections, {title = L("guide.run_unplaced"), rows = run.unplaced}, reopen, true)
+    dungeonQuestList(sections, "guide.phase_inside", run.inside, reopen, KH.Adapter.QuestStart)
+    if not sidebar then
+        sidebar = dungeonSectionIndex(sections, {label = L("guide.plan_resume"), icon = "pin",
+            run = function() open("run", options.wing) end})
+    end
+    return sections, sidebar
+end
+
+function UI.OpenDungeonPlan(summary, previous, options)
+    local phase = options.phase
+    local guide = KH.DungeonGuide
+    local function open(nextPhase, wing, stage)
+        if nextPhase == "run" and phase == "run" and wing ~= options.wing
+            and UI.DungeonTrackerVisible() and UI.dungeonTracker.summary.zoneID == summary.zoneID then
+            UI.dungeonTracker.chosenWing = wing or false
+            UI.ShowDungeonTracker(summary)
+        end
+        local sidebarScroll = nextPhase == phase and wing == options.wing
+            and UI.questCard.sidebar.scroll:GetVerticalScroll() or nil
+        UI.OpenDungeonPlan(summary, previous,
+            {phase = nextPhase, wing = wing, stage = stage, sidebarScroll = sidebarScroll})
+    end
+    local function reopen()
+        open(phase, options.wing, options.stage)
+    end
+    local sections, sidebar
+    if phase == "prepare" then
+        sections, sidebar = dungeonPreparation(summary, reopen)
+    elseif phase == "after" then
+        sections, sidebar = dungeonAfter(summary, reopen)
+    else
+        local run = guide.Run(summary, phase == "run" and options.wing or nil, nil, {includeIdle = phase == "run"})
+        sections, sidebar = dungeonRunSections(run, options, open, reopen)
+    end
+    sidebar.scroll = options.sidebarScroll
+    local navigation = {}
+    for _, tab in ipairs(dungeonPhases) do
+        local key = tab[1]
+        navigation[#navigation + 1] = {label = L(tab[2]), icon = tab[3],
+            selected = phase == key or (phase == "exit" and key == "run"), run = function()
+            open(key, options.wing)
+        end}
+    end
+    local subtitle = L("guide.dungeon_button")
+    if summary.total and summary.total > 0 then
+        subtitle = subtitle .. "  ·  " .. L("progress.count", summary.done, summary.total)
+    end
+    if phase == "run" and options.wing then subtitle = subtitle .. "  ·  " .. guide.WingName(options.wing) end
+    local route = KH.DungeonRunStages[summary.zoneID]
+    showCard(summary.zoneName, subtitle, sections, previous, nil, nil, nil, navigation,
+        {sidebar = sidebar, portrait = route and route.portrait})
     local card = UI.questCard
-    card.dungeonRun = {summary = summary, previous = previous, wing = wing}
+    card.dungeonRun = {summary = summary, previous = previous, phase = phase, wing = options.wing, stage = options.stage}
+    local scrollOffset = options.scroll
     if scrollOffset and scrollOffset > 0 then
         card.scroll:SetVerticalScroll(math.min(scrollOffset, card.scroll:GetVerticalScrollRange()))
     end
+end
+
+function UI.OpenDungeonRun(summary, previous, wing)
+    UI.OpenDungeonPlan(summary, previous, {phase = "run", wing = wing})
+end
+
+local TRACKER_WIDTH, TRACKER_STOP_HEIGHT, TRACKER_VISIBLE_STOPS = 312, 22, 6
+local TRACKER_GOAL_HEIGHT = 21
+
+local function trackerOngoingGoals(rows)
+    local goals = {}
+    for _, row in ipairs(rows) do
+        if row.objectives and #row.objectives > 0 then
+            for _, objective in ipairs(row.objectives) do
+                local count, title = objective.text:match("^(%d+%s*/%s*%d+)%s+(.+)$")
+                if not count then title, count = objective.text:match("^(.-):%s*(%d+%s*/%s*%d+)$") end
+                goals[#goals + 1] = {
+                    title = title or objective.text, count = count,
+                    state = objective.done and "done" or "active",
+                }
+            end
+        else
+            goals[#goals + 1] = {title = row.quest.name,
+                state = row.complete and "done" or row.pending and "active" or "blocked"}
+        end
+    end
+    return goals
+end
+
+local function renderTrackerGoals(frame, top)
+    local list, goals = frame.ongoingPanel, frame.ongoing
+    list:SetShown(#goals > 0)
+    if #goals == 0 then return 0 end
+
+    local height = #goals * TRACKER_GOAL_HEIGHT
+    local width = TRACKER_WIDTH - 52
+    list:ClearAllPoints()
+    list:SetPoint("TOPLEFT", 14, -top)
+    list:SetHeight(height + 31)
+    for i, goal in ipairs(goals) do
+        local row = list.rows[i]
+        if not row then
+            row = CreateFrame("Frame", nil, list)
+            row:SetSize(width, TRACKER_GOAL_HEIGHT)
+            row:SetPoint("TOPLEFT", 12, -26 - (i - 1) * TRACKER_GOAL_HEIGHT)
+            row.icon = rowIcon(row, "active", 14, 0)
+            row.text = listLabel(row, 20, -3, width - 72, true)
+            row.count = listLabel(row, width - 49, -3, 49, true)
+            row.count:SetJustifyH("RIGHT")
+            list.rows[i] = row
+        end
+        row.text:SetText(goal.title)
+        row.count:SetText(goal.count or "")
+        row.text:SetWidth(width - (goal.count and 72 or 24))
+        Skin.SetIcon(row.icon, goal.state)
+        if goal.state == "done" then
+            row.text:SetTextColor(.63, .82, .64)
+            row.count:SetTextColor(.63, .82, .64)
+        else
+            row.text:SetTextColor(.91, .88, .81)
+            row.count:SetTextColor(.99, .80, .48)
+        end
+        row:Show()
+    end
+    for i = #goals + 1, #list.rows do list.rows[i]:Hide() end
+    return height + 39
+end
+
+local function renderTrackerTimeline(frame, current, top)
+    local timeline = frame.timeline
+    local hasStops = #frame.stops > 0
+    local expanded = hasStops and not KH.settings.dungeonTimelineCollapsed
+    timeline.toggle:ClearAllPoints()
+    timeline.toggle:SetPoint("TOPLEFT", 14, -top)
+    timeline.toggle:SetText((expanded and "-  " or "+  ") .. L("guide.plan_route"))
+    timeline.toggle:SetShown(hasStops)
+    timeline.scroll:SetShown(expanded)
+    if not hasStops then return 0 end
+    if not expanded then
+        timeline.current = nil
+        return 30
+    end
+
+    local height = math.min(#frame.stops, TRACKER_VISIBLE_STOPS) * TRACKER_STOP_HEIGHT
+    timeline.scroll:ClearAllPoints()
+    timeline.scroll:SetPoint("TOPLEFT", 14, -top - 28)
+    timeline.scroll:SetHeight(height)
+    timeline.content:SetHeight(#frame.stops * TRACKER_STOP_HEIGHT)
+    local currentIndex
+    for i, stop in ipairs(frame.stops) do
+        local row = timeline.rows[i]
+        if not row then
+            local width = TRACKER_WIDTH - 46
+            row = CreateFrame("Button", nil, timeline.content)
+            row:SetSize(width, TRACKER_STOP_HEIGHT)
+            row:SetPoint("TOPLEFT", 0, -(i - 1) * TRACKER_STOP_HEIGHT)
+            Skin.Button(row, "subtle")
+            row.highlight = row:CreateTexture(nil, "BACKGROUND")
+            row.highlight:SetColorTexture(.30, .20, .09, .66)
+            row.highlight:SetAllPoints()
+            row.icon = rowIcon(row, "active", 15, 5)
+            row.text = listLabel(row, 27, -3, width - 32)
+            row:SetScript("OnClick", function(self)
+                if self.step then timeline.selectStep(self.step) end
+            end)
+            timeline.rows[i] = row
+        end
+        local selected = current == stop
+        local state = selected and "active" or stop.state
+        if selected then currentIndex = i end
+        row.highlight:SetShown(selected)
+        Skin.SetIcon(row.icon, state, selected)
+        row.text:SetText(stop.title)
+        if selected then row.text:SetTextColor(.99, .80, .47)
+        elseif state == "done" then row.text:SetTextColor(.56, .78, .55)
+        elseif state == "blocked" then row.text:SetTextColor(.72, .64, .54)
+        else row.text:SetTextColor(.96, .91, .85) end
+        row.step = stop.step
+        row:SetEnabled(stop.step ~= nil and not selected)
+        row:Show()
+    end
+    for i = #frame.stops + 1, #timeline.rows do timeline.rows[i]:Hide() end
+    timeline.scroll:UpdateScrollChildRect()
+    if currentIndex ~= timeline.current then
+        local offset = math.max(0, (currentIndex or 1) - TRACKER_VISIBLE_STOPS) * TRACKER_STOP_HEIGHT
+        timeline.scroll:SetVerticalScroll(offset)
+        timeline.current = currentIndex
+    end
+    return height + 36
+end
+
+local function renderDungeonTracker(frame)
+    local step = frame.steps[frame.index]
+    local row = step and step.row
+    local quest = row and row.quest
+    frame.TitleText:SetText(frame.summary.zoneName)
+    local title = step and step.title or L("guide.tracker_complete")
+    local detail = row and (row.label or row.detail and row.detail:match("^[^\n]+") or quest.name)
+        or step and (step.note or step.direction)
+    local direction = step and step.direction ~= detail and step.direction
+    if not step and frame.run.warning then
+        title, detail = "Blazeroar", L("guide.alcaz_warning_steps")
+    elseif not step and #frame.run.ready > 0 then
+        detail = L("guide.tracker_turn_ins", #frame.run.ready)
+    end
+    frame.stepTitle:SetText(title)
+    frame.detail:SetText(detail or "")
+    frame.direction:SetText(direction or "")
+    frame.direction:SetShown(direction ~= nil and direction ~= false)
+    frame.detail:SetHeight(0)
+    local detailHeight = detail and math.max(16, math.ceil(frame.detail:GetStringHeight()) + 3) or 16
+    frame.detail:SetHeight(detailHeight)
+    frame.direction:ClearAllPoints()
+    frame.direction:SetPoint("TOPLEFT", 70, -33 - detailHeight)
+    local directionHeight = direction and math.ceil(frame.direction:GetStringHeight()) + 4 or 0
+    frame.focus:SetHeight(math.max(65, 36 + detailHeight + directionHeight))
+    if not setPortrait(frame.portrait, step and step.display) then
+        setCardIcon(frame.portrait, not step and "done" or quest and quest.status, step and step.art)
+    end
+    local showWarning = frame.run.warning == true
+    frame.warning:SetShown(showWarning)
+    local focus = step ~= nil or showWarning or frame.run.pending == 0
+    frame.focus:SetShown(focus)
+    frame.before:SetShown(#frame.steps > 1)
+    frame.after:SetShown(#frame.steps > 1)
+    frame.before:SetEnabled(frame.index > 1)
+    frame.after:SetEnabled(frame.index < #frame.steps)
+    frame.count:SetText(step and #frame.steps > 1 and (frame.index .. "/" .. #frame.steps) or "")
+    local total = frame.completed + frame.run.pending
+    local ratio = total > 0 and frame.completed / total or 0
+    frame.bar:SetShown(total > 0)
+    frame.bar:SetValue(ratio)
+    Skin.Progress(frame.bar, total > 0 and ratio == 1)
+    frame.progress:SetText(total > 0 and (frame.completed .. "/" .. total) or "")
+    local top = 41 + (showWarning and frame.warning:GetHeight() + 7 or 0)
+    if focus then
+        frame.focus:ClearAllPoints()
+        frame.focus:SetPoint("TOPLEFT", 14, -top)
+        top = top + frame.focus:GetHeight() + 4
+    end
+    frame.controls:ClearAllPoints()
+    frame.controls:SetPoint("TOPLEFT", 0, -top)
+    top = top + frame.controls:GetHeight()
+    top = top + renderTrackerGoals(frame, top + 2)
+    top = top + renderTrackerTimeline(frame, step and step.stop, top)
+    frame:SetHeight(top + 3)
+    frame:Show()
+end
+
+local function createDungeonTracker()
+    local frame = Skin.Frame("ForeverCompletionistDungeonTracker", UIParent, 34)
+    frame:SetSize(TRACKER_WIDTH, 122)
+    frame:SetScale(math.min(1, (UIParent:GetWidth() - 24) / TRACKER_WIDTH))
+    frame:SetFrameStrata("MEDIUM")
+    frame:SetClampedToScreen(true)
+    frame:SetMovable(true)
+    local position = KH.settings.dungeonTrackerPosition
+    if position then frame:SetPoint(position.point, UIParent, position.relativePoint, position.x, position.y)
+    else frame:SetPoint("TOPLEFT", UIParent, "LEFT", 28, 111) end
+    frame.CloseButton:ClearAllPoints()
+    frame.CloseButton:SetPoint("TOPRIGHT", -6, -5)
+    frame.TitleText:ClearAllPoints()
+    frame.TitleText:SetPoint("TOPLEFT", 14, -8)
+    frame.TitleText:SetSize(TRACKER_WIDTH - 111, 18)
+    frame.TitleText:SetFont(FONT_PATH, 13, "")
+
+    local drag = CreateFrame("Frame", nil, frame)
+    drag:SetPoint("TOPLEFT", 5, -4)
+    drag:SetSize(TRACKER_WIDTH - 105, 28)
+    drag:EnableMouse(true)
+    drag:RegisterForDrag("LeftButton")
+    drag:SetScript("OnDragStart", function() frame:StartMoving() end)
+    drag:SetScript("OnDragStop", function()
+        frame:StopMovingOrSizing()
+        local point, _, relativePoint, x, y = frame:GetPoint(1)
+        KH.settings.dungeonTrackerPosition = {point = point, relativePoint = relativePoint, x = x, y = y}
+    end)
+
+    frame.plan = button(frame, L("guide.tracker_plan"), TRACKER_WIDTH - 103, -4, 70, function()
+        local step = frame.index ~= frame.firstAction and frame.steps[frame.index]
+        UI.OpenDungeonPlan(frame.summary, nil, {phase = "run", wing = frame.wing, stage = step and step.stage})
+    end, "quiet", 12)
+    local warning = CreateFrame("Frame", nil, frame)
+    frame.warning = warning
+    warning:SetSize(TRACKER_WIDTH - 28, 54)
+    warning:SetPoint("TOPLEFT", 14, -41)
+    local warningFill, warningTrim = Skin.CardPanel(warning)
+    warningFill:SetColorTexture(.31, .12, .074)
+    warningTrim:SetColorTexture(.98, .51, .28)
+    warningTrim:SetWidth(4)
+    local alertIcon = rowIcon(warning, "available", 21, 10)
+    alertIcon:SetVertexColor(1, .62, .36)
+    warning.title = label(warning, "GameFontNormal", 39, -6, TRACKER_WIDTH - 75)
+    warning.title:SetFont(FONT_PATH, 13, "")
+    warning.title:SetTextColor(1, .77, .52)
+    warning.title:SetText(L("guide.alcaz_keep_alive"))
+    local instruction = label(warning, "GameFontHighlightSmall", 39, -25, TRACKER_WIDTH - 76)
+    instruction:SetFont(FONT_PATH, 10, "")
+    instruction:SetWordWrap(true)
+    instruction:SetJustifyV("TOP")
+    instruction:SetText(L("guide.alcaz_warning_steps"))
+
+    local focus = CreateFrame("Frame", nil, frame)
+    focus:SetSize(TRACKER_WIDTH - 28, 65)
+    frame.focus = focus
+    Skin.CardPanel(focus)
+    local portraitFrame = CreateFrame("Frame", nil, focus)
+    portraitFrame:SetPoint("TOPLEFT", 10, -8)
+    portraitFrame:SetSize(49, 49)
+    Skin.Field(portraitFrame)
+    frame.portrait = portraitFrame:CreateTexture(nil, "ARTWORK")
+    frame.portrait:SetPoint("CENTER")
+    frame.portrait:SetSize(45, 45)
+    frame.stepTitle = label(focus, "GameFontNormal", 70, -8, TRACKER_WIDTH - 108)
+    frame.stepTitle:SetFont(FONT_PATH, 15, "")
+    frame.stepTitle:SetWordWrap(false)
+    frame.stepTitle:SetHeight(22)
+    frame.detail = label(focus, "GameFontHighlightSmall", 70, -32, TRACKER_WIDTH - 108)
+    frame.detail:SetFont(FONT_PATH, 11, "")
+    frame.detail:SetWordWrap(true)
+    frame.detail:SetJustifyV("TOP")
+    frame.direction = label(focus, "GameFontDisableSmall", 70, -54, TRACKER_WIDTH - 108)
+    frame.direction:SetFont(FONT_PATH, 10, "")
+    frame.direction:SetWordWrap(true)
+    frame.direction:SetJustifyV("TOP")
+
+    local ongoing = CreateFrame("Frame", nil, frame)
+    ongoing:SetSize(TRACKER_WIDTH - 28, 1)
+    frame.ongoingPanel = ongoing
+    local goalFill, goalTrim = Skin.CardPanel(ongoing)
+    goalFill:SetColorTexture(.086, .126, .133)
+    goalTrim:SetColorTexture(.35, .59, .66)
+    local heading = label(ongoing, "GameFontNormal", 12, -6, TRACKER_WIDTH - 55)
+    heading:SetTextColor(.67, .86, .89)
+    heading:SetText(L("guide.run_trash"))
+    ongoing.rows = {}
+
+    local function move(delta)
+        frame.index = math.max(1, math.min(#frame.steps, frame.index + delta))
+        renderDungeonTracker(frame)
+    end
+    local controls = CreateFrame("Frame", nil, frame)
+    controls:SetSize(TRACKER_WIDTH, 28)
+    frame.controls = controls
+    frame.before = button(controls, "‹", 0, 0, 28, function() move(-1) end, "standard", 15)
+    frame.after = button(controls, "›", 0, 0, 28, function() move(1) end, "standard", 15)
+    for index, control in ipairs({frame.before, frame.after}) do
+        control:ClearAllPoints()
+        control:SetPoint("BOTTOMRIGHT", -14 - (2 - index) * 31, 8)
+        control:SetHeight(21)
+    end
+    frame.count = label(controls, "GameFontDisableSmall", 0, 0, 73)
+    frame.count:ClearAllPoints()
+    frame.count:SetPoint("BOTTOMRIGHT", -82, 10)
+    frame.count:SetJustifyH("RIGHT")
+    frame.bar = CreateFrame("StatusBar", nil, controls)
+    frame.bar:SetPoint("BOTTOMLEFT", 16, 15)
+    frame.bar:SetSize(85, 4)
+    frame.bar:SetMinMaxValues(0, 1)
+    Skin.Bar(frame.bar)
+    frame.progress = label(controls, "GameFontDisableSmall", 0, 0, 59)
+    frame.progress:ClearAllPoints()
+    frame.progress:SetPoint("BOTTOMLEFT", 111, 10)
+
+    local timeline = {rows = {}}
+    frame.timeline = timeline
+    timeline.selectStep = function(index)
+        frame.index = index
+        renderDungeonTracker(frame)
+    end
+    timeline.toggle = button(frame, "", 14, 0, TRACKER_WIDTH - 28, function()
+        KH.settings.dungeonTimelineCollapsed = not KH.settings.dungeonTimelineCollapsed
+        renderDungeonTracker(frame)
+    end, "quiet", 12)
+    timeline.toggle:SetHeight(22)
+    timeline.toggle.caption:ClearAllPoints()
+    timeline.toggle.caption:SetPoint("LEFT", 4, 0)
+    timeline.toggle.caption:SetJustifyH("LEFT")
+    timeline.scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
+    timeline.scroll:SetWidth(TRACKER_WIDTH - 46)
+    timeline.scroll.scrollBarHideable = true
+    timeline.content = CreateFrame("Frame", nil, timeline.scroll)
+    timeline.content:SetSize(TRACKER_WIDTH - 46, 1)
+    timeline.scroll:SetScrollChild(timeline.content)
+    local rail = timeline.content:CreateTexture(nil, "BACKGROUND", nil, -1)
+    rail:SetPoint("TOPLEFT", 12, -TRACKER_STOP_HEIGHT / 2)
+    rail:SetPoint("BOTTOMLEFT", 12, TRACKER_STOP_HEIGHT / 2)
+    rail:SetWidth(1)
+    rail:SetColorTexture(.39, .28, .15, .84)
+    return frame
+end
+
+function UI.DungeonTrackerVisible()
+    return UI.dungeonTracker and UI.dungeonTracker:IsShown()
+end
+
+function UI.HideDungeonTrackerExcept(area)
+    local tracker = UI.dungeonTracker
+    if tracker and tracker.summary.zoneID ~= area then tracker:Hide() end
+end
+
+function UI.ShowDungeonTracker(summary, snapshot, automatic)
+    local tracker = UI.dungeonTracker
+    local sameRun = not automatic and tracker and tracker.summary.zoneID == summary.zoneID
+    local chosenWing
+    if sameRun then chosenWing = tracker.chosenWing end
+    local wing
+    if chosenWing == nil then wing = KH.Adapter.DungeonWing(summary.zoneID)
+    else wing = chosenWing or nil end
+    local run = KH.DungeonGuide.Run(summary, wing, snapshot, {includeCompleted = true})
+    if automatic and run.pending == 0 and run.bossesPending == 0 and not run.warning then return end
+    local frame = tracker or createDungeonTracker()
+    UI.dungeonTracker = frame
+    local previous = sameRun and wing == frame.wing and frame.steps[frame.index]
+    frame.wing, frame.chosenWing = wing, chosenWing
+    frame.summary, frame.run, frame.steps, frame.stops = summary, run, {}, {}
+    frame.completed = completedGoals(run.ongoing)
+    frame.ongoing = trackerOngoingGoals(run.ongoing)
+    local firstAction, previousIndex
+
+    local function addStop(title, rows, stage)
+        local done = completedGoals(rows)
+        local stop = {title = title, state = "blocked"}
+        frame.stops[#frame.stops + 1] = stop
+        frame.completed = frame.completed + done
+
+        local function addStep(row, actionable)
+            local index = #frame.steps + 1
+            stop.step = stop.step or index
+            frame.steps[index] = {
+                title = title, row = row, stop = stop, stage = stage and stage.title, actionable = actionable,
+                display = stage and stage.display, art = stage and stage.art,
+                note = stage and stage.note, direction = stage and stage.direction,
+            }
+            if actionable and not firstAction then firstAction = index end
+            if previous and previous.title == title and (actionable or not previous.actionable)
+                and (previous.row and previous.row.quest.id) == (row and row.quest.id) then
+                previousIndex = index
+            end
+        end
+
+        for _, row in ipairs(rows) do
+            if row.pending then
+                stop.state = "available"
+                addStep(row, true)
+            end
+        end
+        if not stop.step then
+            if stage and stage.defeated or #rows > 0 and done == #rows then
+                stop.state = "done"
+            elseif stage and stage.encounter then
+                stop.state = stage.bossPending and "available" or "dungeon"
+            end
+            if stage and stage.encounter then addStep(nil, stage.bossPending == true) end
+        end
+    end
+
+    for _, stage in ipairs(run.stages) do addStop(stage.title, stage.rows, stage) end
+    for _, row in ipairs(run.unplaced) do addStop(row.quest.name, {row}) end
+    for _, quest in ipairs(run.inside) do
+        addStop(quest.name, {{quest = quest, label = questStatus(quest), pending = true}})
+    end
+    frame.firstAction = firstAction
+    frame.index = previousIndex or firstAction or 0
+    renderDungeonTracker(frame)
+end
+
+function UI.OpenDungeonTracker()
+    local area = KH.Adapter.CurrentDungeon()
+    if not area then return end
+    local summary = KH.Adapter.Scan(area)
+    if not summary then return end
+    UI.ShowDungeonTracker(summary)
+    return true
 end
 
 function UI.DungeonRunVisible()
@@ -1902,14 +3030,44 @@ function UI.RefreshDungeonRun(summary)
     if not UI.DungeonRunVisible() then return end
     local card = UI.questCard
     local run = card.dungeonRun
-    local activeSummary = summary.zoneID == run.summary.zoneID and summary or run.summary
-    UI.OpenDungeonRun(activeSummary, run.previous, run.wing, card.scroll:GetVerticalScroll())
+    local current = summary.zoneID == run.summary.zoneID and summary or run.summary
+    UI.OpenDungeonPlan(current, run.previous, {
+        phase = run.phase, wing = run.wing, stage = run.stage, scroll = card.scroll:GetVerticalScroll(),
+        sidebarScroll = card.sidebar.scroll:GetVerticalScroll(),
+    })
+end
+
+function UI.OpenDungeonZone(zoneID, phase, previous)
+    if not KH.Adapter.IsDungeon(zoneID) then return end
+    local ok, summary, err = pcall(KH.Adapter.Scan, zoneID)
+    if not ok or not summary then
+        print(ok and err or L("loading.questie_error"))
+        return
+    end
+    local wing = phase == "run" and KH.Adapter.DungeonWing(zoneID) or nil
+    UI.OpenDungeonPlan(summary, previous, {phase = phase, wing = wing})
+end
+
+function UI.OpenDungeonShortcut()
+    local dungeon = KH.Adapter.CurrentDungeon()
+    if dungeon then UI.OpenDungeonZone(dungeon, "run")
+    else
+        KH.settings.visible = true
+        UI.frame:Show()
+        UI.ShowView("dungeons")
+    end
 end
 
 function UI.OpenGuide(summary, previous)
     summary = summary or UI.summary
     if not summary then return end
     local zoneID, adapter = summary.zoneID, KH.Adapter
+    if adapter.IsDungeon(zoneID) then
+        local phase = adapter.CurrentDungeon() == zoneID and "run" or "prepare"
+        local wing = phase == "run" and adapter.DungeonWing(zoneID) or nil
+        UI.OpenDungeonPlan(summary, previous, {phase = phase, wing = wing})
+        return
+    end
     local sections = {}
     local back = function()
         if previous then UI.OpenGuide(summary, previous)
@@ -1919,51 +3077,6 @@ function UI.OpenGuide(summary, previous)
     for _, story in ipairs(KH.QuestStories.byZone[zoneID] or {}) do
         stories[#stories + 1] = {label = storyTitle(story), run = function() UI.OpenStory(story, back) end}
     end
-    if adapter.IsDungeon(zoneID) then
-        local guide = KH.DungeonGuide
-        local groups, note, steps, noteTitle, tips = guide.Checklist(summary)
-        for _, step in ipairs(steps) do
-            addSection(sections, step.title, step.body, step.quest and {questAction(step.quest, back)})
-        end
-        addSection(sections, L("guide.run_title"), nil, {
-            {label = L("guide.run_open"), run = function() UI.OpenDungeonRun(summary, back) end},
-        })
-        if #groups.ready > 0 then
-            addSection(sections, L("status.ready"), nil, {
-                {label = L("status.ready") .. " (" .. #groups.ready .. ")", run = function()
-                    showCard(summary.zoneName, L("status.ready"), turnInSections(groups.ready, back), back)
-                end},
-            })
-        end
-        addSection(sections, noteTitle or L("guide.before_title"), note)
-        for _, tip in ipairs(tips or {}) do addSection(sections, L(tip[1]), L(tip[2])) end
-        if zoneID == 978 or zoneID == 1176 then
-            local itemCount = C_Item and C_Item.GetItemCount or GetItemCount
-            local haveMallet = itemCount and (itemCount(9240) or 0) > 0
-            addSection(sections, L("guide.run_before"), L(haveMallet and "guide.run_mallet_have" or "guide.run_mallet_group"))
-        end
-        addSection(sections, L("guide.entrance"), nil,
-            waypointActions(adapter.DungeonEntrance(zoneID, summary.zoneName)))
-        for _, phase in ipairs(checklistPhases) do
-            local actions = {}
-            for _, q in ipairs(groups[phase[1]]) do
-                local detail
-                if phase[1] == "before" or phase[1] == "preparation" or phase[1] == "outside"
-                    or phase[1] == "inside" or phase[1] == "optional" then
-                    detail = adapter.QuestStart(q, false)[1]
-                    if q.breadcrumb then
-                        detail = detail and (detail .. "\n" .. L("guide.run_breadcrumb")) or L("guide.run_breadcrumb")
-                    end
-                end
-                actions[#actions + 1] = dungeonQuestAction(q, back, detail)
-            end
-            addSection(sections, L(phase[2]), nil, actions)
-        end
-        addSection(sections, L("lore.stories"), nil, stories)
-        showCard(summary.zoneName, L("guide.checklist"), sections, previous)
-        return
-    end
-
     local lore, fallback = KH.Locale.Guide("zones", zoneID, KH.ZoneLore[zoneID])
     if lore then
         addChapters(sections, lore.chapters, back)

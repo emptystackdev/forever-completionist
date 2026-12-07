@@ -6,17 +6,23 @@ Track quests, collect books, companion pets, mounts and toys, and plan dungeon r
 
 - See quests still needed for a zone’s completion with **To 100%**.
 - Open quest cards for objectives, pickup and turn-in locations, and related quests.
-- Enable **Ultra Completionist** to count the first turn-in of reviewed repeatable quests.
+- Enable **Ultra Completionist** in **Settings** to count the first turn-in of reviewed repeatable quests.
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. The current beta is **0.18.0-beta.1**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.19.0-beta.1** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Upgrading from the old addon folder? See [moving or resetting settings](addon/ForeverCompletionist/README.md#moving-or-resetting-settings).
 
 Use **Search all quests** in the header to find quests across zones and dungeons by name, zone, or ID. Results include completed quests for the current character. Press Escape to return to the previous view. The map icon in the header jumps to your current zone from any view. The **Progress** tab covers your character, and **Missing** lists unfinished quests across zones. Enable **Hide completed** to hide 100% categories in Progress. The bracketed number on a quest row and card is the quest’s level.
 
 Drag the lower-right corner to resize the main window. The addon remembers the scale per character. Use `/fc scale 0.85` to set it directly or `/fc reset` to restore the default position and scale.
+
+## Dungeon plans
+
+Open **Dungeons** or use **`/fc dungeon`** to browse the 28 supported instances, with boss portraits and quest progress. Open a plan to find quests and an entrance map under **Before entry**, follow the route by stop or wing under **Inside**, and see grouped turn-ins under **After the run**.
+
+The compact tracker can open on entering a supported dungeon with outstanding objectives. It shows the next stop, important warnings, and objectives to collect along the way. Open it manually in the instance with **Show compact panel** or **`/fc dungeon step`**. The gear in the header contains the automatic tracker, Ultra Completionist, window scale, and language settings.
 
 ## Legacy exploration
 

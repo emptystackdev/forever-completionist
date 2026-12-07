@@ -159,7 +159,8 @@ function A.ZoneName(id)
     if name and name ~= "" then return name end
     if dungeonOverrides[id] then return dungeonOverrides[id].name end
     name = names and call(names.GetZoneName, names, id)
-    return name or (L("zone.category_prefix") .. tostring(id))
+    local route = KH.DungeonRunStages and KH.DungeonRunStages[id]
+    return name or (route and route.name) or (L("zone.category_prefix") .. tostring(id))
 end
 
 local function groupDungeon(map, area, questIDs)
@@ -245,10 +246,23 @@ function A.ZoneList(overall)
     return list
 end
 
+function A.DungeonList()
+    local list = {}
+    for area, route in pairs(KH.DungeonRunStages) do
+        if route.area == area then
+            list[#list + 1] = {id = area, name = A.ZoneName(area), portrait = route.portrait}
+        end
+    end
+    table.sort(list, function(a, b) return a.name < b.name end)
+    return list
+end
+
 function A.CurrentZone()
     local ready = A.Ready()
     if not ready then return nil end
     local instanceID = type(GetInstanceInfo) == "function" and select(8, GetInstanceInfo())
+    local dungeon = KH.DungeonAreasByInstance and KH.DungeonAreasByInstance[tonumber(instanceID)]
+    if dungeon then return dungeon end
     local zoneName = GetRealZoneText()
     for area, dungeon in pairs(dungeonOverrides) do
         if instanceID == dungeon.instanceID or zoneName == dungeon.name then return area end
@@ -447,10 +461,16 @@ function A.Scan(zoneID, snapshot)
     local map, err = A.Index()
     if not map then return nil, err end
     snapshot = snapshot or A.Snapshot()
-    local quests = {}
-    for id in pairs(map[zoneID] or {}) do
-        local q = A.ReadQuest(id, snapshot)
-        if q then table.insert(quests, q) end
+    local quests, seen = {}, {}
+    local route = KH.DungeonRunStages and KH.DungeonRunStages[zoneID]
+    for _, area in ipairs(route and route.area == zoneID and route.areas or {zoneID}) do
+        for id in pairs(map[area] or {}) do
+            if not seen[id] then
+                seen[id] = true
+                local q = A.ReadQuest(id, snapshot)
+                if q then quests[#quests + 1] = q end
+            end
+        end
     end
     local summary = KH.Core.Summarize(quests)
     summary.zoneID, summary.zoneName = zoneID, A.ZoneName(zoneID)
@@ -459,11 +479,36 @@ function A.Scan(zoneID, snapshot)
 end
 
 function A.IsDungeon(area)
-    if dungeonOverrides[area] or area == 978 or area == 1176 then return true end
+    local route = KH.DungeonRunStages and KH.DungeonRunStages[area]
+    if dungeonOverrides[area] or area == 978 or area == 1176 or (route and route.area == area) then return true end
     if not zones or not area then return false end
     if call(zones.IsDungeonZone, area) == true then return true end
     local categories = call(zones.GetRelevantZones, {[area] = true}) or {}
     return (categories[9] or {})[area] ~= nil
+end
+
+function A.CurrentDungeon()
+    if type(GetInstanceInfo) ~= "function" then return end
+    local name, instanceType, _, _, _, _, _, instanceID = GetInstanceInfo()
+    local area = KH.DungeonAreasByInstance and KH.DungeonAreasByInstance[tonumber(instanceID)]
+    if area then return area end
+    if instanceType ~= "party" and not ((instanceType == "none" or instanceType == nil)
+        and type(IsInInstance) == "function" and IsInInstance()) then return end
+
+    local mapped = zones and name and call(zones.GetAreaIdByName, zones, name)
+    if not A.IsDungeon(mapped) then mapped = A.CurrentZone() end
+    if A.IsDungeon(mapped) then
+        local route = KH.DungeonRunStages and KH.DungeonRunStages[mapped]
+        return route and route.area or mapped
+    end
+end
+
+function A.DungeonWing(area)
+    local route = KH.DungeonRunStages and KH.DungeonRunStages[area]
+    if route and route.mapWings then
+        local map = call(C_Map.GetBestMapForUnit, "player")
+        return route.mapWings[map]
+    end
 end
 
 -- Scan the union of all Questie categories, not a sum of zone percentages.
@@ -551,13 +596,17 @@ end
 
 function A.DungeonEntrance(area, title)
     local points = {}
-    if not zones then return points end
-    for _, entrance in ipairs(call(zones.GetDungeonLocation, zones, area) or {}) do
+    for _, entrance in ipairs(zones and call(zones.GetDungeonLocation, zones, area) or {}) do
         local entranceArea, x, y = entrance[1], entrance[2], entrance[3]
         local map = A.UiMap(entranceArea)
         if map and validCoordinates(x, y) then
             points[#points + 1] = {map = map, area = entranceArea, x = x, y = y, title = title}
         end
+    end
+    local route = KH.DungeonRunStages and KH.DungeonRunStages[area]
+    if #points == 0 and route and route.entrance then
+        local map, x, y = unpack(route.entrance)
+        points[1] = {map = map, x = x, y = y, title = title}
     end
     return points
 end

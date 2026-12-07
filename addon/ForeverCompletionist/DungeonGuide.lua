@@ -4,6 +4,25 @@ local L = KH.Locale.Text
 local Guide = {}
 KH.DungeonGuide = Guide
 
+local bossDefeats = {}
+
+function Guide.NoteBossDefeat(area, encounter)
+    if not area or type(encounter) ~= "number" then return false end
+    for _, stage in ipairs(KH.DungeonRunStages[area] or {}) do
+        if stage.encounter == encounter then
+            local defeated = bossDefeats[area] or {}
+            bossDefeats[area] = defeated
+            defeated[encounter] = true
+            return true
+        end
+    end
+    return false
+end
+
+function Guide.ClearBossDefeats(area)
+    if area then bossDefeats[area] = nil end
+end
+
 local plans = {
     [16919] = {
         before = {96403, 96394, 96393},
@@ -168,6 +187,7 @@ local plans = {
         outside = {7044, 7068, 7070},
         inside = {7046, 7066},
         note = "guide.maraudon_note",
+        tips = {{"guide.maraudon_khans_title", "guide.run_mara_khans"}},
     },
     [16544] = {
         before = {92456, 92457, 92458, 92489, 96984, 96986, 96988},
@@ -185,8 +205,8 @@ local plans = {
         before = {95262, 95309, 96332, 96334, 96381, 96772},
         preparation = {95194, 95284, 95285},
         optional = {95283},
-        inside = {95263, 95483, 96335, 96337},
-        after = {95454, 96369, 96376, 96377, 96379},
+        inside = {95263, 95454, 96369, 95483, 96335, 96337},
+        after = {96376, 96377, 96379},
         note = "guide.alcaz_note",
     },
     [16732] = {
@@ -381,16 +401,35 @@ local function matchesTarget(objective, target)
 end
 
 local function goalRow(q, goal, live)
-    local target = type(goal) == "table" and goal[2]
-    local lines = {}
+    local spec = type(goal) == "table" and goal
+    local target = spec and spec[2]
+    local hint = spec and spec[3] and L(spec[3])
+    local lines, tracked = {}, {}
+    local known, missing = false, false
     for _, objective in ipairs(live) do
-        if not target or matchesTarget(objective, target) then
+        if (not target or matchesTarget(objective, target))
+            and not (spec and spec.except and matchesTarget(objective, spec.except)) then
+            known, missing = true, missing or not objective.done
             lines[#lines + 1] = objective.text .. (objective.done and L("quest.objective_done_suffix") or "")
+            tracked[#tracked + 1] = objective
         end
     end
-    local hint = target and goal[3] and L(goal[3])
+    if spec and spec.item then
+        local count = C_Item and C_Item.GetItemCount or GetItemCount
+        local value = count and count(spec.item)
+        if spec.replacedBy and count and (count(spec.replacedBy) or 0) > 0 then value = 1 end
+        known, missing = type(value) == "number", value == 0
+        lines = known and {L(missing and "guide.plan_item_missing" or "guide.plan_item_collected")} or {}
+    end
     if hint then table.insert(lines, 1, hint) end
-    return {quest = q, detail = #lines > 0 and table.concat(lines, "\n") or nil}
+    local needsAcceptance = q.status == "available" and not (spec and (spec.inLog or spec.turnIn))
+    local pending = needsAcceptance
+        or q.status == "active" and not (spec and (spec.accept or spec.turnIn)) and (not known or missing)
+        or q.status == "ready" and spec and (spec.turnIn == true or spec.onSite == true)
+    local complete = not pending and (q.status == "ready"
+        or q.status == "active" and (spec and spec.accept or known and not missing))
+    return {quest = q, pending = pending, complete = complete, objectives = tracked,
+        label = spec and spec.label and L(spec.label), detail = #lines > 0 and table.concat(lines, "\n") or nil}
 end
 
 local turnInStops = {
@@ -417,11 +456,27 @@ function Guide.TurnIns(quests)
     return groups
 end
 
-function Guide.Run(summary, wing, snapshot)
+function Guide.Run(summary, wing, snapshot, options)
     snapshot = snapshot or KH.Adapter.Snapshot()
+    options = options or {}
     local groups, _, _, _, _, quests = Guide.Checklist(summary, snapshot)
     local stages = (KH.DungeonRunStages or {})[summary.zoneID] or {}
-    local result = {stages = {}, wings = {}, active = 0, ready = groups.ready, inside = {}, unplaced = {}}
+    local result = {stages = {}, wings = {}, active = 0, pending = 0, bossesPending = 0, ready = groups.ready,
+        inside = {}, unplaced = {}, ongoing = {}}
+    local cleared = bossDefeats[summary.zoneID] or {}
+    local returning
+    if summary.zoneID == 16620 then
+        local mason, folkar = quests[96335], quests[96369]
+        if mason and (mason.status == "available" or mason.status == "blocked") then
+            result.warning = true
+        end
+        returning = cleared.returning or (mason and (mason.status == "active" or mason.status == "ready"))
+            or (folkar and (folkar.status == "active" or folkar.status == "ready"))
+        if returning and KH.Adapter.CurrentDungeon() == summary.zoneID then
+            cleared.returning = true
+            bossDefeats[summary.zoneID] = cleared
+        end
+    end
     local eligible, covered, objectives, wings = {}, {}, {}, {}
     for _, q in ipairs(groups.run) do eligible[q.id] = true end
     for _, q in ipairs(groups.ready) do eligible[q.id] = true end
@@ -435,7 +490,7 @@ function Guide.Run(summary, wing, snapshot)
             wings[stageWing] = true
         end
         if not wing or not stageWing or wing == stageWing or (sharedEntrance and wing ~= "Princess") then
-            local rows = {}
+            local rows, pending = {}, 0
             for index = 2, #stage do
                 local goal = stage[index]
                 local id = type(goal) == "table" and goal[1] or goal
@@ -449,27 +504,46 @@ function Guide.Run(summary, wing, snapshot)
                 if quest and (eligible[id] or quest.status == "active" or quest.status == "ready") then
                     covered[id] = true
                     if not objectives[id] then objectives[id] = KH.Adapter.LiveObjectives(quest) end
-                    rows[#rows + 1] = goalRow(quest, goal, objectives[id])
+                    local row = goalRow(quest, goal, objectives[id])
+                    rows[#rows + 1] = row
+                    if row.pending then pending = pending + 1 end
+                elseif options.includeCompleted and quest and quest.status == "done" then
+                    rows[#rows + 1] = {quest = quest, complete = true}
                 end
             end
-            if #rows > 0 then
+            if stage[1] == "guide.run_trash" or stage.ongoing then
+                for _, row in ipairs(rows) do result.ongoing[#result.ongoing + 1] = row end
+                result.pending = result.pending + pending
+            elseif #rows > 0 or stage.encounter or options.includeIdle then
+                local defeated = cleared[stage.encounter] == true
+                local bossPending = stage.encounter and not defeated and not returning and not stage.returnOnly and #rows == 0
                 local title = stageTitle(stage[1])
                 if stageWing and not wing then title = Guide.WingName(stageWing) .. " / " .. title end
                 result.stages[#result.stages + 1] = {
-                    title = title, note = stage.note and L(stage.note), rows = rows,
+                    title = title, note = stage.note and L(stage.note), rows = rows, pending = pending,
+                    art = stage.art, wing = stage.wing, display = stage.display,
+                    direction = stage.direction and L(stage.direction), encounter = stage.encounter, defeated = defeated,
+                    bossPending = bossPending,
                 }
+                result.pending = result.pending + pending
+                if bossPending then result.bossesPending = result.bossesPending + 1 end
             end
         end
     end
 
     for _, quest in ipairs(groups.inside) do
-        if not covered[quest.id] and not wing then result.inside[#result.inside + 1] = quest end
+        if not covered[quest.id] and not wing and quest.status == "available" then
+            result.inside[#result.inside + 1] = quest
+            result.pending = result.pending + 1
+        end
     end
     if not wing then
         for _, phase in ipairs({"run", "uncertain"}) do
             for _, quest in ipairs(groups[phase]) do
                 if quest.status == "active" and not covered[quest.id] then
-                    result.unplaced[#result.unplaced + 1] = goalRow(quest, quest.id, KH.Adapter.LiveObjectives(quest))
+                    local row = goalRow(quest, quest.id, KH.Adapter.LiveObjectives(quest))
+                    result.unplaced[#result.unplaced + 1] = row
+                    if row.pending then result.pending = result.pending + 1 end
                     covered[quest.id] = true
                 end
             end

@@ -1,5 +1,21 @@
 # Forever Completionist
 
+## 0.19.0-beta.1
+
+### English
+
+- Open **Dungeons** from the main tabs to browse all 28 supported instances. The list shows a representative boss portrait and tracked quest progress for each dungeon.
+- Use the dungeon card to prepare, follow the route and find turn-ins. Pick a wing or a stop on the left to see its objectives on the right. **Entrance map** and **Check before leaving** stay within reach.
+- The compact in-instance tracker shows the next stop, important warnings and objectives to collect along the way. Open it manually from **Dungeons** or let it appear when you enter a supported dungeon with work to do.
+- Use the **Settings** gear to set Ultra Completionist, automatic opening of the compact tracker, window scale and language.
+
+### Polski
+
+- Otwórz zakładkę **Dungeony**, żeby przejrzeć 28 obsługiwanych instancji. Przy każdej widać portret wybranego bossa i postęp questów.
+- Karta dungeonu pomaga przygotować się, przejść trasę i znaleźć odbiorców questów. Wybierz skrzydło lub przystanek po lewej, a jego cele pojawią się po prawej. **Mapa wejścia** i **Sprawdź przed wyjściem** są dostępne bez przewijania.
+- Mały panel w instancji pokazuje następny przystanek, ważne ostrzeżenia i cele po drodze. Otwórz go ręcznie z zakładki **Dungeony** albo automatycznie po wejściu do obsługiwanej instancji, jeśli masz w niej coś do zrobienia.
+- Pod zębatką **Ustawienia** znajdziesz Ultra Completionist, automatyczne otwieranie małego panelu, skalę okna i język.
+
 ## 0.18.0-beta.1
 
 ### English

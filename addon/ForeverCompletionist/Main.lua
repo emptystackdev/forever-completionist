@@ -4,6 +4,25 @@ local eventFrame = CreateFrame("Frame")
 local pending, queued, started = false, false, false
 local overallQueued, overallRunning, overallDirty = false, false, false
 local overallSignature, lastOverallAt
+local dungeonZone, dungeonLocationDirty
+
+local function refreshDungeonTracker(summary, snapshot)
+    local ui = KH.UI
+    if not snapshot.loaded or not (dungeonLocationDirty or ui.DungeonTrackerVisible()) then return end
+    local area = KH.Adapter.CurrentDungeon()
+    local entered = dungeonLocationDirty and area and area ~= dungeonZone
+    if area ~= dungeonZone then KH.DungeonGuide.ClearBossDefeats(dungeonZone) end
+    dungeonZone, dungeonLocationDirty = area, false
+    ui.HideDungeonTrackerExcept(area)
+    local autoOpen = entered and KH.settings.autoDungeonPlan
+    if not area or not (autoOpen or ui.DungeonTrackerVisible()) then return end
+    if not summary or summary.zoneID ~= area then
+        local ok, instanceSummary = pcall(KH.Adapter.Scan, area, snapshot)
+        if not ok or not instanceSummary then return end
+        summary = instanceSummary
+    end
+    ui.ShowDungeonTracker(summary, snapshot, autoOpen)
+end
 
 function KH.QueueOverallRefresh(force)
     if not started or not KH.settings.visible then overallDirty = true; return end
@@ -72,6 +91,7 @@ function KH.Refresh(forceOverall)
         -- manual selection only after verifying the zone index is readable.
         local map, message = KH.Adapter.Index()
         KH.UI.Error(map and L("loading.unrecognized_zone") or message, map ~= nil)
+        refreshDungeonTracker(nil, snapshot)
         return
     end
     local ok, summary, message = pcall(KH.Adapter.Scan, zoneID, snapshot)
@@ -84,6 +104,7 @@ function KH.Refresh(forceOverall)
             KH.Refresh()
         else
             KH.UI.Update(summary)
+            refreshDungeonTracker(summary, snapshot)
         end
     else KH.UI.Error(message) end
 end
@@ -93,7 +114,8 @@ function KH.QueueRefresh()
     queued = true
     C_Timer.After(.8, function()
         queued = false
-        if KH.settings.visible or KH.UI.DungeonRunVisible() then KH.Refresh() end
+        if KH.settings.visible or KH.UI.DungeonRunVisible() or KH.UI.DungeonTrackerVisible()
+            or dungeonLocationDirty then KH.Refresh() end
     end)
 end
 
@@ -131,18 +153,24 @@ local function init()
     s.scale = type(s.scale) == "number" and math.max(KH.UI.MIN_SCALE, math.min(KH.UI.MAX_SCALE, s.scale)) or 1
     s.expanded = s.expanded == true; s.locked = s.locked == true
     if s.view ~= "overall" and s.view ~= "quests" and s.view ~= "books"
-        and s.view ~= "companions" and s.view ~= "mounts" and s.view ~= "toys" then s.view = "zone" end
+        and s.view ~= "companions" and s.view ~= "mounts" and s.view ~= "toys" and s.view ~= "dungeons" then
+        s.view = "zone"
+    end
     if s.view ~= "zone" then s.expanded = true end
     s.visible = s.visible ~= false
+    s.autoDungeonPlan = s.autoDungeonPlan ~= false
     -- Older installs saved "all" even when the player had not chosen it.
     if s.bookMapMode == nil or (s.bookMapMode == "all" and not s.bookMapModeChosen) then
         s.bookMapMode = "missing"
     end
     if type(s.firstTurnIns) ~= "table" then s.firstTurnIns = {} end
     if type(s.zoneID) ~= "number" then s.zoneID = nil end
-    local p = s.position
     local anchors = {CENTER=true,TOP=true,BOTTOM=true,LEFT=true,RIGHT=true,TOPLEFT=true,TOPRIGHT=true,BOTTOMLEFT=true,BOTTOMRIGHT=true}
-    if type(p) ~= "table" or not anchors[p.point] or not anchors[p.relativePoint] or type(p.x) ~= "number" or type(p.y) ~= "number" then s.position = nil end
+    for _, key in ipairs({"position", "dungeonTrackerPosition"}) do
+        local p = s[key]
+        if type(p) ~= "table" or not anchors[p.point] or not anchors[p.relativePoint]
+            or type(p.x) ~= "number" or type(p.y) ~= "number" then s[key] = nil end
+    end
     KH.settings = s; started = true
     KH.UI.Create()
     KH.LegacyExploration.Attach()
@@ -176,21 +204,34 @@ SLASH_FOREVERCOMPLETIONIST1 = "/fc"
 SLASH_FOREVERCOMPLETIONIST2 = "/kh"
 SLASH_FOREVERCOMPLETIONIST3 = "/kronika"
 SLASH_FOREVERCOMPLETIONIST4 = "/aqc"
+function KH.SetDungeonPlanAuto(enabled)
+    KH.settings.autoDungeonPlan = enabled
+    if not enabled then KH.UI.HideDungeonTrackerExcept(nil) end
+    KH.UI.RefreshSettings()
+end
+
 SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
     if not started then init() end
     msg = string.lower(msg or "")
     local command, value = string.match(msg, "^(%S*)%s*(.*)$")
     if command == "reset" then
-        KH.settings.position = nil; KH.settings.scale = 1; KH.settings.visible = true
-        KH.UI.frame:SetScale(1); KH.UI.frame:ClearAllPoints(); KH.UI.frame:SetPoint("CENTER", UIParent, "CENTER", 370, 120)
+        KH.settings.position = nil; KH.settings.visible = true
+        KH.UI.SetScale(1)
+        KH.UI.frame:ClearAllPoints(); KH.UI.frame:SetPoint("CENTER", UIParent, "CENTER", 370, 120)
         KH.UI.frame:Show(); KH.Refresh(); KH.UI.MaybeOpenCompletionMode()
     elseif command == "skala" or command == "scale" then
         local n = tonumber((value:gsub(",", ".")))
         if n and n >= KH.UI.MIN_SCALE and n <= KH.UI.MAX_SCALE then
-            KH.settings.scale = n
-            KH.UI.frame:SetScale(n)
+            KH.UI.SetScale(n)
         else print(L("command.scale_help")) end
     elseif command == "strefa" or command == "zone" then KH.UI.OpenZones()
+    elseif command == "dungeon" or command == "dungeony" then
+        if value == "auto" then
+            KH.SetDungeonPlanAuto(not KH.settings.autoDungeonPlan)
+            print(L(KH.settings.autoDungeonPlan and "guide.plan_auto_on" or "guide.plan_auto_off"))
+        elseif value == "step" then
+            if not KH.UI.OpenDungeonTracker() then print(L("guide.tracker_inside_only")) end
+        else KH.UI.OpenDungeonShortcut() end
     elseif command == "auto" then KH.settings.zoneID = nil; KH.Refresh()
     elseif command == "raport" or command == "report" then KH.UI.Report()
     elseif command == "bug" or command == "blad" then KH.UI.OpenBugReport()
@@ -225,13 +266,26 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "TOYS_UPDATED" then
         if started and KH.settings.visible then KH.UI.RefreshCollection("toys") end
     elseif event == "PLAYER_ENTERING_WORLD" then
+        dungeonLocationDirty = true
         if started then
             refreshLibrary()
             if KH.settings.visible then KH.UI.RenderCollections() end
         end
         KH.QueueRefresh()
+    elseif event == "ZONE_CHANGED_NEW_AREA" then
+        dungeonLocationDirty = true
+        KH.QueueRefresh()
     elseif event == "BAG_UPDATE_DELAYED" or event == "BANKFRAME_OPENED" then
-        if started then refreshLibrary() end
+        if started then
+            refreshLibrary()
+            if event == "BAG_UPDATE_DELAYED" and (KH.UI.DungeonRunVisible() or KH.UI.DungeonTrackerVisible()) then
+                KH.QueueRefresh()
+            end
+        end
+    elseif event == "ENCOUNTER_END" or event == "BOSS_KILL" then
+        local encounter = ...
+        if (event == "BOSS_KILL" or select(5, ...) == 1)
+            and KH.DungeonGuide.NoteBossDefeat(KH.Adapter.CurrentDungeon(), encounter) then KH.QueueRefresh() end
     elseif event == "QUEST_TURNED_IN" then
         KH.Adapter.NoteTurnIn(...)
         KH.Books.NoteTurnIn(...)
@@ -255,6 +309,8 @@ eventFrame:RegisterEvent("NEW_MOUNT_ADDED")
 eventFrame:RegisterEvent("TOYS_UPDATED")
 eventFrame:RegisterEvent("BANKFRAME_OPENED")
 eventFrame:RegisterEvent("QUEST_TURNED_IN")
+eventFrame:RegisterEvent("ENCOUNTER_END")
+eventFrame:RegisterEvent("BOSS_KILL")
 eventFrame:RegisterEvent("QUEST_LOG_UPDATE")
 eventFrame:RegisterEvent("QUEST_ACCEPTED")
 eventFrame:RegisterEvent("QUEST_REMOVED")
