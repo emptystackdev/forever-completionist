@@ -651,6 +651,8 @@ assert(loadfile(ADDON_PATH.."DungeonRunStages.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."DungeonGuide.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."QuestProgress.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."UI.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."ExplorationData.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."LegacyExploration.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Main.lua"))("ForeverCompletionist",KH)
 test("slash commands register when obsolete quest event is rejected",function()
     eq(SLASH_FOREVERCOMPLETIONIST1,"/fc");eq(SLASH_FOREVERCOMPLETIONIST2,"/kh");eq(SLASH_FOREVERCOMPLETIONIST3,"/kronika")
@@ -3461,5 +3463,76 @@ if EXPORT_PREVIEW then
     end
     PREVIEW_KH=KH
 end
+
+test("Legacy pins follow undiscovered exploration criteria and recycled rows", function()
+    local addon, send = freshSession({})
+    send("PLAYER_LOGIN")
+    local savedHook, savedNum, savedCriteria = hooksecurefunc, GetAchievementNumCriteria, GetAchievementCriteriaInfo
+
+    local undiscovered, discovered = CreateFrame("Frame"), CreateFrame("Frame")
+    for _, row in ipairs({undiscovered, discovered}) do
+        row.Name = row:CreateFontString()
+        row.Name:Show()
+        row.Check = row:CreateTexture()
+    end
+    undiscovered.Name:SetText("Local Dolanaar")
+    discovered.Name:SetText("Local Darnassus")
+    undiscovered.Check:Hide()
+    discovered.Check:Show()
+    local dolanaarDone = false
+    GetAchievementNumCriteria = function(id) eq(id, 842); return 2 end
+    GetAchievementCriteriaInfo = function(id, index)
+        eq(id, 842)
+        if index == 1 then return "Local Dolanaar", 43, dolanaarDone, nil, nil, nil, nil, 86 end
+        return "Local Darnassus", 43, true, nil, nil, nil, nil, 85
+    end
+
+    local objectives = CreateFrame("Frame")
+    objectives.criteriaPool = {EnumerateActive = function() return pairs({[undiscovered] = true, [discovered] = true}) end}
+    objectives.Display = function() end
+    objectives:Show()
+    LegacyChallengeObjectives = objectives
+    local hooks = 0
+    hooksecurefunc = function(frame, key, hook)
+        hooks = hooks + 1
+        local original = frame[key]
+        frame[key] = function(obj, ...) original(obj, ...); hook(obj, ...) end
+    end
+    send("ADDON_LOADED", "Blizzard_LegacySystem")
+    send("PLAYER_REGEN_ENABLED")
+    eq(hooks, 1)
+    objectives:Display(842)
+    objectives.id = 842
+
+    local pin
+    for _, w in ipairs(widgets) do
+        if w.kind == "Button" and w.parent == undiscovered then pin = w end
+        assert(w.kind ~= "Button" or w.parent ~= discovered)
+    end
+    assert(pin and pin:IsShown())
+    addon.Compendium.OpenMap = function(points)
+        eq(#points, 1)
+        eq(points[1].map, 1438)
+        eq(points[1].title, "Local Dolanaar")
+        eq(points[1].x, 56.26)
+        eq(points[1].y, 60.34)
+        return true
+    end
+    pin.scripts.OnClick(pin)
+    dolanaarDone = true
+    send("CRITERIA_UPDATE")
+    eq(pin:IsShown(), false)
+    eq(pin.destination, nil)
+
+    dolanaarDone = false
+    send("CRITERIA_UPDATE")
+    eq(pin:IsShown(), true)
+    objectives:Display(67000)
+    objectives.id = 67000
+    eq(pin:IsShown(), false)
+    eq(pin.destination, nil)
+    hooksecurefunc, GetAchievementNumCriteria, GetAchievementCriteriaInfo = savedHook, savedNum, savedCriteria
+    LegacyChallengeObjectives = nil
+end)
 
 print(string.format("PASS: %d checks (Lua %s)",count,_VERSION))

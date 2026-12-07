@@ -139,6 +139,7 @@ local function init()
     if type(p) ~= "table" or not anchors[p.point] or not anchors[p.relativePoint] or type(p.x) ~= "number" or type(p.y) ~= "number" then s.position = nil end
     KH.settings = s; started = true
     KH.UI.Create()
+    KH.LegacyExploration.Attach()
     refreshLibrary()
     local registered = false
     if Questie and Questie.API and type(Questie.API.RegisterOnReady) == "function" then
@@ -206,7 +207,10 @@ end
 eventFrame:SetScript("OnEvent", function(_, event, ...)
     if event == "PLAYER_LOGIN" then init()
     elseif event == "ADDON_LOADED" then
-        if started and ... == "Blizzard_WorldMap" then KH.Books.RefreshMap() end
+        if started and ... == "Blizzard_WorldMap" then KH.Books.RefreshMap()
+        elseif ... == "Blizzard_LegacySystem" then KH.LegacyExploration.Attach() end
+    elseif event == "CRITERIA_UPDATE" then
+        KH.LegacyExploration.Refresh()
     elseif event == "PET_JOURNAL_LIST_UPDATE" or event == "NEW_PET_ADDED" then
         if started and KH.settings.visible then KH.UI.RefreshCollection("companions") end
     elseif event == "NEW_MOUNT_ADDED" then
@@ -227,12 +231,14 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "PLAYER_REGEN_ENABLED" then
         if pending then pending = false; KH.QueueRefresh() end
         KH.Books.RefreshMap()
+        KH.LegacyExploration.Attach()
     elseif event == "PLAYER_LEVEL_UP" or event == "UPDATE_FACTION" or event == "SKILL_LINES_CHANGED" then
         overallDirty = true; KH.QueueRefresh()
     else KH.QueueRefresh() end
 end)
 eventFrame:RegisterEvent("PLAYER_LOGIN")
 eventFrame:RegisterEvent("ADDON_LOADED")
+eventFrame:RegisterEvent("CRITERIA_UPDATE")
 eventFrame:RegisterEvent("BAG_UPDATE_DELAYED")
 eventFrame:RegisterEvent("PET_JOURNAL_LIST_UPDATE")
 eventFrame:RegisterEvent("NEW_PET_ADDED")
