@@ -89,7 +89,7 @@ local function widget(kind, name)
 end
 for _,name in ipairs({"SetFrameStrata","SetClampedToScreen","SetMovable","EnableMouse","RegisterForDrag","StopMovingOrSizing","StartMoving",
     "SetStatusBarTexture","SetStatusBarColor","SetMinMaxValues","SetAllPoints","SetColorTexture","SetAutoFocus","SetMaxLetters","SetHighlightTexture",
-    "SetFontObject","SetJustifyH","SetWordWrap","SetMultiLine","SetCursorPosition","HighlightText","SetVerticalScroll","SetOwner","AddLine","UpdateScrollChildRect",
+    "SetFontObject","SetJustifyH","SetWordWrap","SetMultiLine","SetCursorPosition","HighlightText","SetOwner","AddLine","UpdateScrollChildRect",
     "SetShadowColor","SetShadowOffset","SetJustifyV","SetTextInsets"}) do
     methods[name]=function() end
 end
@@ -121,6 +121,7 @@ function methods:SetPoint(...) local p={...};self.point=p;self.points[p[1]]=p en
 function methods:GetPoint() return unpack(self.point or {"CENTER",UIParent,"CENTER",0,0}) end
 function methods:ClearAllPoints() self.point=nil;self.points={};self.allPoints=false end
 function methods:SetTexture(path) self.texture=path end
+function methods:GetTexture() return self.texture end
 function methods:SetTexCoord(...) self.uv={...} end
 function methods:SetVertexColor(...) self.vertexColor={...} end
 function methods:SetTextColor(...) self.textColor={...} end
@@ -200,6 +201,11 @@ function methods:GetStringHeight()
     return count*(self.fontSize or 12)+math.max(0,count-1)*(self.spacing or 0)
 end
 function methods:SetScrollChild(child) self.child=child end
+function methods:SetVerticalScroll(offset) self.scrollOffset = offset end
+function methods:GetVerticalScroll() return self.scrollOffset or 0 end
+function methods:GetVerticalScrollRange()
+    return self.child and math.max(0, self.child.height - self.height) or 0
+end
 function methods:CreateFontString(name,layer,font)
     local w=widget("FontString",name);w.parent=self;w.layer=layer
     w.fontSize=font and font:find("Small") and 10 or 12
@@ -1799,7 +1805,7 @@ test("header shortcut, collection tabs, and book controls fit without overlap", 
     local ui = KH.UI
     local oldView = KH.settings.view
     ui.ShowView("books")
-    local groups = {{ui.currentZone, ui.bugReport, ui.modeButton, ui.language}, ui.viewTabs,
+    local groups = {{ui.currentZone, ui.bugReport, ui.settingsButton}, ui.viewTabs,
         ui.collectionTabs, ui.bookMapTabs, ui.bookTabs}
     local questSearch = bounds(ui.globalSearch, ui.frame)
     eq(ui.globalSearchHint:GetPoint(), "CENTER")
@@ -2783,9 +2789,13 @@ test("guide shows regional reading and dungeon phases with current character sta
     eq(#groups.after,1);eq(groups.after[1].id,96078)
     ui.OpenGuide(dungeon)
     local text=ui.questCard.copyText
-    for _,expected in ipairs({"Do oddania","Weź przed wyprawą","Cele przed wejściem","Ciąg dalszy po wyprawie",
-        "Enemies in the Water","Shady Saltseers"}) do assert(text:find(expected,1,true),expected) end
+    for _,expected in ipairs({"Weź przed wyprawą","Cele przed wejściem","Enemies in the Water"}) do
+        assert(text:find(expected,1,true),expected)
+    end
     assert(not text:find("Take Two With Water",1,true))
+    ui.questCard.navigation[3].scripts.OnClick(ui.questCard.navigation[3])
+    assert(ui.questCard.copyText:find("Ciąg dalszy po wyprawie",1,true))
+    assert(ui.questCard.copyText:find("Shady Saltseers",1,true))
     data[95775],data[95787],data[95773],data[95789],data[95791],data[96078]=nil,nil,nil,nil,nil,nil
     activeIDs[95789],readyIDs[95789],activeIDs[95791]=nil,nil,nil
     ui.questCard:Hide()
@@ -2950,6 +2960,284 @@ test("Alcaz Prison and Maraudon guides surface quests from outside their instanc
     eq(downs.outside[1].id, 93604)
     for id in pairs(fixtures) do data[id] = nil end
     KH.UI.questCard:Hide()
+end)
+
+test("Alcaz opens a compact tracker and advances from Blazeroar to the Questioner", function()
+    local instanceInfo, getArea, isDungeon = GetInstanceInfo, zoneDB.GetAreaIdByName, zoneDB.IsDungeonZone
+    local savedSettings, savedPreferences = KronikaHordySettings, KronikaAzerothPreferences
+    local area, mason, indoors = 16620, 96335, false
+    local makePortrait = SetPortraitTextureFromCreatureDisplayID
+    SetPortraitTextureFromCreatureDisplayID = function(texture, id) texture:SetTexture(id) end
+    data[mason] = {name = "The Man in the Iron Chains", zoneOrSort = area}
+    zoneMap[area] = {[mason] = true}
+    GetInstanceInfo = function()
+        return "Alcaz Prison", "none", nil, nil, nil, nil, nil, indoors and 2994 or 1
+    end
+    zoneDB.GetAreaIdByName = function() return 17 end
+    zoneDB.IsDungeonZone = function(id) return id == area end
+    KronikaAzerothPreferences = {locale = "plPL", completionModeChosen = true}
+
+    local addon, send = freshSession({zoneID = 17, visible = false})
+    send("PLAYER_LOGIN"); drain()
+    assert(not addon.UI.DungeonRunVisible())
+    indoors = true
+    send("PLAYER_ENTERING_WORLD", false, false); drain()
+    assert(addon.UI.DungeonTrackerVisible())
+    assert(not addon.UI.DungeonRunVisible())
+    local tracker = addon.UI.dungeonTracker
+    eq(tracker.stepTitle.text, "Tidemistress Ca'zass")
+    eq(tracker.direction.text, "")
+    send("ENCOUNTER_END", 3410, "Tidemistress Ca'zass", 1, 5, 0); drain()
+    eq(tracker.stepTitle.text, "Tidemistress Ca'zass")
+    send("ENCOUNTER_END", 3410, "Tidemistress Ca'zass", 1, 5, 1); drain()
+    eq(tracker.stepTitle.text, "Overseer Wrex")
+    send("BOSS_KILL", 3403, "Overseer Wrex"); drain()
+    eq(tracker.stepTitle.text, "Katerina the Cleaner")
+    send("BOSS_KILL", 3418, "Katerina the Cleaner"); drain()
+    eq(tracker.stepTitle.text, "Blazeroar")
+    eq(tracker.detail.text, "Weź quest od Masona")
+    eq(tracker.portrait.texture, 6374)
+    eq(tracker.progress.text, "0/1")
+    local timeline = tracker.timeline
+    assert(tracker.width < 330 and tracker.height < 430)
+    local expandedHeight = tracker.height
+    eq(tracker.warning.shown, true)
+    eq(tracker.warning.title.text, "Zostaw Questionera przy życiu")
+    assert(bounds(tracker.warning, tracker).y < bounds(tracker.focus, tracker).y)
+    eq(timeline.scroll.shown, true)
+    eq(timeline.rows[2].text.text, "Overseer Wrex")
+    eq(timeline.rows[3].text.text, "Katerina the Cleaner")
+    eq(timeline.rows[4].text.text, "Blazeroar")
+    eq(timeline.rows[4].highlight.shown, true)
+    eq(timeline.rows[5].text.text, "The Questioner")
+    eq(tracker.stops[5].state, "dungeon")
+    timeline.toggle.scripts.OnClick()
+    eq(timeline.scroll.shown, false)
+    eq(addon.settings.dungeonTimelineCollapsed, true)
+    assert(tracker.height < expandedHeight - 55)
+    timeline.toggle.scripts.OnClick()
+    eq(timeline.scroll.shown, true)
+    tracker.plan.scripts.OnClick()
+    eq(addon.UI.questCard.dungeonRun.phase, "run")
+    eq(addon.settings.zoneID, 17)
+    local card = addon.UI.questCard
+    assert(card.copyText:find("Zostaw Questionera", 1, true))
+    eq(card.navigation[2].icon.shown, true)
+    eq(card.cover.art.texture, 6374)
+    eq(card.sidebar.title.text, "Cała trasa")
+    local currentStop
+    for _, row in ipairs(card.sidebar.rows) do
+        if row.active:IsShown() then currentStop = row.caption.text; break end
+    end
+    eq(currentStop, "Blazeroar")
+    local left, right = bounds(card.sidebar, card), bounds(card.scroll, card)
+    assert(left.x + left.w < right.x)
+    eq(left.y, right.y)
+    assert(bounds(card.cover, card).y + card.cover.height < bounds(card.navigation[1], card).y)
+    eq(card.sections[1].trim.shown, true)
+    eq(card.sections[2].bar.value, 0)
+    eq(card.sections[3].title.text, "Blazeroar")
+    eq(card.sections[3].portrait.texture, 6374)
+    eq(card.actions[1].caption.text, "Weź quest od Masona")
+    eq(card.actions[1].visualIcon.shown, true)
+    local function stageCounts()
+        local summary = addon.Adapter.Scan(area)
+        local stages = {}
+        for _, stage in ipairs(addon.DungeonGuide.Run(summary).stages) do
+            stages[stage.title] = stage.pending
+        end
+        return stages
+    end
+    local before = stageCounts()
+    eq(before.Blazeroar, 1)
+    eq(before["The Questioner"], 0)
+
+    addon.UI.questCard.scroll.GetVerticalScroll = function() return 0 end
+    activeIDs[mason] = true
+    send("QUEST_LOG_UPDATE"); drain()
+    eq(tracker.stepTitle.text, "The Questioner")
+    eq(tracker.portrait.texture, 140092)
+    eq(tracker.warning.shown, false)
+    eq(tracker.progress.text, "1/2")
+    eq(tracker.stops[4].state, "done")
+    eq(timeline.rows[4].highlight.shown, false)
+    eq(timeline.rows[5].highlight.shown, true)
+    assert(tracker.direction.text:find("okrągła sala", 1, true))
+    local after = stageCounts()
+    eq(after.Blazeroar, 0)
+    eq(after["The Questioner"], 1)
+    assert(not card.copyText:find("Zostaw Questionera", 1, true))
+    eq(card.sections[1].bar.value, .5)
+    eq(card.sections[2].title.text, "The Questioner")
+    eq(card.actions[1].caption.text, "Zabierz Ornate Shackle Key")
+    card.actions[1].action()
+    eq(card.TitleText.text, data[mason].name)
+    eq(card.sections[1].fill.shown, false)
+    eq(card.navigation[2].shown, false)
+    eq(card.sidebar:IsShown(), false)
+    eq(card.cover:IsShown(), false)
+    assert(card:GetWidth() < left.w + right.w)
+    card.previous()
+    eq(card.sidebar:IsShown(), true)
+    eq(card.sections[2].title.text, "The Questioner")
+
+    card:Hide()
+    local folkar = 96369
+    data[folkar] = {name = "Bad News for Folkar", zoneOrSort = area}
+    activeIDs[folkar], readyIDs[folkar], readyIDs[mason] = true, true, true
+    send("QUEST_LOG_UPDATE"); drain()
+    eq(tracker.stepTitle.text, "Commander Folkar")
+    eq(tracker.detail.text, "Oddaj Bad News for Folkar")
+    eq(tracker.direction.text, "Górny poziom, w celach więziennych.")
+    activeIDs[folkar], readyIDs[folkar] = nil, nil
+    send("QUEST_TURNED_IN", folkar); drain()
+    eq(tracker.stepTitle.text, "Mason Connery")
+    eq(tracker.detail.text, "Uwolnij Masona")
+    data[folkar], readyIDs[mason] = nil, nil
+
+    tracker.CloseButton.scripts.OnClick()
+    send("ZONE_CHANGED_NEW_AREA"); drain()
+    assert(not addon.UI.DungeonTrackerVisible())
+    assert(addon.UI.OpenDungeonTracker())
+    assert(addon.UI.DungeonTrackerVisible())
+    indoors = false
+    send("PLAYER_ENTERING_WORLD", false, false); drain()
+    assert(not addon.UI.DungeonTrackerVisible())
+    indoors = true
+    local reloaded, reload = freshSession(addon.settings)
+    reload("PLAYER_LOGIN"); reload("PLAYER_ENTERING_WORLD", false, true); drain()
+    assert(reloaded.UI.DungeonTrackerVisible())
+    SetPortraitTextureFromCreatureDisplayID = nil
+    assert(reloaded.UI.OpenDungeonTracker())
+    eq(reloaded.UI.dungeonTracker.portrait.texture, "Interface\\Icons\\INV_Misc_Key_12")
+    reloaded.UI.OpenDungeonShortcut()
+    assert(reloaded.UI.DungeonRunVisible())
+    reloaded.UI.questCard:Hide()
+    local previousCompleted = completedIDs
+    completedIDs, activeIDs[mason] = {mason}, nil
+    reload("QUEST_TURNED_IN", mason); drain()
+    local completedRun = reloaded.UI.dungeonTracker
+    eq(completedRun.stepTitle.text, "Cele w środku zaliczone")
+    eq(#completedRun.stops, 6)
+    eq(completedRun.stops[2].state, "dungeon")
+    eq(completedRun.stops[4].state, "done")
+    eq(completedRun.stops[5].state, "done")
+    eq(completedRun.stops[6].state, "done")
+    eq(completedRun.progress.text, "3/3")
+    completedIDs = previousCompleted
+
+    local runGuide = reloaded.DungeonGuide.Run
+    local objectiveCount = 7
+    reloaded.DungeonGuide.Run = function()
+        local row = {quest = {id = 10, status = "active"}, pending = true, objectives = {}}
+        for i = 1, objectiveCount do
+            row.objectives[i] = {text = "0/1 Objective " .. i, done = false}
+        end
+        local result = {stages = {}, ready = {}, unplaced = {}, inside = {}, ongoing = {row},
+            pending = 10, bossesPending = 0}
+        for i = 1, 9 do
+            result.stages[i] = {title = "Stop " .. i, rows = {{quest = {id = i, status = "active"}, pending = true}}}
+        end
+        return result
+    end
+    local offset
+    completedRun.timeline.scroll.SetVerticalScroll = function(_, value) offset = value end
+    reloaded.UI.ShowDungeonTracker(completedRun.summary)
+    eq(completedRun.timeline.scroll.height, 6 * 22)
+    eq(completedRun.timeline.content.height, 9 * 22)
+    local goals = completedRun.ongoingPanel
+    eq(goals.scroll, nil)
+    eq(goals.height, 31 + 7 * 21)
+    local last = bounds(goals.rows[7], goals)
+    assert(last.y + last.h <= goals.height)
+    eq(goals.rows[7].text.text, "Objective 7")
+    local ninth = completedRun.timeline.rows[9]
+    ninth.scripts.OnClick(ninth)
+    eq(completedRun.stepTitle.text, "Stop 9")
+    eq(ninth.highlight.shown, true)
+    eq(offset, 3 * 22)
+    objectiveCount = 1
+    reloaded.UI.ShowDungeonTracker(completedRun.summary)
+    eq(goals.height, 31 + 21)
+    eq(goals.rows[7].shown, false)
+    reloaded.DungeonGuide.Run = runGuide
+
+    reloaded.UI.frame:Show()
+    reloaded.UI.settingsButton.scripts.OnClick()
+    local auto = reloaded.UI.settingsPanel.dungeon
+    eq(auto:GetChecked(), true)
+    auto:SetChecked(false)
+    auto.scripts.OnClick(auto)
+    assert(not reloaded.UI.DungeonTrackerVisible())
+    indoors = false
+    reload("PLAYER_ENTERING_WORLD", false, false); drain()
+    indoors = true
+    reload("PLAYER_ENTERING_WORLD", false, false); drain()
+    assert(not reloaded.UI.DungeonTrackerVisible())
+    assert(reloaded.UI.OpenDungeonTracker())
+    assert(reloaded.UI.DungeonTrackerVisible())
+
+    activeIDs[mason], data[mason], zoneMap[area] = nil, nil, nil
+    SetPortraitTextureFromCreatureDisplayID = makePortrait
+    GetInstanceInfo, zoneDB.GetAreaIdByName, zoneDB.IsDungeonZone = instanceInfo, getArea, isDungeon
+    KronikaHordySettings, KronikaAzerothPreferences = savedSettings, savedPreferences
+    reloaded.UI.questCard:Hide()
+    reloaded.UI.dungeonTracker:Hide()
+end)
+
+test("the Alcaz tracker separates counters collected along the way from the boss stop", function()
+    local instanceInfo, objectives = GetInstanceInfo, C_QuestLog.GetQuestObjectives
+    local savedSettings, savedPreferences = KronikaHordySettings, KronikaAzerothPreferences
+    local area, payback, bandanas = 16620, 96332, 96334
+    data[payback] = {name = "A Little Payback", zoneOrSort = area}
+    data[bandanas] = {name = "Blood Red Bandanas", zoneOrSort = area}
+    activeIDs[payback], activeIDs[bandanas] = true, true
+    local headLooted, banners = false, 4
+    C_QuestLog.GetQuestObjectives = function(id)
+        if id == payback then
+            return {{text = "15/15 Strashaz Soldiers slain", finished = true},
+                {text = "Strashaz Enchantresses slain: 2/8", finished = false},
+                {text = headLooted and "1/1 Ca'zass's Head" or "0/1 Ca'zass's Head", finished = headLooted}}
+        elseif id == bandanas then
+            return {{text = banners .. "/12 Blood Red Bandana", finished = false}}
+        end
+        return {}
+    end
+    GetInstanceInfo = function() return "Alcaz Prison", "party", nil, nil, nil, nil, nil, 2994 end
+    KronikaAzerothPreferences = {locale = "plPL", completionModeChosen = true}
+
+    local addon, send = freshSession({zoneID = 17, visible = false})
+    send("PLAYER_LOGIN"); send("PLAYER_ENTERING_WORLD", false, false); drain()
+    local tracker = addon.UI.dungeonTracker
+    assert(tracker and tracker:IsShown())
+    eq(#tracker.stops, 5)
+    eq(tracker.stepTitle.text, "Tidemistress Ca'zass")
+    eq(tracker.detail.text, "0/1 Ca'zass's Head")
+    eq(tracker.ongoingPanel.shown, true)
+    local focus = bounds(tracker.focus, tracker)
+    local ongoing = bounds(tracker.ongoingPanel, tracker)
+    local timeline = bounds(tracker.timeline.toggle, tracker)
+    assert(focus.y + focus.h < ongoing.y and ongoing.y + ongoing.h < timeline.y)
+    local goals = {}
+    for _, row in ipairs(tracker.ongoingPanel.rows) do goals[row.text.text] = row.count.text end
+    eq(goals["Strashaz Soldiers slain"], "15/15")
+    eq(goals["Strashaz Enchantresses slain"], "2/8")
+    eq(goals["Blood Red Bandana"], "4/12")
+    eq(goals["Ca'zass's Head"], nil)
+
+    headLooted, banners = true, 6
+    send("QUEST_LOG_UPDATE"); drain()
+    eq(tracker.stepTitle.text, "Overseer Wrex")
+    eq(tracker.stops[1].state, "done")
+    for _, row in ipairs(tracker.ongoingPanel.rows) do
+        if row.text.text == "Blood Red Bandana" then eq(row.count.text, "6/12") end
+    end
+    eq(tracker.ongoingPanel.shown, true)
+    tracker:Hide()
+
+    GetInstanceInfo, C_QuestLog.GetQuestObjectives = instanceInfo, objectives
+    data[payback], data[bandanas], activeIDs[payback], activeIDs[bandanas] = nil, nil, nil, nil
+    KronikaHordySettings, KronikaAzerothPreferences = savedSettings, savedPreferences
 end)
 
 test("the Alcaz breadcrumb stays outside completion and closes after its follow-up",function()
@@ -3183,6 +3471,53 @@ test("first run offers languages without Questie and saves a shared selection", 
     drain()
 end)
 
+test("the settings cog uses saved preferences and keeps scale and language controls in sync", function()
+    local savedPrefs, savedSettings = KronikaAzerothPreferences, KronikaHordySettings
+    for _, locale in ipairs({"plPL", "enUS"}) do
+        KronikaAzerothPreferences = {locale = locale, ultraCompletionist = true}
+        local addon, login = freshSession({scale = .85, autoDungeonPlan = false})
+        login("PLAYER_LOGIN")
+        local ui = addon.UI
+        eq(ui.settingsPanel, nil)
+        ui.settingsButton.scripts.OnClick()
+        local panel = ui.settingsPanel
+        eq(panel.TitleText.text, locale == "plPL" and "Ustawienia" or "Settings")
+        eq(panel.ultra:GetChecked(), true)
+        eq(panel.dungeon:GetChecked(), false)
+        eq(panel.scaleValue.text, "85%")
+        assert(bounds(panel.language, panel).y + panel.language.height <= panel.height)
+        panel.scaleUp.scripts.OnClick()
+        eq(addon.settings.scale, .9)
+        eq(ui.frame.scale, .9)
+        eq(panel.scaleValue.text, "90%")
+        panel.scaleDown.scripts.OnClick()
+        eq(addon.settings.scale, .85)
+        SlashCmdList.FOREVERCOMPLETIONIST("scale 1.5")
+        eq(panel.scaleValue.text, "150%")
+        eq(panel.scaleUp.enabled, false)
+
+        panel.dungeon:SetChecked(true)
+        panel.dungeon.scripts.OnClick(panel.dungeon)
+        eq(addon.settings.autoDungeonPlan, true)
+        SlashCmdList.FOREVERCOMPLETIONIST("dungeon auto")
+        eq(panel.dungeon:GetChecked(), false)
+        panel.language.scripts.OnClick()
+        eq(panel:IsShown(), false)
+        eq(ui.questCard.TitleText.text, addon.Locale.Text("locale.title"))
+        ui.questCard:Hide()
+        ui.settingsButton.scripts.OnClick()
+        eq(panel:IsShown(), true)
+        ui.ShowView("dungeons")
+        eq(panel:IsShown(), false)
+        eq(ui.dungeonAuto, nil)
+        ui.settingsButton.scripts.OnClick()
+        ui.frame.CloseButton.scripts.OnClick()
+        eq(panel:IsShown(), false)
+    end
+    drain()
+    KronikaAzerothPreferences, KronikaHordySettings = savedPrefs, savedSettings
+end)
+
 test("book map defaults to missing on upgrade and saves explicit choices", function()
     local savedSettings, savedInitializer = KronikaHordySettings, ForeverCompletionistInitializeLibraryBookPin
     local config = {view = "books", bookMapMode = "all"}
@@ -3320,10 +3655,11 @@ test("Ultra counts reviewed turn-ins once and preserves real and manual history 
     login("PLAYER_LOGIN")
     eq(reloaded.UI.summary.done, 2)
     eq(reloaded.UI.completionMode, nil)
-    reloaded.UI.modeButton.scripts.OnClick()
-    eq(reloaded.UI.completionMode.option:GetChecked(), true)
-    reloaded.UI.completionMode.option:SetChecked(false)
-    reloaded.UI.completionMode.save.scripts.OnClick()
+    reloaded.UI.settingsButton.scripts.OnClick()
+    local panel = reloaded.UI.settingsPanel
+    eq(panel.ultra:GetChecked(), true)
+    panel.ultra:SetChecked(false)
+    panel.ultra.scripts.OnClick(panel.ultra)
     drain()
     eq(reloaded.UI.summary.total, 0)
     eq(reloaded.UI.overallSummary.ultraCompletionist, false)
@@ -3394,26 +3730,133 @@ end)
 
 test("run guide covers all 28 dungeons and the separate wings", function()
     local routes = KH.DungeonRunStages
-    local unique = {}
+    local unique, instanceInfo, bestMap = {}, GetInstanceInfo, C_Map.GetBestMapForUnit
     local ids = {16919, 2437, 16611, 1581, 718, 209, 719, 717, 16732, 16544, 133, 1717, 796, 16550,
         722, 16842, 1337, 978, 2100, 16620, 1477, 1584, 1583, 2557, 16554, 2017, 2057, 16667}
     for _, id in ipairs(ids) do
         assert(routes[id] and #routes[id] >= 2, id)
         assert(not unique[routes[id]], id)
-        unique[routes[id]] = true
+        local route = routes[id]
+        eq(route.area, id)
+        unique[route] = true
+        local hasPortrait = false
+        for _, stage in ipairs(route) do
+            if type(stage.display) == "number" and stage.display > 0 then hasPortrait = true end
+        end
+        assert(hasPortrait, route.name)
+        GetInstanceInfo = function() return "", "none", nil, nil, nil, nil, nil, tostring(route.instance) end
+        eq(KH.Adapter.CurrentDungeon(), id)
     end
     eq(#ids, 28)
+    local catalog = KH.Adapter.DungeonList()
+    eq(#catalog, 28)
+    for _, dungeon in ipairs(catalog) do
+        assert(dungeon.portrait and type(dungeon.portrait.display) == "number"
+            and dungeon.portrait.display > 0 and dungeon.portrait.name ~= "", dungeon.name)
+    end
+    eq(routes[796].portrait.name, "High Inquisitor Whitemane")
+    eq(routes[978].portrait.name, "Chief Ukorz Sandscalp")
+    eq(routes[1337].portrait.name, "Archaedas")
+    eq(routes[2100].portrait.name, "Princess Theradras")
+    C_Map.GetBestMapForUnit = function() return 303 end
+    eq(KH.Adapter.DungeonWing(796), "Library")
+    C_Map.GetBestMapForUnit = function() return 240 end
+    eq(KH.Adapter.DungeonWing(2557), "East")
+    eq(KH.Adapter.DungeonWing(16620), nil)
+    GetInstanceInfo, C_Map.GetBestMapForUnit = instanceInfo, bestMap
+    local point = KH.Adapter.DungeonEntrance(16620, "Alcaz Prison")[1]
+    eq(point.map, 1445)
+    eq(point.x, 75.3)
+    eq(point.y, 14.1)
+    local listZones = zoneDB.GetZonesWithQuests
+    zoneDB.GetZonesWithQuests = function()
+        return {[1337] = {[1] = true}, [1517] = {[1] = true, [2] = true}}
+    end
+    local isolated = {Core = KH.Core, Locale = KH.Locale, DungeonRunStages = routes}
+    assert(loadfile(ADDON_PATH .. "QuestieAdapter.lua"))("ForeverCompletionist", isolated)
+    local uldaman = isolated.Adapter.Scan(1337)
+    eq(#uldaman.rows, 2)
+    zoneDB.GetZonesWithQuests = listZones
     for _, stages in pairs(routes) do
         local canonical = type(stages) == "table" and unique[stages]
         assert(canonical)
         for _, stage in ipairs(stages) do
-            assert(type(stage[1]) == "string" and #stage > 1)
+            assert(type(stage[1]) == "string" and (#stage > 1 or stage.encounter))
         end
     end
     for area, count in pairs({[796] = 4, [1583] = 2, [2557] = 3, [2017] = 2, [2100] = 3}) do
         local run = KH.DungeonGuide.Run({zoneID = area, rows = {}})
         eq(#run.wings, count)
     end
+    local ui = KH.UI
+    local view, overall = KH.settings.view, ui.overallSummary
+    local portrait = SetPortraitTextureFromCreatureDisplayID
+    SetPortraitTextureFromCreatureDisplayID = function(texture, display) texture:SetTexture(display) end
+    ui.overallSummary = KH.Core.Summarize({})
+    ui.overallSummary.zones = {
+        {zoneID = 16620, percent = 70, done = 7, total = 10, unknown = 0},
+        {zoneID = 719, percent = 100, done = 8, total = 8, unknown = 0},
+        {zoneID = 16554, percent = 20, done = 1, total = 5, unknown = 1},
+    }
+    ui.viewTabs[5].scripts.OnClick()
+    eq(KH.settings.view, "dungeons")
+    eq(ui.dungeonPanel.shown, true)
+    eq(ui.dungeonHeading:IsShown(), true)
+    eq(ui.dungeonStep:IsShown(), false)
+    eq(ui.dungeonSearchHint:IsShown(), true)
+    eq(ui.dungeonProgress.text, "1 z 28 na 100%")
+    eq(ui.dungeonRows[1].boss, "Blazeroar")
+    eq(ui.dungeonRows[1].portrait.texture, 6374)
+    eq(ui.dungeonRows[2].boss, "Aku'mai")
+    eq(ui.dungeonRows[2].portrait.texture, 2837)
+    eq(ui.dungeonRows[1].bar.value, .7)
+    eq(ui.dungeonRows[1].quests.text, "7 / 10 questów")
+    eq(ui.dungeonRows[2].percent.text, "100%")
+    eq(ui.dungeonRows[2].bar.value, 1)
+    eq(ui.dungeonRows[3].percent.text, "—")
+    eq(ui.dungeonRows[3].bar:IsShown(), false)
+    local search = bounds(ui.dungeonSearch, ui.frame)
+    local firstRow = bounds(ui.dungeonRows[1], ui.frame)
+    local lastRow = bounds(ui.dungeonRows[#ui.dungeonRows], ui.frame)
+    local pager = bounds(ui.dungeonPrev, ui.frame)
+    assert(search.y + search.h < firstRow.y)
+    assert(lastRow.y + lastRow.h < pager.y and pager.y + pager.h < ui.frame.height)
+    assert(ui.dungeonPages.text:find("28", 1, true))
+    ui.dungeonNext.scripts.OnClick()
+    eq(ui.dungeonPage, 2)
+    ui.dungeonSearch:SetText("  Alcaz  ")
+    ui.dungeonSearch.scripts.OnTextChanged(ui.dungeonSearch, true)
+    eq(ui.dungeonPage, 1)
+    eq(ui.dungeonSearchHint:IsShown(), false)
+    eq(ui.dungeonRows[1].area, 16620)
+    eq(ui.dungeonRows[2].shown, false)
+    ui.dungeonRows[1].scripts.OnClick(ui.dungeonRows[1])
+    eq(ui.questCard.dungeonRun.phase, "prepare")
+    eq(ui.questCard.sidebar.action.caption.text, "Mapa wejścia")
+    eq(ui.questCard.sidebar.action:IsShown(), true)
+    local openMap = KH.Compendium.OpenMap
+    KH.Compendium.OpenMap = function(points)
+        eq(points[1].map, 1445)
+        return true
+    end
+    ui.questCard.sidebar.action.action()
+    KH.Compendium.OpenMap = openMap
+    ui.questCard.previous()
+    assert(not ui.DungeonRunVisible())
+
+    GetInstanceInfo = function() return "Alcaz Prison", "none", nil, nil, nil, nil, nil, 2994 end
+    ui.RenderDungeons()
+    eq(ui.dungeonHeading:IsShown(), false)
+    eq(ui.dungeonCurrent:IsShown(), true)
+    eq(ui.dungeonStep:IsShown(), true)
+    ui.dungeonCurrent.scripts.OnClick(ui.dungeonCurrent)
+    eq(ui.questCard.dungeonRun.phase, "run")
+    ui.questCard.previous()
+    GetInstanceInfo, SetPortraitTextureFromCreatureDisplayID = instanceInfo, portrait
+    ui.dungeonSearch:SetText("")
+    ui.dungeonSearch.scripts.OnTextChanged(ui.dungeonSearch, true)
+    ui.overallSummary = overall
+    ui.ShowView(view)
 end)
 
 test("Zul'Farrak separates the tablet click from the two live loot objectives", function()
@@ -3450,16 +3893,33 @@ test("Zul'Farrak separates the tablet click from the two live loot objectives", 
     scroller.GetVerticalScroll = function() return 19 end
     scroller.GetVerticalScrollRange = function() return 900 end
     assert(ui.questCard.copyText:find("17/20 Troll Temper", 1, true))
+    local side = ui.questCard.sidebar
+    local stops = {}
+    for _, row in ipairs(side.rows) do
+        if row:IsShown() then stops[row.caption.text] = row end
+    end
+    assert(stops["Hydromancer Velratha"])
+    assert(stops["Witch Doctor Zum'rah"])
+    eq(stops["Witch Doctor Zum'rah"].marker.text, "")
+    side.scroll.GetVerticalScrollRange = function() return 900 end
+    side.scroll:SetVerticalScroll(18)
+    stops["Hydromancer Velratha"].action()
+    eq(side.scroll:GetVerticalScroll(), 18)
     assert(ui.questCard.copyText:find("0/1 Second Mosh'aru Tablet", 1, true))
     secondDone, readyIDs[3527] = true, true
     ui.Update(summary)
     assert(ui.questCard.copyText:find("1/1 Second Mosh'aru Tablet", 1, true))
-    assert(ui.questCard.copyText:find("Do oddania (4)", 1, true))
-    ui.questCard.actions[1].action()
+    eq(side.scroll:GetVerticalScroll(), 18)
+    eq(side.action.caption.text, "Sprawdź przed wyjściem")
+    side.action.action()
+    eq(ui.questCard.dungeonRun.phase, "exit")
+    assert(not ui.questCard.copyText:find("Second Mosh'aru Tablet", 1, true))
+    ui.questCard.navigation[3].scripts.OnClick(ui.questCard.navigation[3])
     assert(ui.questCard.copyText:find("Gadgetzan (2)", 1, true))
     assert(ui.questCard.copyText:find("Steamwheedle Port (1)", 1, true))
     ui.questCard:Hide()
     scroller.GetVerticalScroll, scroller.GetVerticalScrollRange = nil, nil
+    side.scroll.GetVerticalScrollRange = nil
     for id in pairs(fixtures) do data[id] = nil end
     UnitFactionGroup, C_QuestLog.GetQuestObjectives = faction, objectives
     activeIDs, readyIDs = priorActive, priorReady
@@ -3491,6 +3951,22 @@ test("Maraudon routes show the correct scepter parts and filter each faction", f
     eq(stage(princess, "Lord Vyletongue"), nil)
     eq(stage(princess, "Rotgrip").rows[1].quest.id, 93404)
     eq(stage(princess, "Princess Theradras").rows[1].quest.id, 7064)
+
+    KH.UI.OpenDungeonRun(summary, nil, "Orange")
+    local card, purple = KH.UI.questCard
+    for _, row in ipairs(card.sidebar.rows) do
+        if row:IsShown() and row.caption.text == "Fioletowe wejście" then purple = row; break end
+    end
+    assert(purple)
+    purple.action()
+    eq(card.dungeonRun.wing, "Purple")
+    assert(card.copyText:find("0/1 Celebrian Diamond", 1, true))
+    card.sidebar.action.action()
+    eq(card.dungeonRun.phase, "exit")
+    card.sidebar.action.action()
+    eq(card.dungeonRun.phase, "run")
+    eq(card.dungeonRun.wing, "Purple")
+    card:Hide()
 
     UnitFactionGroup = function() return "Alliance" end
     data[7064].requiredRaces = 2

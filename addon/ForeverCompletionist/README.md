@@ -1,28 +1,30 @@
 # Forever Completionist — postęp questów w WoW: Forever
 
-Wersja testowa 0.18.0-beta.1. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. W menu **Kolekcje** znajdziesz książki, pety, mounty i zabawki. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja testowa 0.19.0-beta.1. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. W menu **Kolekcje** znajdziesz książki, pety, mounty i zabawki. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
 
 ## Install and open
 
 1. Install the **WoW: Forever** editions of **Questie** and **QuestieDB**.
 2. Extract the `ForeverCompletionist` folder into `World of Warcraft\_forever_\Interface\AddOns` and enable the addons at character selection.
-3. Use `/fc` to open the addon. Select **English** or **Polski** on first launch. Use the language button or `/fc language` to change it later. The same selection applies to every character.
+3. Use `/fc` to open the addon. Select **English** or **Polski** on first launch. Use the **Settings** gear or `/fc language` to change it later. The same selection applies to every character.
 
 **To 100%** shows the quests still needed in the selected zone and explains requirement gates. Quest availability and locations come from Questie.
 
 Use **Report a bug** on any quest card to preview the diagnostic text and open the GitHub form from the displayed address. Paste the report into the form and describe what you saw in game. The report includes the quest ID, status, addon versions, faction, class and level. The player chooses what to post. [Quest report form](https://github.com/emptystackdev/forever-completionist/issues/new?template=quest-report.yml)
 
-**Ultra Completionist** is offered on first open and starts unchecked. The **Mode** button lets you change it for your account. It adds the first turn-in of reviewed repeatables to the Missing lists and progress percentages. Each character keeps their own progress. If the game has no record of an earlier turn-in, you can mark it from the quest card and undo that manual mark later.
+**Ultra Completionist** is offered on first open and starts unchecked. Use **Settings** to change it for your account. It adds the first turn-in of reviewed repeatables to the Missing lists and progress percentages. Each character keeps their own progress. If the game has no record of an earlier turn-in, you can mark it from the quest card and undo that manual mark later.
 
 The review covered all 6,098 quest records in QuestieDB 1.1.10 for Forever, including 908 repeatable or scheduled records. The initial selection covers 28 quest IDs, including Fish in a Bucket, the Feralas yeti hides, The Medallion of Faith, Healthy Dragon Scale and the Dire Maul librams. Each character receives only the entries their faction and class can do. Scheduled tasks, repeat copies of standard quests, consumable or reputation exchanges without a distinct objective, transport and item replacements stay out. Entries depending on unconfirmed raid or world event releases also stay out. The reviewed IDs are in `Core.firstTurnInQuests`.
 
-The **Guide** covers preparation, in-dungeon pickups and follow-ups for all 28 dungeons in the Forever Dungeon Journal catalog. The dungeon plans are available in English and Polish. This beta adds 350 Polish quest descriptions and covers every quest linked in those plans. The English interface displays Questie’s objective, start and turn-in data.
+The **Dungeons** tab lists 28 instances with boss portraits and tracked quest progress. Open a plan to see where to pick up quests, open the entrance map, and review follow-ups. The plans are available in English and Polish. The English quest cards use Questie’s objectives and locations.
 
 The six Shaper’s Terrace objectives now count under the instance. The two unreleased Krol’dok No More! escorts and the Riverglades REUSEME placeholder are no longer required for completion. [Krol’dok quest data](https://www.60.tools/quests/95056-kroldok-no-more) · [All The Things in-game verification](https://github.com/ATTWoWAddon/AllTheThings/releases/tag/5.4.15)
 
 The **What to do** section of selected quest cards includes practical instructions in English and Polish. The Maraudon and Alcaz Prison guides list what to collect before the run and which quests start on site.
 
-**During the run** groups quest objectives by boss or location for all 28 dungeons. Select a wing in Scarlet Monastery, Maraudon, Blackrock Spire, Dire Maul or Stratholme. The view updates from the game quest log. Active objectives without a verified stop appear under **Other objectives in your log**. **Check before leaving** shows the outstanding quest count and opens ready quests grouped by turn-in location. The guide uses the same faction and class filters as the quest cards.
+Under **Inside**, select a stop on the left to see its objectives on the right. Select a wing in Scarlet Monastery, Maraudon, Blackrock Spire, Dire Maul or Stratholme. The view updates from the game quest log. **Check before leaving** lists outstanding objectives. **After the run** groups ready quests by turn-in location. The guide follows your character’s faction and class.
+
+The compact tracker can open automatically as you enter a supported dungeon with pending objectives. Use **Show compact panel** in the **Dungeons** tab or **`/fc dungeon step`** to open it manually. The **Settings** gear also lets you adjust the main window scale.
 
 ## Moving or resetting settings
 

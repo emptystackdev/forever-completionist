@@ -162,6 +162,16 @@ function Skin.CardAction(row)
     rule:SetHeight(1)
 end
 
+function Skin.CardPanel(panel)
+    local fill = square(panel, "BACKGROUND", palette.header, .86, -2)
+    fill:SetAllPoints()
+    local trim = square(panel, "ARTWORK", palette.amber)
+    trim:SetPoint("TOPLEFT")
+    trim:SetPoint("BOTTOMLEFT")
+    trim:SetWidth(3)
+    return fill, trim
+end
+
 function Skin.Bar(bar)
     bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
     local rim = square(bar, "BACKGROUND", palette.amber, 1, -2)
