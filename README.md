@@ -20,7 +20,7 @@ Drag the lower-right corner to resize the main window. The addon remembers the s
 
 ## Chronicle
 
-Select **Chronicle** in the header or enter `/fc chronicle` to open the centered view. It shows the current zone with its map, character quest progress, collection shortcuts, and your faction’s Onyxia attunement. Select **Compact view** or press Escape to return.
+Select **Chronicle** in the header or enter `/fc chronicle` to open the centered view. It shows the current zone with its map, character quest progress, collection shortcuts, and your faction’s Onyxia attunement. Drag the title bar to move Chronicle independently of the compact window. The add-on remembers both positions.
 
 ## Dungeon plans
 

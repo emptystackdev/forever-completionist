@@ -25,14 +25,14 @@ local function refreshDungeonTracker(summary, snapshot)
 end
 
 function KH.QueueOverallRefresh(force)
-    if not started or not KH.settings.visible then overallDirty = true; return end
+    if not started or not KH.UI.HasVisibleWindow() then overallDirty = true; return end
     if overallRunning then overallDirty = true; return end
     if overallQueued then return end
     overallQueued = true
     local delay = force and 0 or math.max(.8, lastOverallAt and 3 - (GetTime() - lastOverallAt) or 0)
     C_Timer.After(delay, function()
         overallQueued = false
-        if not KH.settings.visible then overallDirty = true; return end
+        if not KH.UI.HasVisibleWindow() then overallDirty = true; return end
         if InCombatLockdown() then overallDirty = true; pending = true; return end
         local ready, err = KH.Adapter.Ready()
         if not ready then KH.UI.UpdateOverall(nil, err); return end
@@ -114,7 +114,7 @@ function KH.QueueRefresh()
     queued = true
     C_Timer.After(.8, function()
         queued = false
-        if KH.settings.visible or KH.UI.DungeonRunVisible() or KH.UI.DungeonTrackerVisible()
+        if KH.UI.HasVisibleWindow() or KH.UI.DungeonRunVisible() or KH.UI.DungeonTrackerVisible()
             or dungeonLocationDirty then KH.Refresh() end
     end)
 end
@@ -166,7 +166,7 @@ local function init()
     if type(s.firstTurnIns) ~= "table" then s.firstTurnIns = {} end
     if type(s.zoneID) ~= "number" then s.zoneID = nil end
     local anchors = {CENTER=true,TOP=true,BOTTOM=true,LEFT=true,RIGHT=true,TOPLEFT=true,TOPRIGHT=true,BOTTOMLEFT=true,BOTTOMRIGHT=true}
-    for _, key in ipairs({"position", "dungeonTrackerPosition"}) do
+    for _, key in ipairs({"position", "dungeonTrackerPosition", "chroniclePosition"}) do
         local p = s[key]
         if type(p) ~= "table" or not anchors[p.point] or not anchors[p.relativePoint]
             or type(p.x) ~= "number" or type(p.y) ~= "number" then s[key] = nil end
@@ -217,6 +217,7 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
     if command == "reset" then
         KH.settings.position = nil; KH.settings.visible = true
         if KH.UI.ChronicleVisible() then KH.UI.chronicle:Hide() end
+        KH.Chronicle.ResetPosition()
         KH.UI.SetScale(1)
         KH.UI.frame:ClearAllPoints(); KH.UI.frame:SetPoint("CENTER", UIParent, "CENTER", 370, 120)
         KH.UI.frame:Show(); KH.Refresh(); KH.UI.MaybeOpenCompletionMode()
@@ -238,16 +239,15 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
     elseif command == "raport" or command == "report" then KH.UI.Report()
     elseif command == "bug" or command == "blad" then KH.UI.OpenBugReport()
     elseif command == "books" or command == "ksiazki" then KH.UI.OpenBooks()
-    elseif command == "pets" or command == "kompaniony" then KH.UI.ShowCollection("companions")
-    elseif command == "mounts" or command == "wierzchowce" then KH.UI.ShowCollection("mounts")
-    elseif command == "toys" or command == "zabawki" then KH.UI.ShowCollection("toys")
+    elseif command == "pets" or command == "kompaniony" then KH.UI.ShowCompact("companions")
+    elseif command == "mounts" or command == "wierzchowce" then KH.UI.ShowCompact("mounts")
+    elseif command == "toys" or command == "zabawki" then KH.UI.ShowCompact("toys")
     elseif command == "language" or command == "jezyk" then KH.UI.OpenLanguage()
     elseif command == "debug" then print(KH.displayName .. " · " .. (KH.lastError or L("command.no_errors")))
     elseif command == "help" or command == "pomoc" then
         print(L("command.help"))
     else
-        KH.settings.visible = not (KH.UI.frame:IsShown() or KH.UI.ChronicleVisible())
-        if KH.UI.ChronicleVisible() then KH.UI.chronicle:Hide() end
+        KH.settings.visible = not KH.UI.frame:IsShown()
         KH.UI.frame:SetShown(KH.settings.visible)
         if KH.settings.visible then
             KH.Refresh(); KH.UI.MaybeOpenCompletionMode(); KH.UI.RenderCollections()
@@ -263,16 +263,19 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "CRITERIA_UPDATE" then
         KH.LegacyExploration.Refresh()
     elseif event == "PET_JOURNAL_LIST_UPDATE" or event == "NEW_PET_ADDED" then
-        if started and KH.settings.visible then KH.UI.RefreshCollection("companions") end
+        if started and KH.UI.HasVisibleWindow() then KH.UI.RefreshCollection("companions") end
     elseif event == "NEW_MOUNT_ADDED" then
-        if started and KH.settings.visible then KH.UI.RefreshCollection("mounts") end
+        if started and KH.UI.HasVisibleWindow() then KH.UI.RefreshCollection("mounts") end
     elseif event == "TOYS_UPDATED" then
-        if started and KH.settings.visible then KH.UI.RefreshCollection("toys") end
+        if started and KH.UI.HasVisibleWindow() then KH.UI.RefreshCollection("toys") end
     elseif event == "PLAYER_ENTERING_WORLD" then
         dungeonLocationDirty = true
         if started then
             refreshLibrary()
-            if KH.settings.visible then KH.UI.RenderCollections() end
+            if KH.UI.HasVisibleWindow() then
+                KH.UI.RenderCollections()
+                KH.Chronicle.RefreshCollections(KH.UI.chronicle)
+            end
         end
         KH.QueueRefresh()
     elseif event == "ZONE_CHANGED_NEW_AREA" then

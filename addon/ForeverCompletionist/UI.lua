@@ -270,7 +270,6 @@ function UI.OverviewList()
 end
 
 function UI.ShowView(view)
-    if UI.ChronicleVisible() then UI.chronicle:Hide() end
     if UI.settingsPanel then UI.settingsPanel:Hide() end
     UI.globalQuery = nil
     UI.globalSearch:ClearFocus()
@@ -1092,6 +1091,16 @@ function UI.ChronicleVisible()
     return UI.chronicle ~= nil and UI.chronicle:IsShown()
 end
 
+function UI.HasVisibleWindow()
+    return (UI.frame and UI.frame:IsShown()) or UI.ChronicleVisible()
+end
+
+function UI.ShowCompact(view)
+    KH.settings.visible = true
+    UI.frame:Show()
+    if view then UI.ShowView(view) end
+end
+
 function UI.RenderChronicle(snapshot)
     if not UI.ChronicleVisible() then return end
     local zoneID, zone = UI.currentZoneID, UI.summary
@@ -1107,17 +1116,10 @@ end
 
 function UI.OpenChronicle()
     if UI.ChronicleVisible() then return end
-    if not UI.chronicle then
-        UI.chronicle = KH.Chronicle.Create(label, button, rowIcon)
-        UI.chronicle:SetScript("OnHide", function()
-            if KH.settings.visible then UI.frame:Show() end
-        end)
-    end
-    KH.settings.visible = true
+    if not UI.chronicle then UI.chronicle = KH.Chronicle.Create(label, button, rowIcon) end
     if UI.questCard then UI.questCard:Hide() end
     if UI.picker then UI.picker:Hide() end
     UI.globalSearch:ClearFocus()
-    UI.frame:Hide()
     UI.chronicle:Show()
     UI.RenderChronicle()
     KH.Chronicle.RefreshCollections(UI.chronicle)
@@ -3329,9 +3331,7 @@ function UI.RenderBookList()
 end
 
 function UI.OpenBooks()
-    KH.settings.visible = true
-    UI.frame:Show()
-    UI.ShowView("books")
+    UI.ShowCompact("books")
 end
 
 function UI.RefreshLibrary(changed)
@@ -3496,12 +3496,6 @@ function UI.RenderCollections()
             row.status:SetText(collectionMeta(entry))
         end
     end
-end
-
-function UI.ShowCollection(view)
-    KH.settings.visible = true
-    UI.frame:Show()
-    UI.ShowView(view)
 end
 
 function UI.RefreshCollection(view)

@@ -126,6 +126,26 @@ local function renderMap(map, mapID)
     end
 end
 
+local function fit(frame)
+    local width, height = UIParent:GetWidth(), UIParent:GetHeight()
+    frame:SetScale(math.min(1, (width - 32) / WIDTH, (height - 32) / HEIGHT))
+end
+
+local function positionFrame(frame)
+    local position = KH.settings.chroniclePosition
+    frame:ClearAllPoints()
+    if position then
+        frame:SetPoint(position.point, UIParent, position.relativePoint, position.x, position.y)
+    else
+        frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    end
+end
+
+function Chronicle.ResetPosition()
+    KH.settings.chroniclePosition = nil
+    if UI.chronicle then positionFrame(UI.chronicle) end
+end
+
 function Chronicle.Create(label, button, rowIcon)
     local function text(parent, kind, x, y, width, size)
         local region = label(parent, kind, x, y, width)
@@ -136,10 +156,36 @@ function Chronicle.Create(label, button, rowIcon)
 
     local frame = Skin.Frame("ForeverCompletionistChronicle", UIParent, 74)
     frame:SetSize(WIDTH, HEIGHT)
-    frame:SetPoint("CENTER")
-    frame:SetFrameStrata("MEDIUM")
+    frame:SetFrameStrata("HIGH")
     frame:SetClampedToScreen(true)
+    frame:SetMovable(true)
     frame:EnableMouse(true)
+    fit(frame)
+    positionFrame(frame)
+
+    local drag = CreateFrame("Frame", nil, frame)
+    drag:SetPoint("TOPLEFT", 5, -5)
+    drag:SetPoint("TOPRIGHT", -200, -5)
+    drag:SetHeight(66)
+    drag:EnableMouse(true)
+    drag:RegisterForDrag("LeftButton")
+    frame.dragHandle = drag
+
+    local moving = false
+    local function stopMoving()
+        if not moving then return end
+        moving = false
+        frame:StopMovingOrSizing()
+        frame:SetUserPlaced(false)
+        local point, _, relativePoint, x, y = frame:GetPoint(1)
+        KH.settings.chroniclePosition = {point = point, relativePoint = relativePoint, x = x or 0, y = y or 0}
+    end
+    drag:SetScript("OnDragStart", function()
+        frame:StartMoving()
+        moving = true
+    end)
+    drag:SetScript("OnDragStop", stopMoving)
+    frame:HookScript("OnHide", stopMoving)
     frame.TitleText:SetFont(FONT, 24, "")
     frame.TitleText:ClearAllPoints()
     frame.TitleText:SetPoint("TOPLEFT", 28, -15)
@@ -147,7 +193,10 @@ function Chronicle.Create(label, button, rowIcon)
     frame.TitleText:SetText(L("chronicle.title"))
     frame.character = text(frame, "GameFontDisableSmall", 29, -48, 620, 12)
     frame.back = button(frame, L("chronicle.compact"), 711, -23, 140,
-        function() frame:Hide() end, "standard", 12)
+        function()
+            frame:Hide()
+            UI.ShowCompact()
+        end, "standard", 12)
     table.insert(UISpecialFrames, "ForeverCompletionistChronicle")
 
     local localZone = CreateFrame("Frame", nil, frame)
@@ -170,7 +219,10 @@ function Chronicle.Create(label, button, rowIcon)
     text(localZone, "GameFontDisableSmall", 17, -144, 475, 11):SetText(L("zone.current"))
     frame.zone = text(localZone, "GameFontNormal", 17, -161, 475, 24)
     frame.openZone = button(localZone, L("chronicle.open_zone"), 17, -197, 138,
-        UI.OpenCurrentZone, "primary", 12)
+        function()
+            UI.ShowCompact()
+            UI.OpenCurrentZone()
+        end, "primary", 12)
     frame.openGuide = button(localZone, L("guide.zone_story_button"), 165, -197, 144, function()
         local area = frame.zoneID
         if not area or InCombatLockdown() then return end
@@ -201,9 +253,9 @@ function Chronicle.Create(label, button, rowIcon)
     frame.ready = text(progress, "GameFontHighlightSmall", 18, -163, span, 13)
     frame.ready:SetTextColor(.60, .85, .60)
     button(progress, L("chronicle.all_progress"), 18, -197, 134,
-        function() UI.ShowView("overall") end, "standard", 12)
+        function() UI.ShowCompact("overall") end, "standard", 12)
     button(progress, L("quest.tab"), 162, -197, span - 144,
-        function() UI.ShowView("quests") end, "standard", 12)
+        function() UI.ShowCompact("quests") end, "standard", 12)
 
     local raid = CreateFrame("Frame", nil, frame)
     raid:SetPoint("TOPLEFT", 28, -376)
@@ -226,14 +278,14 @@ function Chronicle.Create(label, button, rowIcon)
 
     text(frame, "GameFontNormal", 28, -509, 370, 16):SetText(L("collections.tab"))
     local dungeons = button(frame, L("dungeon.list"), WIDTH - 28 - 150, -502, 150,
-        function() UI.ShowView("dungeons") end, "quiet", 13)
+        function() UI.ShowCompact("dungeons") end, "quiet", 13)
     rowIcon(dungeons, "dungeon", 16, 15)
     local tileWidth = (INNER - 3 * GUTTER) / 4
     frame.collections = {}
     for index, spec in ipairs(collections) do
         local view = spec.view
         local tile = button(frame, "", 28 + (index - 1) * (tileWidth + GUTTER), -541, tileWidth,
-            function() UI.ShowView(view) end, "standard")
+            function() UI.ShowCompact(view) end, "standard")
         tile:SetHeight(76)
         illustration(tile, spec.texture, 38, 12, -13)
         tile.name = text(tile, "GameFontNormal", 62, -10, tileWidth - 73, 14)
@@ -275,8 +327,7 @@ function Chronicle.RefreshCollections(frame, only)
 end
 
 function Chronicle.Refresh(frame, player, zoneID, zoneName, zone, overall, snapshot)
-    local width, height = UIParent:GetWidth(), UIParent:GetHeight()
-    frame:SetScale(math.min(1, (width - 32) / WIDTH, (height - 32) / HEIGHT))
+    fit(frame)
     local level = UnitLevel("player")
     frame.character:SetText(L("chronicle.character", player, level or 0))
 

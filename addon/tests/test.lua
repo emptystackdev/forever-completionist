@@ -87,7 +87,7 @@ local function widget(kind, name)
     end})
     table.insert(widgets,w);if name then named[name]=w end;return w
 end
-for _,name in ipairs({"SetFrameStrata","SetClampedToScreen","SetMovable","EnableMouse","RegisterForDrag","StopMovingOrSizing","StartMoving",
+for _,name in ipairs({"SetFrameStrata","SetClampedToScreen","SetMovable","SetUserPlaced","EnableMouse","RegisterForDrag","StopMovingOrSizing","StartMoving",
     "SetStatusBarTexture","SetStatusBarColor","SetMinMaxValues","SetAllPoints","SetColorTexture","SetAutoFocus","SetMaxLetters","SetHighlightTexture",
     "SetFontObject","SetJustifyH","SetWordWrap","SetMultiLine","SetCursorPosition","HighlightText","SetOwner","AddLine","UpdateScrollChildRect",
     "SetShadowColor","SetShadowOffset","SetJustifyV","SetTextInsets"}) do
@@ -3981,7 +3981,7 @@ end)
 
 
 
-test("Chronicle opens on demand, follows the player's zone and returns to compact navigation", function()
+test("Chronicle and compact navigation stay independent and refresh in the current zone", function()
     local ui = KH.UI
     local level, faction, area = UnitLevel, UnitFactionGroup, KH.Adapter.CurrentZone
     local mapLayers, mapTextures = C_Map.GetMapArtLayers, C_Map.GetMapArtLayerTextures
@@ -4000,10 +4000,11 @@ test("Chronicle opens on demand, follows the player's zone and returns to compac
     KH.settings.zoneID = 14
     KH.Refresh()
     assert(ui.chronicle == nil)
+    ui.ShowCompact()
     ui.UpdateOverall({loaded = true, unknown = 0, excluded = 0, optional = 0, repeatable = 0, percent = 50, done = 38, total = 76})
     ui.chronicleButton.scripts.OnClick()
     local frame = ui.chronicle
-    assert(frame:IsShown() and not ui.frame:IsShown())
+    assert(frame:IsShown() and ui.frame:IsShown())
     eq(frame.zone.text, "The Barrens")
     eq(frame.percent.text, "50%")
     eq(frame.milestone.text, "Następny próg 75%  ·  Pozostało 19")
@@ -4024,12 +4025,19 @@ test("Chronicle opens on demand, follows the player's zone and returns to compac
     eq(frame.bar.value, 0)
     frame.collections.mounts.scripts.OnClick()
     eq(KH.settings.view, "mounts")
-    assert(ui.frame:IsShown() and not frame:IsShown())
-    addonSlash("chronicle")
+    assert(ui.frame:IsShown() and frame:IsShown())
     addonSlash("")
+    assert(frame:IsShown() and not ui.frame:IsShown())
+    ui.UpdateOverall(nil)
+    KH.QueueOverallRefresh(true)
+    drain()
+    assert(ui.overallSummary)
+    frame.CloseButton.scripts.OnClick()
     assert(not frame:IsShown() and not ui.frame:IsShown())
-    addonSlash("")
-    assert(ui.frame:IsShown())
+    addonSlash("chronicle")
+    assert(frame:IsShown() and not ui.frame:IsShown())
+    frame.back.scripts.OnClick()
+    assert(ui.frame:IsShown() and not frame:IsShown())
 
     UnitLevel, UnitFactionGroup, KH.Adapter.CurrentZone = level, faction, area
     C_Map.GetMapArtLayers, C_Map.GetMapArtLayerTextures = mapLayers, mapTextures
@@ -4087,6 +4095,53 @@ test("Chronicle selects each faction's attunement and resolves parallel skull qu
     UnitLevel, UnitFactionGroup, KH.Adapter.CardQuest = level, faction, read
     KH.Refresh(); drain()
 end)
+
+test("Chronicle drags from its title bar, saves a separate position, and resets to center", function()
+    local level, faction, priorSettings = UnitLevel, UnitFactionGroup, KronikaHordySettings
+    local oldSlash = SlashCmdList.FOREVERCOMPLETIONIST
+    UnitLevel = function() return 55 end
+    UnitFactionGroup = function() return "Horde" end
+    local compactPosition = {point = "RIGHT", relativePoint = "RIGHT", x = -20, y = 41}
+    local instance, send = freshSession({visible = false, position = compactPosition})
+    send("PLAYER_LOGIN")
+    instance.UI.OpenChronicle()
+    local frame = instance.UI.chronicle
+    local moving = false
+    frame.StartMoving = function() moving = true end
+    frame.StopMovingOrSizing = function() moving = false end
+    frame.dragHandle.scripts.OnDragStart()
+    eq(moving, true)
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 110, -152)
+    frame.dragHandle.scripts.OnDragStop()
+    eq(moving, false)
+    local position = instance.settings.chroniclePosition
+    eq(position.point, "TOPLEFT")
+    eq(position.relativePoint, "TOPLEFT")
+    eq(position.x, 110)
+    eq(position.y, -152)
+    eq(instance.settings.position, compactPosition)
+
+    local reloaded, login = freshSession({visible = false, chroniclePosition = position})
+    login("PLAYER_LOGIN")
+    reloaded.UI.OpenChronicle()
+    local reloadedFrame = reloaded.UI.chronicle
+    local point, parent, relativePoint, x, y = reloadedFrame:GetPoint()
+    eq(point, "TOPLEFT")
+    eq(parent, UIParent)
+    eq(relativePoint, "TOPLEFT")
+    eq(x, 110)
+    eq(y, -152)
+    SlashCmdList.FOREVERCOMPLETIONIST("reset")
+    eq(reloaded.settings.chroniclePosition, nil)
+    eq(reloadedFrame:GetPoint(), "CENTER")
+
+    drain()
+    UnitLevel, UnitFactionGroup = level, faction
+    KronikaHordySettings = priorSettings
+    SlashCmdList.FOREVERCOMPLETIONIST = oldSlash
+end)
+
 if EXPORT_PREVIEW then
     if PREVIEW_QUEST == 978 then
         local settings, prefs = KH.settings, KronikaAzerothPreferences
