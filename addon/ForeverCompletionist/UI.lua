@@ -12,7 +12,7 @@ local GLOBAL_QUEST_TOP, ZONE_QUEST_TOP, ZONE_DETAILS_TOP = 218, 84, 288
 local PAGER_TOP, FOOT_TOP = 676, 714
 local WIDTH, INSET = 460, 36
 local CONTENT_WIDTH = WIDTH - 2 * INSET
-local HEADER_EXTRA, HEADER_ZONE_WIDTH = 58, CONTENT_WIDTH - 60
+local HEADER_EXTRA, HEADER_ZONE_WIDTH = 58, CONTENT_WIDTH - 163
 local HEADER_SETTINGS_X = WIDTH - INSET - 24
 local HEADER_REPORT_X, HEADER_ACTION_Y, HEADER_ACTION_HEIGHT = HEADER_SETTINGS_X - 29, -69, 22
 local HEADER_SEARCH_Y = -100
@@ -270,6 +270,7 @@ function UI.OverviewList()
 end
 
 function UI.ShowView(view)
+    if UI.ChronicleVisible() then UI.chronicle:Hide() end
     if UI.settingsPanel then UI.settingsPanel:Hide() end
     UI.globalQuery = nil
     UI.globalSearch:ClearFocus()
@@ -897,6 +898,10 @@ function UI.Create()
         UI.ShowTooltip(self, L("zone.current"), {UI.currentZoneName or L("zone.open_current")})
     end)
     UI.currentZone:SetScript("OnLeave", UI.HideTooltip)
+    UI.chronicleButton = button(f, L("chronicle.open"), INSET + HEADER_ZONE_WIDTH + 7, HEADER_ACTION_Y, 92,
+        function() UI.OpenChronicle() end, "standard", 12)
+    UI.chronicleButton:SetHeight(HEADER_ACTION_HEIGHT)
+    buttonIcon(UI.chronicleButton, "books")
     UI.bugReport = button(f, "", HEADER_REPORT_X, HEADER_ACTION_Y, 23,
         function() UI.OpenBugReport() end, "quiet")
     rowIcon(UI.bugReport, "report", 17, 3)
@@ -1083,8 +1088,45 @@ function UI.Layout()
     UI.lock:SetText(KH.settings.locked and L("panel.unpin") or L("panel.pin"))
 end
 
-function UI.RenderOverall()
+function UI.ChronicleVisible()
+    return UI.chronicle ~= nil and UI.chronicle:IsShown()
+end
+
+function UI.RenderChronicle(snapshot)
+    if not UI.ChronicleVisible() then return end
+    local zoneID, zone = UI.currentZoneID, UI.summary
+    if not zone or zone.zoneID ~= zoneID then
+        zone = nil
+        for _, candidate in ipairs(UI.overallSummary and UI.overallSummary.zones or {}) do
+            if candidate.zoneID == zoneID then zone = candidate; break end
+        end
+    end
+    KH.Chronicle.Refresh(UI.chronicle, playerName(), zoneID, UI.currentZoneName, zone,
+        UI.overallSummary, snapshot)
+end
+
+function UI.OpenChronicle()
+    if UI.ChronicleVisible() then return end
+    if not UI.chronicle then
+        UI.chronicle = KH.Chronicle.Create(label, button, rowIcon)
+        UI.chronicle:SetScript("OnHide", function()
+            if KH.settings.visible then UI.frame:Show() end
+        end)
+    end
+    KH.settings.visible = true
+    if UI.questCard then UI.questCard:Hide() end
+    if UI.picker then UI.picker:Hide() end
+    UI.globalSearch:ClearFocus()
+    UI.frame:Hide()
+    UI.chronicle:Show()
+    UI.RenderChronicle()
+    KH.Chronicle.RefreshCollections(UI.chronicle)
+    KH.Refresh()
+end
+
+function UI.RenderOverall(snapshot)
     if not UI.overallBar then return end
+    UI.RenderChronicle(snapshot)
     local s = UI.overallSummary
     UI.RenderOverview()
     UI.RenderQuestList()
@@ -1126,18 +1168,18 @@ function UI.SetLoading(message)
     UI.Layout(); UI.Render(); UI.RenderOverall()
 end
 
-function UI.Error(message, allowZoneSelection)
+function UI.Error(message, allowZoneSelection, snapshot)
     if not UI.frame then return end
     UI.loading = false
     if allowZoneSelection ~= nil then UI.zoneReady = allowZoneSelection end
     UI.zoneError, UI.summary = message or L("loading.read_error"), nil
-    UI.Layout(); UI.Render(); UI.RenderOverall()
+    UI.Layout(); UI.Render(); UI.RenderOverall(snapshot)
 end
 
-function UI.Update(summary)
+function UI.Update(summary, snapshot)
     UI.loading, UI.zoneReady = false, true
     UI.summary, UI.zoneError = summary, nil
-    UI.Layout(); UI.Render(); UI.RenderOverall()
+    UI.Layout(); UI.Render(); UI.RenderOverall(snapshot)
     UI.RefreshDungeonRun(summary)
     UI.RenderBookList()
 end
@@ -1146,6 +1188,7 @@ function UI.Render()
     if not UI.frame then return end
     UI.character:SetText(playerName())
     local current = KH.Adapter.CurrentZone()
+    UI.currentZoneID = current
     UI.currentZoneName = current and KH.Adapter.ZoneName(current) or GetRealZoneText and GetRealZoneText()
     UI.currentZone:SetText(UI.currentZoneName and UI.currentZoneName ~= "" and UI.currentZoneName or L("zone.current"))
     local s = UI.summary
@@ -2198,6 +2241,26 @@ function UI.QuestDetails(q, previous, context)
     if translation then addSection(sections, L("quest.translation_source"), translation.source) end
     if note and not entry and not chapter then addSection(sections, L("quest.note_source"), L("quest.forever_source")) end
     showCard(q.name, table.concat(meta, "  ·  "), sections, previous, nil, q)
+end
+
+function UI.OpenAttunement(route, highlighted, previous)
+    if InCombatLockdown() or not KH.Adapter.Ready() then return end
+    local snapshot, actions = KH.Adapter.Snapshot(), {}
+    local reopen = function() UI.OpenAttunement(route, highlighted, previous) end
+    for _, stage in ipairs(route.stages) do
+        for _, id in ipairs(type(stage) == "table" and stage or {stage}) do
+            local q = KH.Adapter.CardQuest(id, snapshot)
+            if q then
+                local state = KH.Adapter.CompletionCondition(q)
+                if id == highlighted and q.status ~= "done" then state = L("chain.current_prefix") .. state end
+                actions[#actions + 1] = questAction(q, reopen, nil, state)
+            end
+        end
+    end
+    showCard(L("chronicle.onyxia"), "Drakefire Amulet", {{
+        title = L("chain.title"), actions = actions,
+        body = #actions == 0 and L("loading.waiting") or nil,
+    }}, previous)
 end
 
 function UI.OpenChain(id, previous)
@@ -3272,6 +3335,7 @@ function UI.OpenBooks()
 end
 
 function UI.RefreshLibrary(changed)
+    KH.Chronicle.RefreshCollections(UI.chronicle, "books")
     UI.RenderBookList()
     local card = UI.questCard
     if card and card:IsShown() and card.refreshLibrary then card.refreshLibrary(changed) end
@@ -3441,6 +3505,7 @@ function UI.ShowCollection(view)
 end
 
 function UI.RefreshCollection(view)
+    KH.Chronicle.RefreshCollections(UI.chronicle, view)
     if KH.settings.view == view then UI.RenderCollections() end
     local card = UI.questCard
     local preview = card and card.collection

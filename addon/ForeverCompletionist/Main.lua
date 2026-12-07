@@ -90,7 +90,7 @@ function KH.Refresh(forceOverall)
         -- A loaded database can still lack the player's current area. Allow
         -- manual selection only after verifying the zone index is readable.
         local map, message = KH.Adapter.Index()
-        KH.UI.Error(map and L("loading.unrecognized_zone") or message, map ~= nil)
+        KH.UI.Error(map and L("loading.unrecognized_zone") or message, map ~= nil, snapshot)
         refreshDungeonTracker(nil, snapshot)
         return
     end
@@ -103,7 +103,7 @@ function KH.Refresh(forceOverall)
             KH.settings.zoneID = nil
             KH.Refresh()
         else
-            KH.UI.Update(summary)
+            KH.UI.Update(summary, snapshot)
             refreshDungeonTracker(summary, snapshot)
         end
     else KH.UI.Error(message) end
@@ -216,6 +216,7 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
     local command, value = string.match(msg, "^(%S*)%s*(.*)$")
     if command == "reset" then
         KH.settings.position = nil; KH.settings.visible = true
+        if KH.UI.ChronicleVisible() then KH.UI.chronicle:Hide() end
         KH.UI.SetScale(1)
         KH.UI.frame:ClearAllPoints(); KH.UI.frame:SetPoint("CENTER", UIParent, "CENTER", 370, 120)
         KH.UI.frame:Show(); KH.Refresh(); KH.UI.MaybeOpenCompletionMode()
@@ -225,6 +226,7 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
             KH.UI.SetScale(n)
         else print(L("command.scale_help")) end
     elseif command == "strefa" or command == "zone" then KH.UI.OpenZones()
+    elseif command == "chronicle" or command == "kronika" then KH.UI.OpenChronicle()
     elseif command == "dungeon" or command == "dungeony" then
         if value == "auto" then
             KH.SetDungeonPlanAuto(not KH.settings.autoDungeonPlan)
@@ -244,7 +246,8 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
     elseif command == "help" or command == "pomoc" then
         print(L("command.help"))
     else
-        KH.settings.visible = not KH.UI.frame:IsShown()
+        KH.settings.visible = not (KH.UI.frame:IsShown() or KH.UI.ChronicleVisible())
+        if KH.UI.ChronicleVisible() then KH.UI.chronicle:Hide() end
         KH.UI.frame:SetShown(KH.settings.visible)
         if KH.settings.visible then
             KH.Refresh(); KH.UI.MaybeOpenCompletionMode(); KH.UI.RenderCollections()

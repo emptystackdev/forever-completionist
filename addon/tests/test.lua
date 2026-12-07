@@ -708,6 +708,7 @@ assert(loadfile(ADDON_PATH.."DungeonRunStages.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."DungeonGuide.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."QuestProgress.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."UI.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."Chronicle.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."ExplorationData.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."LegacyExploration.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Main.lua"))("ForeverCompletionist",KH)
@@ -3979,6 +3980,113 @@ test("Maraudon routes show the correct scepter parts and filter each faction", f
 end)
 
 
+
+test("Chronicle opens on demand, follows the player's zone and returns to compact navigation", function()
+    local ui = KH.UI
+    local level, faction, area = UnitLevel, UnitFactionGroup, KH.Adapter.CurrentZone
+    local mapLayers, mapTextures = C_Map.GetMapArtLayers, C_Map.GetMapArtLayerTextures
+    local loaded, priorZone, priorView = ui.overallSummary, KH.settings.zoneID, KH.settings.view
+    UnitLevel = function() return 55 end
+    UnitFactionGroup = function() return "Horde" end
+    KH.Adapter.CurrentZone = function() return 17 end
+    C_Map.GetMapArtLayers = function(map)
+        if map == 1413 then return {{layerWidth = 1200, layerHeight = 1800, tileWidth = 300, tileHeight = 300}} end
+    end
+    C_Map.GetMapArtLayerTextures = function()
+        local files = {}
+        for index = 1, 24 do files[index] = index + 100 end
+        return files
+    end
+    KH.settings.zoneID = 14
+    KH.Refresh()
+    assert(ui.chronicle == nil)
+    ui.UpdateOverall({loaded = true, unknown = 0, excluded = 0, optional = 0, repeatable = 0, percent = 50, done = 38, total = 76})
+    ui.chronicleButton.scripts.OnClick()
+    local frame = ui.chronicle
+    assert(frame:IsShown() and not ui.frame:IsShown())
+    eq(frame.zone.text, "The Barrens")
+    eq(frame.percent.text, "50%")
+    eq(frame.milestone.text, "Następny próg 75%  ·  Pozostało 19")
+    eq(frame.map.mapID, 1413)
+    assert(next(frame.map.tiles) and frame.map.tiles[1] == nil)
+    local viewportX, viewportY = UIParent:GetWidth(), UIParent:GetHeight()
+    UIParent:SetSize(800, 560)
+    ui.RenderChronicle()
+    assert(frame:GetWidth() * frame.scale <= 768 and frame:GetHeight() * frame.scale <= 528)
+    UIParent:SetSize(viewportX, viewportY)
+    KH.Adapter.CurrentZone = function() return 14 end
+    KH.Refresh()
+    for _, tile in pairs(frame.map.tiles) do assert(not tile:IsShown()) end
+    assert(frame.map.fallback:IsShown())
+    eq(frame.zone.text, "Durotar")
+    ui.UpdateOverall({loaded = false, unknown = 1, excluded = 0, optional = 0, repeatable = 0, percent = 100, done = 1, total = 1})
+    eq(frame.percent.text, "—")
+    eq(frame.bar.value, 0)
+    frame.collections.mounts.scripts.OnClick()
+    eq(KH.settings.view, "mounts")
+    assert(ui.frame:IsShown() and not frame:IsShown())
+    addonSlash("chronicle")
+    addonSlash("")
+    assert(not frame:IsShown() and not ui.frame:IsShown())
+    addonSlash("")
+    assert(ui.frame:IsShown())
+
+    UnitLevel, UnitFactionGroup, KH.Adapter.CurrentZone = level, faction, area
+    C_Map.GetMapArtLayers, C_Map.GetMapArtLayerTextures = mapLayers, mapTextures
+    KH.settings.zoneID = priorZone
+    ui.UpdateOverall(loaded); ui.ShowView(priorView)
+    KH.Refresh(); drain()
+end)
+
+test("Chronicle selects each faction's attunement and resolves parallel skull quests", function()
+    local ui = KH.UI
+    local level, faction, read = UnitLevel, UnitFactionGroup, KH.Adapter.CardQuest
+    local playerLevel, playerFaction = 54, "Horde"
+    local status = {}
+    local names = {[98325] = "Blood and Thunder", [4903] = "Warlord's Command", [4182] = "Dragonkin Menace",
+        [6584] = "Chronalis", [6582] = "Scryer", [6583] = "Somnus", [6602] = "Blood of the Black Dragon Champion"}
+    UnitLevel = function() return playerLevel end
+    UnitFactionGroup = function() return playerFaction end
+    KH.Adapter.CardQuest = function(id)
+        return {id = id, name = names[id] or ("Quest " .. id), status = status[id] or "available"}
+    end
+
+    ui.OpenChronicle()
+    local frame = ui.chronicle
+    eq(frame.quest.id, 98325)
+    eq(frame.raidState.text, "Dostęp od poziomu 55")
+    playerLevel = 55
+    KH.Refresh()
+    eq(frame.raidQuest.text, "Blood and Thunder")
+    eq(frame.raidState.text, KH.Locale.Text("status.available"))
+    status[98325] = "done"
+    KH.Refresh()
+    eq(frame.raidQuest.text, "Warlord's Command")
+    frame.openRaidChain.scripts.OnClick()
+    assert(ui.questCard.copyText:find("Blood and Thunder", 1, true))
+    assert(ui.questCard.copyText:find("Blood of the Black Dragon Champion", 1, true))
+    assert(not frame:IsShown())
+    ui.OpenChronicle()
+
+    status[6570], status[6584], status[6582] = "done", "done", "active"
+    KH.Refresh()
+    eq(frame.quest.id, 6582)
+    status[6583] = "ready"
+    KH.Refresh()
+    eq(frame.quest.id, 6583)
+    status[6602] = "done"
+    KH.Refresh()
+    assert(frame.attuned and not frame.openRaidQuest:IsShown())
+    playerFaction, playerLevel = "Alliance", 48
+    KH.Refresh()
+    eq(frame.quest.id, 4182)
+    eq(frame.raidQuest.text, "Dragonkin Menace")
+    eq(frame.attuned, false)
+    frame.back.scripts.OnClick()
+    assert(ui.frame:IsShown() and not frame:IsShown())
+    UnitLevel, UnitFactionGroup, KH.Adapter.CardQuest = level, faction, read
+    KH.Refresh(); drain()
+end)
 if EXPORT_PREVIEW then
     if PREVIEW_QUEST == 978 then
         local settings, prefs = KH.settings, KronikaAzerothPreferences

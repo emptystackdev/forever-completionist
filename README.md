@@ -18,6 +18,10 @@ Use **Search all quests** in the header to find quests across zones and dungeons
 
 Drag the lower-right corner to resize the main window. The addon remembers the scale per character. Use `/fc scale 0.85` to set it directly or `/fc reset` to restore the default position and scale.
 
+## Chronicle
+
+Select **Chronicle** in the header or enter `/fc chronicle` to open the centered view. It shows the current zone with its map, character quest progress, collection shortcuts, and your faction’s Onyxia attunement. Select **Compact view** or press Escape to return.
+
 ## Dungeon plans
 
 Open **Dungeons** or use **`/fc dungeon`** to browse the 28 supported instances, with boss portraits and quest progress. Open a plan to find quests and an entrance map under **Before entry**, follow the route by stop or wing under **Inside**, and see grouped turn-ins under **After the run**.
