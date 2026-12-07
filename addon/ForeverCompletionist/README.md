@@ -1,6 +1,6 @@
 # Forever Completionist — postęp questów w WoW: Forever
 
-Wersja testowa 0.17.0-beta.1. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref, a **Książki** otwiera bibliotekę. Przycisk z nazwą bieżącej strefy w nagłówku prowadzi do jej zadań z każdej zakładki.
+Wersja testowa 0.18.0-beta.1. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. W menu **Kolekcje** znajdziesz książki, pety, mounty i zabawki. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
 
 ## Install and open
 
@@ -74,7 +74,7 @@ Ciemna oprawa i złote akcenty wyróżniają nagłówki, aktywne zakładki i pas
 Wersja 0.3.0 zachowuje reguły liczenia: `Core.lua` jest identyczny bajtowo z wersją 0.1.5. Adapter rozszerzono o podsumowania kategorii z tego samego odczytu co wynik ogólny. Każdy quest odczytywany jest tylko raz w pełnym skanie; agregacja stref także ustępuje miejsca grze. Ustawienia postaci są zachowane, a wybrana zakładka zapamiętywana osobno dla każdej postaci.
 
 - `/fc` — pokaż lub ukryj panel. Aliasami są `/aqc`, `/kh` i `/kronika`.
-- Przeciągnij nagłówek, aby ustawić panel przy środku ekranu. **Przypnij** blokuje przesuwanie.
+- Przeciągnij nagłówek, aby przesunąć panel, albo prawy dolny róg, aby zmienić jego skalę. **Przypnij** blokuje przesuwanie.
 - **Strefa** — pasek i liczniki wybranej strefy. Zmiana strefy nie zmienia liczb w sekcji Ogólnie.
 - **Pokaż listę** — lista z zakładkami Braki, Do oddania, Zrobione, Pozostałe i Wszystkie. Nagłówek „Questy strefy” przypomina, której strefy dotyczy lista.
 - **Do oddania** — questy wybranej strefy nadal w dzienniku, z celami ukończonymi według klienta gry. Są na początku listy i mają osobny licznik. Zakładka obejmuje też przyjęte skierowania i questy powtarzalne gotowe do oddania.

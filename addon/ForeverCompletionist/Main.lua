@@ -78,7 +78,13 @@ function KH.Refresh(forceOverall)
     if not ok then
         KH.lastError = tostring(summary)
         KH.UI.Error(L("loading.questie_error"))
-    elseif summary then KH.UI.Update(summary)
+    elseif summary then
+        if KH.settings.zoneID and #summary.rows == 0 and not KH.Adapter.IsDungeon(zoneID) then
+            KH.settings.zoneID = nil
+            KH.Refresh()
+        else
+            KH.UI.Update(summary)
+        end
     else KH.UI.Error(message) end
 end
 
@@ -122,10 +128,10 @@ local function init()
     end
     local s = type(KronikaHordySettings) == "table" and KronikaHordySettings or {}
     KronikaHordySettings = s
-    s.scale = type(s.scale) == "number" and math.max(.6, math.min(1.5, s.scale)) or 1
+    s.scale = type(s.scale) == "number" and math.max(KH.UI.MIN_SCALE, math.min(KH.UI.MAX_SCALE, s.scale)) or 1
     s.expanded = s.expanded == true; s.locked = s.locked == true
     if s.view ~= "overall" and s.view ~= "quests" and s.view ~= "books"
-        and s.view ~= "companions" and s.view ~= "mounts" then s.view = "zone" end
+        and s.view ~= "companions" and s.view ~= "mounts" and s.view ~= "toys" then s.view = "zone" end
     if s.view ~= "zone" then s.expanded = true end
     s.visible = s.visible ~= false
     -- Older installs saved "all" even when the player had not chosen it.
@@ -139,6 +145,7 @@ local function init()
     if type(p) ~= "table" or not anchors[p.point] or not anchors[p.relativePoint] or type(p.x) ~= "number" or type(p.y) ~= "number" then s.position = nil end
     KH.settings = s; started = true
     KH.UI.Create()
+    KH.LegacyExploration.Attach()
     refreshLibrary()
     local registered = false
     if Questie and Questie.API and type(Questie.API.RegisterOnReady) == "function" then
@@ -179,7 +186,9 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
         KH.UI.frame:Show(); KH.Refresh(); KH.UI.MaybeOpenCompletionMode()
     elseif command == "skala" or command == "scale" then
         local n = tonumber((value:gsub(",", ".")))
-        if n and n >= .6 and n <= 1.5 then KH.settings.scale = n; KH.UI.frame:SetScale(n)
+        if n and n >= KH.UI.MIN_SCALE and n <= KH.UI.MAX_SCALE then
+            KH.settings.scale = n
+            KH.UI.frame:SetScale(n)
         else print(L("command.scale_help")) end
     elseif command == "strefa" or command == "zone" then KH.UI.OpenZones()
     elseif command == "auto" then KH.settings.zoneID = nil; KH.Refresh()
@@ -188,6 +197,7 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
     elseif command == "books" or command == "ksiazki" then KH.UI.OpenBooks()
     elseif command == "pets" or command == "kompaniony" then KH.UI.ShowCollection("companions")
     elseif command == "mounts" or command == "wierzchowce" then KH.UI.ShowCollection("mounts")
+    elseif command == "toys" or command == "zabawki" then KH.UI.ShowCollection("toys")
     elseif command == "language" or command == "jezyk" then KH.UI.OpenLanguage()
     elseif command == "debug" then print(KH.displayName .. " · " .. (KH.lastError or L("command.no_errors")))
     elseif command == "help" or command == "pomoc" then
@@ -204,11 +214,16 @@ end
 eventFrame:SetScript("OnEvent", function(_, event, ...)
     if event == "PLAYER_LOGIN" then init()
     elseif event == "ADDON_LOADED" then
-        if started and ... == "Blizzard_WorldMap" then KH.Books.RefreshMap() end
+        if started and ... == "Blizzard_WorldMap" then KH.Books.RefreshMap()
+        elseif ... == "Blizzard_LegacySystem" then KH.LegacyExploration.Attach() end
+    elseif event == "CRITERIA_UPDATE" then
+        KH.LegacyExploration.Refresh()
     elseif event == "PET_JOURNAL_LIST_UPDATE" or event == "NEW_PET_ADDED" then
         if started and KH.settings.visible then KH.UI.RefreshCollection("companions") end
     elseif event == "NEW_MOUNT_ADDED" then
         if started and KH.settings.visible then KH.UI.RefreshCollection("mounts") end
+    elseif event == "TOYS_UPDATED" then
+        if started and KH.settings.visible then KH.UI.RefreshCollection("toys") end
     elseif event == "PLAYER_ENTERING_WORLD" then
         if started then
             refreshLibrary()
@@ -225,16 +240,19 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "PLAYER_REGEN_ENABLED" then
         if pending then pending = false; KH.QueueRefresh() end
         KH.Books.RefreshMap()
+        KH.LegacyExploration.Attach()
     elseif event == "PLAYER_LEVEL_UP" or event == "UPDATE_FACTION" or event == "SKILL_LINES_CHANGED" then
         overallDirty = true; KH.QueueRefresh()
     else KH.QueueRefresh() end
 end)
 eventFrame:RegisterEvent("PLAYER_LOGIN")
 eventFrame:RegisterEvent("ADDON_LOADED")
+eventFrame:RegisterEvent("CRITERIA_UPDATE")
 eventFrame:RegisterEvent("BAG_UPDATE_DELAYED")
 eventFrame:RegisterEvent("PET_JOURNAL_LIST_UPDATE")
 eventFrame:RegisterEvent("NEW_PET_ADDED")
 eventFrame:RegisterEvent("NEW_MOUNT_ADDED")
+eventFrame:RegisterEvent("TOYS_UPDATED")
 eventFrame:RegisterEvent("BANKFRAME_OPENED")
 eventFrame:RegisterEvent("QUEST_TURNED_IN")
 eventFrame:RegisterEvent("QUEST_LOG_UPDATE")

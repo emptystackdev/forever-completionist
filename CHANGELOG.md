@@ -1,5 +1,23 @@
 # Forever Completionist
 
+## 0.18.0-beta.1
+
+### English
+
+- Search all quests from the header by name, zone, or ID. Results include completed quests and open the quest card directly.
+- Open Books, Pets, Mounts, and the new Toys catalog from **Collections**. Toys tracks account ownership, documents how to get reviewed entries, and can hide paid or collected toys.
+- Click a pin next to an undiscovered area in **Legacy → Explore** to open its map and set a waypoint. Includes 549 locations across 43 zones.
+- Drag the lower-right corner to change the window scale. The addon remembers the scale for each character.
+- Hide zones with no quests for your character and list Applejack Still for Alliance characters.
+
+### Polski
+
+- Nagłówek pozwala wyszukiwać questy ze wszystkich stref po nazwie, strefie lub ID. Wyniki uwzględniają ukończone zadania i otwierają ich karty.
+- W menu **Kolekcje** znajdziesz książki, pety, mounty i nowy katalog zabawek. Zabawki pokazują, co masz na koncie i jak zdobyć zweryfikowane pozycje. Możesz ukryć płatne lub zebrane zabawki.
+- W osiągnięciach eksploracji **Legacy** kliknij pinezkę przy nieodkrytym miejscu, żeby otworzyć mapę i ustawić waypoint. Dodano 549 miejsc w 43 krainach.
+- Przeciągnij prawy dolny róg, aby zmienić skalę okna. Addon zapamiętuje ją osobno dla każdej postaci.
+- Ukryto krainy bez questów dla aktualnej postaci. Applejack Still pojawia się u postaci Przymierza.
+
 ## 0.17.0-beta.1
 
 ### English

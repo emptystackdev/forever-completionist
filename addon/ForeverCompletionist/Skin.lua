@@ -21,7 +21,7 @@ local palette = {
 local iconCells = {
     zone = 0, overall = 1, quests = 2, books = 3,
     pin = 4, report = 5, ready = 6, available = 7,
-    active = 8, done = 9, blocked = 10, dungeon = 11, held = 12, companions = 13, mounts = 14,
+    active = 8, done = 9, blocked = 10, dungeon = 11, held = 12, companions = 13, mounts = 14, search = 15,
 }
 local iconColors = {
     pin = palette.gold, ready = {.50, .90, .60}, available = palette.gold,
