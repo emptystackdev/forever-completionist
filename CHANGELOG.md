@@ -1,5 +1,25 @@
 # Forever Completionist
 
+## 0.20.0
+
+### English
+
+- Left-click the new book button by the minimap to open the Chronicle. Right-click it to toggle the compact window. Drag it around the rim or hide it in **Settings**.
+
+- Open **Chronicle** from the compact window or type `/fc chronicle`. The **Achievement Chronicle** shows your quest completion percentage, your next milestone, and the zones, dungeons and collections closest to 100%. Expand a row to see the counts or open its details.
+- Switch to **Character sheet** for your character model, current zone, quests and collections. Read a zone’s history, follow a story or inspect a quest in the same window. The back button takes you to the previous view.
+- The large Chronicle and the compact tracker can stay open together. Drag the Chronicle by its title bar. It remembers its position and your choice of view.
+- The English interface uses the game font. Polish uses Faculty Glyphic with Polish characters. The album now fits up to 11 entries per page, including room for an expanded entry.
+
+### Polski
+
+- Kliknij książkę przy minimapie, żeby otworzyć Kronikę. Prawy przycisk myszy przełącza mały panel. Ikonę możesz przeciągnąć wzdłuż krawędzi minimapy lub ukryć w **Ustawieniach**.
+
+- Otwórz **Kronikę** z małego okna lub wpisz `/fc chronicle`. Nowy album pokazuje procent ukończenia questów, następny próg oraz strefy, dungeony i kolekcje najbliższe 100%. Rozwiń wiersz, żeby zobaczyć licznik lub przejść do szczegółów.
+- Na **Karcie postaci** zobaczysz swoją postać, bieżącą strefę, questy i kolekcje. Historię krainy, wątki i szczegóły questów przeglądasz w tym samym oknie. Przycisk powrotu prowadzi do poprzedniego widoku.
+- Duża Kronika i mały panel mogą być otwarte równocześnie. Przeciągnij Kronikę za pasek tytułu. Addon zapamiętuje jej pozycję i wybrany widok.
+- Angielski interfejs korzysta z kroju gry, a polski z Faculty Glyphic z polskimi znakami. Na stronie albumu mieści się teraz do 11 pozycji, także po rozwinięciu szczegółów.
+
 ## 0.19.0-beta.1
 
 ### English

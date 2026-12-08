@@ -10,13 +10,17 @@ Track quests, collect books, companion pets, mounts and toys, and plan dungeon r
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.19.0-beta.1** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.20.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Upgrading from the old addon folder? See [moving or resetting settings](addon/ForeverCompletionist/README.md#moving-or-resetting-settings).
 
 Use **Search all quests** in the header to find quests across zones and dungeons by name, zone, or ID. Results include completed quests for the current character. Press Escape to return to the previous view. The map icon in the header jumps to your current zone from any view. The **Progress** tab covers your character, and **Missing** lists unfinished quests across zones. Enable **Hide completed** to hide 100% categories in Progress. The bracketed number on a quest row and card is the quest’s level.
 
 Drag the lower-right corner to resize the main window. The addon remembers the scale per character. Use `/fc scale 0.85` to set it directly or `/fc reset` to restore the default position and scale.
+
+## Chronicle
+
+Left-click the book beside the minimap, select **Chronicle** in the header or enter `/fc chronicle`. The **Achievement Chronicle** lists near-complete goals and earned achievements, with progress for zones, dungeons and collections. Expand a row to inspect it. Switch to **Character sheet** for the character model, current zone and quest shortcuts. Read zone histories and quest cards in the same window, then use Back to return. The Chronicle and compact window can stay open together and can be moved independently. Right-click the minimap button to toggle the compact window, drag it to reposition it, or hide it in Settings.
 
 ## Dungeon plans
 

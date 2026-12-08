@@ -554,6 +554,7 @@ function A.ScanOverallAsync(callback)
                     local s = KH.Core.Summarize(areaQuests)
                     s.zoneID, s.zoneName = id, meta and meta.name or A.ZoneName(id)
                     s.category = meta and meta.group or "other"
+                    s.highlights = KH.Core.ZoneHighlights(s.rows)
                     s.rows = nil -- detail view reads its own current snapshot on demand
                     s.loaded = snapshot.loaded
                     table.insert(overall.zones, s)

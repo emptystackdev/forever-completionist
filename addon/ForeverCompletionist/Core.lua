@@ -121,6 +121,21 @@ function Core.Summarize(quests)
     return result
 end
 
+Core.ZONE_HIGHLIGHT_LIMIT = 3
+
+function Core.ZoneHighlights(rows)
+    local highlights = {}
+    -- Summarize already orders turn-ins, active quests and available quests.
+    for _, q in ipairs(rows) do
+        if q.status == "ready" or q.status == "active"
+            or (q.status == "available" and q.group == "main" and q.progressStatus ~= "done") then
+            highlights[#highlights + 1] = q
+            if #highlights == Core.ZONE_HIGHLIGHT_LIMIT then break end
+        end
+    end
+    return highlights
+end
+
 function Core.Filter(summary, filter, search)
     local result = {}
     search = string.lower(search or "")

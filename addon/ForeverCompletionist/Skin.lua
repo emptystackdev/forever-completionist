@@ -2,8 +2,26 @@ local addonName, KH = ...
 local Skin = {}
 KH.Skin = Skin
 
-local FONT = "Interface\\AddOns\\" .. addonName .. "\\Fonts\\NotoSerif-Regular.ttf"
 local ICON_ATLAS = "Interface\\AddOns\\" .. addonName .. "\\Media\\Icons.tga"
+
+local FONT_DIR = "Interface\\AddOns\\" .. addonName .. "\\Fonts\\"
+
+local polishLetters = {"Ą","ą","Ć","ć","Ę","ę","Ń","ń","Ś","ś","Ź","ź","Ż","ż"}
+function Skin.FontPath(content)
+    local locale = KH.Locale.Current()
+    local polish = FONT_DIR .. "FacultyGlyphic-Regular.ttf"
+    if locale == "plPL" then return polish end
+    if locale == "enUS" then
+        -- Some lore chapters still fall back to Polish in the English reader.
+        if content and content:find("[\196\197]") then
+            for _, letter in ipairs(polishLetters) do
+                if content:find(letter, 1, true) then return polish end
+            end
+        end
+        return STANDARD_TEXT_FONT or GameFontNormal:GetFont()
+    end
+    return FONT_DIR .. "NotoSerif-Regular.ttf"
+end
 
 local palette = {
     ground = {.067, .053, .042},
@@ -118,7 +136,7 @@ function Skin.Frame(name, parent, headerHeight)
     shine:SetSize(97, 1)
 
     f.TitleText = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    f.TitleText:SetFont(FONT, 21, "")
+    f.TitleText:SetFont(Skin.FontPath(), 21, "")
     f.TitleText:SetPoint("TOPLEFT", 36, -21)
     f.TitleText:SetPoint("TOPRIGHT", -49, -21)
     f.TitleText:SetJustifyH("LEFT")
@@ -131,7 +149,7 @@ function Skin.Frame(name, parent, headerHeight)
     close:SetPoint("TOPRIGHT", -15, -17)
     Skin.Button(close, "subtle")
     local caption = close:CreateFontString(nil, "OVERLAY")
-    caption:SetFont(FONT, 18, "")
+    caption:SetFont(Skin.FontPath(), 18, "")
     caption:SetPoint("CENTER")
     caption:SetTextColor(unpack(palette.ivory))
     caption:SetText("×")

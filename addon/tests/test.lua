@@ -87,7 +87,7 @@ local function widget(kind, name)
     end})
     table.insert(widgets,w);if name then named[name]=w end;return w
 end
-for _,name in ipairs({"SetFrameStrata","SetClampedToScreen","SetMovable","EnableMouse","RegisterForDrag","StopMovingOrSizing","StartMoving",
+for _,name in ipairs({"SetFrameStrata","SetClampedToScreen","SetMovable","SetUserPlaced","EnableMouse","RegisterForDrag","StopMovingOrSizing","StartMoving",
     "SetStatusBarTexture","SetStatusBarColor","SetMinMaxValues","SetAllPoints","SetColorTexture","SetAutoFocus","SetMaxLetters","SetHighlightTexture",
     "SetFontObject","SetJustifyH","SetWordWrap","SetMultiLine","SetCursorPosition","HighlightText","SetOwner","AddLine","UpdateScrollChildRect",
     "SetShadowColor","SetShadowOffset","SetJustifyV","SetTextInsets"}) do
@@ -129,8 +129,13 @@ function methods:SetJustifyH(value) self.justifyH=value end
 function methods:SetWordWrap(value) self.wordWrap=value end
 function methods:SetSpacing(value) self.spacing=value end
 function methods:SetColorTexture(...) self.color={...} end
+function methods:SetBackdrop(data) self.backdrop = data end
 function methods:SetGradient(direction, first, last) self.gradient={direction,first,last} end
 function methods:SetStatusBarColor(...) self.barColor={...} end
+function methods:GetStatusBarTexture()
+    if not self.fillTexture then self.fillTexture = self:CreateTexture(nil, "ARTWORK") end
+    return self.fillTexture
+end
 function methods:SetAllPoints() self.allPoints=true end
 function methods:SetScale(s) self.scale=s end
 function methods:SetFontString(caption) self.caption=caption end
@@ -160,7 +165,12 @@ function methods:GetUnboundedStringWidth()
     return #text * select(2, self:GetFont()) * .62
 end
 function methods:GetEffectiveScale() return self.scale or 1 end
-function methods:ClearModel() self.displayID, self.creatureID = nil, nil end
+function methods:ClearModel() self.displayID, self.creatureID, self.unit = nil, nil, nil end
+function methods:SetUnit(unit, _, nativeForm)
+    self.unit, self.nativeForm = unit, nativeForm
+    if self.scripts.OnModelLoaded then self.scripts.OnModelLoaded(self) end
+end
+function methods:RefreshUnit() self.unitRefreshed = true end
 function methods:SetDisplayInfo(id) self.displayID = id end
 function methods:SetCreature(id) self.creatureID = id end
 function methods:SetRotation(angle) self.previewAngle = angle end
@@ -708,6 +718,8 @@ assert(loadfile(ADDON_PATH.."DungeonRunStages.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."DungeonGuide.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."QuestProgress.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."UI.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."Chronicle.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."AchievementAlbum.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."ExplorationData.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."LegacyExploration.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Main.lua"))("ForeverCompletionist",KH)
@@ -793,7 +805,7 @@ test("overall scan interrupted by combat is resumed by the controller after comb
 end)
 
 test("Polish font covers labels and every button state without changing game fonts",function()
-    local expected="Interface\\AddOns\\ForeverCompletionist\\Fonts\\NotoSerif-Regular.ttf"
+    local expected="Interface\\AddOns\\ForeverCompletionist\\Fonts\\FacultyGlyphic-Regular.ttf"
     eq(KH.UI.frame.TitleText:GetFont(),expected);eq(KH.UI.progress:GetFont(),expected)
     eq(KH.UI.overallProgress:GetFont(),expected)
     eq(KH.UI.rows[1].name:GetFont(),expected);eq(KH.UI.search:GetFont(),expected)
@@ -801,12 +813,18 @@ test("Polish font covers labels and every button state without changing game fon
     eq(KH.UI.expand:GetHighlightFontObject():GetFont(),expected)
     eq(KH.UI.expand:GetDisabledFontObject():GetFont(),expected)
     eq(GameFontNormal:GetFont(),"native-font");eq(GameFontHighlight:GetFont(),"native-font")
+    assert(KH.Locale.Set("enUS"))
+    eq(KH.Skin.FontPath(), GameFontNormal:GetFont())
+    eq(KH.Skin.FontPath("Quest progress"),GameFontNormal:GetFont())
+    eq(KH.Skin.FontPath("Książki"),expected)
+    assert(KH.Locale.Set("plPL"))
+    eq(KH.Skin.FontPath(),expected)
 end)
 
 test("Polish tooltip is private and does not alter the global game tooltip",function()
     KH.UI.bar.scripts.OnEnter(KH.UI.bar)
     assert(KH.UI.tooltip~=GameTooltip);assert(KH.UI.tooltip:NumLines()>1)
-    assert(ForeverCompletionistTooltipTextLeft2:GetFont():find("NotoSerif",1,true))
+    assert(ForeverCompletionistTooltipTextLeft2:GetFont():find("FacultyGlyphic",1,true))
     eq(GameTooltip:NumLines(),0)
     KH.UI.bar.scripts.OnLeave();eq(KH.UI.tooltip.shown,false)
 end)
@@ -825,8 +843,8 @@ test("details and report render using valid EditBox methods",function()
     KH.UI.QuestDetails(KH.UI.summary.rows[1])
     assert(KH.UI.questCard.copyText:find("Co zrobić",1,true) or KH.UI.questCard.copyText:find("Cel zadania",1,true))
     KH.UI.Report();assert(KH.UI.textWindow.box.text:find("The Barrens",1,true));assert(KH.UI.textWindow.box.height>=330)
-    assert(KH.UI.textWindow.box:GetFont():find("NotoSerif",1,true))
-    assert(KH.UI.textWindow.TitleText:GetFont():find("NotoSerif",1,true))
+    assert(KH.UI.textWindow.box:GetFont():find("FacultyGlyphic",1,true))
+    assert(KH.UI.textWindow.TitleText:GetFont():find("FacultyGlyphic",1,true))
 end)
 
 test("the header shows the full character name while zone reports omit identifying details",function()
@@ -2504,7 +2522,7 @@ test("world map pins follow missing books, ignore disputed coordinates and respe
     eq(KH.UI.tooltip:IsOwned(pin), true)
     local hint = ForeverCompletionistTooltipTextLeft4
     eq(hint.text, KH.Locale.Text("books.open_card"))
-    assert(hint:GetFont():find("NotoSerif", 1, true))
+    assert(hint:GetFont():find("FacultyGlyphic", 1, true))
     pin:OnClick("LeftButton")
     eq(clicked, 208860); eq(KH.UI.tooltip:IsShown(), false)
     pin:OnMouseEnter()
@@ -3978,6 +3996,504 @@ test("Maraudon routes show the correct scepter parts and filter each faction", f
     UnitFactionGroup, C_QuestLog.GetQuestObjectives, activeIDs = faction, objectives, priorActive
 end)
 
+
+
+test("Chronicle and compact navigation stay independent and refresh in the current zone", function()
+    local ui = KH.UI
+    local level, faction, area = UnitLevel, UnitFactionGroup, KH.Adapter.CurrentZone
+    local race, class = UnitRace, UnitClass
+    local mapLayers, mapTextures = C_Map.GetMapArtLayers, C_Map.GetMapArtLayerTextures
+    local loaded, priorZone, priorView = ui.overallSummary, KH.settings.zoneID, KH.settings.view
+    UnitLevel = function() return 55 end
+    UnitFactionGroup = function() return "Horde" end
+    KH.Adapter.CurrentZone = function() return 17 end
+    UnitRace = function() return "Troll" end
+    UnitClass = function() return "Shaman", "SHAMAN" end
+    C_Map.GetMapArtLayers = function(map)
+        if map == 1413 then return {{layerWidth = 1200, layerHeight = 1800, tileWidth = 300, tileHeight = 300}} end
+    end
+    C_Map.GetMapArtLayerTextures = function()
+        local files = {}
+        for index = 1, 24 do files[index] = index + 100 end
+        return files
+    end
+    KH.settings.zoneID = 14
+    KH.Refresh()
+    assert(ui.chronicle == nil)
+    KH.settings.chronicleView = "character"
+    ui.ShowCompact()
+    ui.UpdateOverall({loaded = true, unknown = 0, excluded = 0, optional = 0, repeatable = 0, percent = 50, done = 38, total = 76})
+    ui.chronicleButton.scripts.OnClick()
+    local frame = ui.chronicle
+    assert(frame:IsShown() and ui.frame:IsShown())
+    eq(frame.zone.text, "The Barrens")
+    eq(frame.character.text, "Mira Paprotnik")
+    eq(frame.characterMeta.text, "Poziom 55  ·  Troll  ·  Shaman")
+    local model
+    for _, widget in ipairs(widgets) do
+        if widget.kind == "PlayerModel" and widget.unit == "player" then model = widget end
+    end
+    assert(model and model.nativeForm)
+    eq(model.previewAngle, -.27)
+    frame.scripts.OnEvent(frame, "PLAYER_EQUIPMENT_CHANGED")
+    assert(model.unitRefreshed)
+    local sample = KH.Core.Summarize({
+        quest(8001, false, "QUEST_LOG", {name = "Delivery", level = 34, active = true, readyForTurnIn = true}),
+        quest(8002, false, "QUEST_LOG", {name = "In progress", level = 32, active = true}),
+        quest(8003, false, "AVAILABLE", {name = "Available", level = 31}),
+        quest(8004, false, "AVAILABLE", {name = "Repeat", level = 21, repeatable = true}),
+        quest(8005, false, "LEVEL_TOO_LOW", {name = "Blocked", level = 58}),
+    })
+    sample.zoneID, sample.zoneName, sample.loaded = 17, "The Barrens", true
+    KH.Chronicle.Refresh(frame, "Mira Paprotnik", 17, "The Barrens", sample, ui.overallSummary)
+    eq(frame.highlights[1].name.text, "[34] Delivery")
+    eq(frame.highlights[2].quest.id, 8002)
+    eq(frame.highlights[3].quest.id, 8003)
+    eq(frame.highlights[1].status.text, "Do oddania")
+    assert(not frame.empty:IsShown())
+    local compactSummary = ui.summary
+    ui.summary = sample
+    local originalCard = ui.questCard
+    frame.highlights[1].scripts.OnClick(frame.highlights[1])
+    eq(frame.page.TitleText.text, "Delivery")
+    frame.pageBack.scripts.OnClick(frame.pageBack)
+    frame.zoneAction.scripts.OnClick()
+    eq(frame.page.TitleText.text, "The Barrens")
+    frame.page.navigation[2].action()
+    eq(frame.page.actions[1].text, "[34] Delivery")
+    frame.page.actions[1].action()
+    eq(frame.pageBack.text, "‹  Wróć do listy questów")
+    frame.pageBack.scripts.OnClick(frame.pageBack)
+    eq(frame.page.navigation[2].enabled, false)
+    frame.pageBack.scripts.OnClick(frame.pageBack)
+    eq(originalCard, ui.questCard)
+    ui.summary = compactSummary
+    local shelfY = bounds(frame.collections.books, frame).y
+    local bottom = bounds(frame.collections.toys, frame)
+    assert(bottom.y + bottom.h < frame:GetHeight())
+    KH.Chronicle.Refresh(frame, "Mira Paprotnik", 17, "The Barrens", {rows = {}, loaded = true}, ui.overallSummary)
+    assert(frame.empty:IsShown() and not frame.highlights[1]:IsShown())
+    assert(bounds(frame.collections.books, frame).y < shelfY)
+    eq(frame.percent.text, "50%")
+    eq(frame.milestone.text, "Następny próg 55%  ·  Pozostało 4")
+    eq(frame.portraitBackdrop.mapID, 1413)
+    assert(next(frame.portraitBackdrop.tiles) and not frame.portraitBackdrop.fallback:IsShown())
+
+    local standalone = ui.questCard
+    frame.openGuide.scripts.OnClick()
+    assert(frame:IsShown() and frame.page:IsShown() and not frame.dashboard:IsShown())
+    eq(ui.questCard, standalone)
+    eq(frame.page.parent, frame)
+    eq(frame.page.TitleText.text, "The Barrens")
+    eq(frame.pageBack.text, "‹  Wróć do przeglądu")
+    eq(model.unit, nil)
+    local history = frame.page.copyText
+    local secondChapter = frame.page.sidebar.rows[2]
+    assert(secondChapter:IsShown() and secondChapter.action)
+    secondChapter.action()
+    eq(frame.pageBack.text, "‹  Wróć do przeglądu")
+    eq(frame.page.sections[1].title.text, KH.ZoneLore[17].chapters[2].title)
+    eq(frame.page.sections[1].body.fontSize, 16)
+    eq(frame.page.copyText, history)
+    frame.page.sidebar.rows[1].action()
+    eq(frame.page.sections[1].title.text, KH.ZoneLore[17].chapters[1].title)
+    frame.pageBack.scripts.OnClick(frame.pageBack)
+    assert(frame.dashboard:IsShown() and not frame.page:IsShown())
+    eq(model.unit, "player")
+
+    local alcaz = {zoneID = 16620, zoneName = "Alcaz Prison", rows = {}}
+    ui.OpenGuide(alcaz, function() KH.Chronicle.ShowDashboard(frame) end, frame)
+    eq(frame.page.TitleText.text, "Alcaz Prison")
+    assert(ui.DungeonRunVisible() and not frame.dashboard:IsShown())
+    frame.page.navigation[2].action()
+    eq(frame.page.dungeonRun.phase, "run")
+    ui.RefreshDungeonRun(alcaz)
+    eq(frame.page.dungeonRun.phase, "run")
+    eq(ui.questCard, standalone)
+    frame.pageBack.scripts.OnClick(frame.pageBack)
+    assert(frame.dashboard:IsShown() and not ui.DungeonRunVisible())
+
+    local silithids
+    for _, story in ipairs(KH.QuestStories.byZone[490]) do
+        if story.chapters[1].quests[1] == 2862 then silithids = story; break end
+    end
+    assert(silithids)
+    local originalQuest = data[2862]
+    data[2862] = {name = "War on the Woodpaw", zoneOrSort = 357}
+    local compactWasShown = ui.frame:IsShown()
+    ui.OpenStory(silithids, function() KH.Chronicle.ShowDashboard(frame) end, frame,
+        KH.Locale.Text("chronicle.back_history"))
+    local reader = frame.page
+    eq(reader.TitleText.text, silithids.title)
+    eq(reader.sidebar.title.text, "Rozdziały")
+    eq(reader.sections[1].title.text, silithids.chapters[1].title)
+    eq(reader.copy.text, "Kopiuj całą historię")
+    assert(reader.copyText:find(silithids.chapters[3].text, 1, true))
+    assert(reader.actions[1].text:find("Pokaż questy z rozdziału", 1, true))
+    assert(not reader.actions[2] or not reader.actions[2]:IsShown())
+    reader.actions[1].action()
+    assert(reader.actions[1].text:find("Ukryj questy z rozdziału", 1, true))
+    eq(reader.actions[2].text, "War on the Woodpaw")
+    reader.actions[2].action()
+    eq(reader.TitleText.text, "War on the Woodpaw")
+    eq(frame.pageBack.text, "‹  Wróć do rozdziału")
+    frame.pageBack.scripts.OnClick(frame.pageBack)
+    eq(reader.actions[2].text, "War on the Woodpaw")
+    reader.sidebar.rows[2].action()
+    eq(reader.sections[1].title.text, silithids.chapters[2].title)
+    assert(not reader.actions[2]:IsShown())
+    reader.sidebar.action.action()
+    eq(reader.sections[1].title.text, "Źródła")
+    eq(frame.pageBack.text, "‹  Wróć do rozdziału")
+    frame.pageBack.scripts.OnClick(frame.pageBack)
+    eq(reader.sections[1].title.text, silithids.chapters[2].title)
+    eq(frame.pageBack.text, "‹  Wróć do historii")
+    frame.pageBack.scripts.OnClick(frame.pageBack)
+    assert(frame.dashboard:IsShown() and not reader:IsShown())
+    eq(ui.frame:IsShown(), compactWasShown)
+    eq(ui.questCard, standalone)
+    data[2862] = originalQuest
+
+    local viewportX, viewportY = UIParent:GetWidth(), UIParent:GetHeight()
+    UIParent:SetSize(800, 560)
+    ui.RenderChronicle()
+    assert(frame:GetWidth() * frame.scale <= 768 and frame:GetHeight() * frame.scale <= 528)
+    UIParent:SetSize(viewportX, viewportY)
+    KH.Adapter.CurrentZone = function() return 14 end
+    KH.Refresh()
+    assert(frame.portraitBackdrop.fallback:IsShown())
+    for _, tile in pairs(frame.portraitBackdrop.tiles) do assert(not tile:IsShown()) end
+    eq(frame.zone.text, "Durotar")
+    ui.UpdateOverall({loaded = false, unknown = 1, excluded = 0, optional = 0, repeatable = 0, percent = 100, done = 1, total = 1})
+    eq(frame.percent.text, "—")
+    eq(frame.bar.value, 0)
+    frame.collections.mounts.scripts.OnClick()
+    eq(KH.settings.view, "mounts")
+    assert(ui.frame:IsShown() and frame:IsShown())
+    addonSlash("")
+    assert(frame:IsShown() and not ui.frame:IsShown())
+    ui.UpdateOverall(nil)
+    KH.QueueOverallRefresh(true)
+    drain()
+    assert(ui.overallSummary)
+    frame.CloseButton.scripts.OnClick()
+    assert(not frame:IsShown() and not ui.frame:IsShown())
+    eq(model.unit, nil)
+    addonSlash("chronicle")
+    assert(frame:IsShown() and not ui.frame:IsShown())
+    assert(frame.back == nil)
+    frame.CloseButton.scripts.OnClick()
+    assert(not ui.frame:IsShown() and not frame:IsShown())
+
+    UnitLevel, UnitFactionGroup, KH.Adapter.CurrentZone = level, faction, area
+    UnitRace, UnitClass = race, class
+    C_Map.GetMapArtLayers, C_Map.GetMapArtLayerTextures = mapLayers, mapTextures
+    KH.settings.zoneID = priorZone
+    ui.UpdateOverall(loaded); ui.ShowView(priorView)
+    KH.Refresh(); drain()
+end)
+
+test("Chronicle lights earned milestones only for newly confirmed turn-ins", function()
+    local frame = KH.UI.chronicle
+    local function display(done, states, ultra, unknown)
+        local rows = {}
+        for id, state in ipairs(states) do
+            rows[id] = {id = id, group = "main", progressStatus = state}
+        end
+        KH.Chronicle.Refresh(frame, "Mira", nil, nil, nil, {loaded = true, unknown = unknown or 0,
+            done = done, total = 200, percent = done / 2, rows = rows, ultraCompletionist = ultra})
+    end
+    local oldLevel = UnitLevel
+    UnitLevel = function() return 34 end
+    display(19, {"ready", "ready"}, false)
+    assert(not frame.reward:IsShown())
+    frame.scripts.OnEvent(frame, "QUEST_TURNED_IN", 1)
+    display(19, {"ready", "ready"}, false)
+    assert(not frame.reward:IsShown())
+    display(20, {"done", "ready"}, false)
+    eq(frame.reward.text, "Zdobyty próg 10%!")
+    assert(frame.glow:IsShown() and frame.marks[10].tick.color[1] > frame.marks[20].tick.color[1])
+    frame.scripts.OnUpdate(frame, 4)
+    display(20, {"done", "ready"}, false)
+    assert(not frame.reward:IsShown() and not frame.glow:IsShown() and not frame.scripts.OnUpdate)
+    frame.scripts.OnEvent(frame, "QUEST_TURNED_IN", 2)
+    display(21, {"done", "done"}, false)
+    eq(frame.reward.text, "Ukończone questy +1")
+    display(200, {"done", "done"}, true)
+    eq(frame.percent.text, "100%")
+    eq(frame.milestone.text, "Wszystkie śledzone questy ukończone")
+    assert(not frame.reward:IsShown())
+    display(200, {"done", "done"}, true, 1)
+    eq(frame.percent.text, "—")
+    UnitLevel = oldLevel
+end)
+
+test("Achievement album ranks goals, awards confirmed completions, pages and reopens the original dashboard", function()
+    local originalLevel, originalView, originalFaction = UnitLevel, KH.settings.chronicleView, UnitFactionGroup
+    UnitLevel = function() return 34 end
+    UnitFactionGroup = function() return "Horde" end
+    KH.settings.chronicleView = nil
+    KH.UI.OpenChronicle()
+    local frame = KH.UI.chronicle
+    KH.Chronicle.ShowDashboard(frame)
+    local album = frame.album
+    assert(album:IsShown() and not frame.dashboard:IsShown())
+    local albumTab, characterTab = frame.viewTabs.album, frame.viewTabs.character
+    eq(albumTab.text, KH.Locale.Text("album.title"))
+    eq(characterTab.text, KH.Locale.Text("album.character"))
+    assert(albumTab.selected:IsShown() and not albumTab.enabled)
+    assert(characterTab.enabled and not characterTab.selected:IsShown())
+    local first, second = bounds(albumTab, frame), bounds(characterTab, frame)
+    assert(first.y == second.y and first.y + first.h < 54)
+    assert(first.x + first.w < second.x and second.x + second.w < bounds(frame.CloseButton, frame).x)
+    local zones = {}
+    for i = 1, 7 do
+        zones[i] = {zoneID = 80000+i, zoneName = "Zone "..i, category = "world", done=i+1, total=10}
+    end
+    zones[8] = {zoneID=1176, zoneName="Zul'Farrak", category="dungeons", done=8, total=8}
+    zones[9] = {zoneID=80009, zoneName="Unknown", category="world", done=10, total=10, unknown=1}
+    local function refresh(ultra)
+        KH.Chronicle.Refresh(frame, "Mira", nil, nil, nil, {done=88, total=100, percent=88, loaded=true,
+            zones=zones, ultraCompletionist=ultra})
+    end
+    for _, tile in pairs(frame.collections) do tile.done, tile.total = nil, nil end
+    refresh(false)
+    eq(album.percent.text, "88%")
+    eq(album.rows[1].goal.name, "Zone 7")
+    eq(album.rows[1].percent.text, "80%")
+    assert(album.rows[1].panel:IsShown())
+    album.rows[1].scripts.OnClick(album.rows[1])
+    assert(not album.rows[1].panel:IsShown())
+    refresh(false)
+    assert(not album.rows[1].panel:IsShown())
+    album.rows[3].scripts.OnClick(album.rows[3])
+    eq(album.rows[3].percent.text,"100%")
+    assert(album.rows[3].panel:IsShown() and not album.rows[1].panel:IsShown())
+    assert(album.rows[3].check:IsShown() and not album.seal:IsShown())
+    eq(album.rows[3].goal.name, "Zul'Farrak")
+    zones[7].done = 10
+    refresh(false)
+    eq(album.rows[3].goal.name, "Zone 7")
+    assert(album.seal:IsShown() and album.seal.text:find("Zone 7", 1, true))
+    zones[1].done = 10
+    refresh(true)
+    assert(not album.seal:IsShown())
+    for i = 10, 13 do
+        zones[i] = {zoneID=80000+i, zoneName="More "..i, category="world", done=0, total=10}
+    end
+    refresh(true)
+    album.tabs.world.scripts.OnClick()
+    local last = album.rows[11]
+    assert(last:IsShown() and last.goal)
+    local collapsed = bounds(last, frame)
+    local footer = bounds(album.before, frame)
+    assert(collapsed.y + collapsed.h < footer.y)
+    last.scripts.OnClick(last)
+    local detail = bounds(last.panel, frame)
+    assert(last.panel:IsShown() and detail.y + detail.h < footer.y)
+    local compact = bounds(last, frame)
+    assert(compact.y < collapsed.y)
+    last.scripts.OnClick(last)
+    eq(bounds(last, frame).y, collapsed.y)
+    album.after.scripts.OnClick()
+    eq(album.page, 2)
+    assert(not album.rows[2]:IsShown() and not album.after.enabled)
+    eq(album.rows[1].goal.name, "Unknown")
+    eq(album.rows[1].percent.text, "—")
+    assert(not album.rows[1].check:IsShown())
+    album.tabs.collections.scripts.OnClick()
+    local book = KH.LibraryData.books[1]
+    frame.collections.books.entries = {{book=book, name=book.title, status="held"}}
+    local booksRow
+    for _, row in ipairs(album.rows) do if row.goal and row.goal.id=="books" then booksRow=row end end
+    booksRow.scripts.OnClick(booksRow)
+    assert(booksRow.panel:IsShown() and not album.collection)
+    booksRow.action.scripts.OnClick()
+    eq(album.collection, "books")
+    album.rows[1].scripts.OnClick(album.rows[1])
+    assert(album.rows[1].panel:IsShown())
+    album.rows[1].action.scripts.OnClick()
+    assert(frame.page:IsShown() and not album:IsShown())
+    assert(albumTab.selected:IsShown() and albumTab.enabled and characterTab.enabled)
+    eq(frame.pageBack.text, "‹  Wróć do kolekcji")
+    frame.pageBack.scripts.OnClick(frame.pageBack)
+    assert(album:IsShown() and album.collection=="books")
+    album.back.scripts.OnClick()
+    assert(not album.collection)
+    characterTab.scripts.OnClick()
+    eq(KH.settings.chronicleView, "character")
+    assert(frame.dashboard:IsShown() and not album:IsShown())
+    assert(characterTab.selected:IsShown() and not characterTab.enabled)
+    assert(albumTab.enabled and not albumTab.selected:IsShown())
+    KH.UI.OpenBook(book, nil, frame)
+    assert(frame.page:IsShown())
+    assert(characterTab.enabled and characterTab.selected:IsShown())
+    characterTab.scripts.OnClick()
+    assert(frame.dashboard:IsShown() and not frame.page:IsShown() and not frame.pageBack:IsShown())
+    KH.UI.OpenBook(book, nil, frame)
+    albumTab.scripts.OnClick()
+    assert(album:IsShown() and not frame.dashboard:IsShown())
+    assert(not frame.page:IsShown() and not frame.pageBack:IsShown())
+    eq(KH.settings.chronicleView,"album")
+    frame.CloseButton.scripts.OnClick()
+    UnitLevel, KH.settings.chronicleView, UnitFactionGroup = originalLevel, originalView, originalFaction
+end)
+
+test("Chronicle recommends eligible attunement from level 55 and resolves parallel skull quests", function()
+    local ui = KH.UI
+    local level, faction, read = UnitLevel, UnitFactionGroup, KH.Adapter.CardQuest
+    local playerLevel, playerFaction = 54, "Horde"
+    local status = {}
+    local names = {[98325] = "Blood and Thunder", [4903] = "Warlord's Command", [4182] = "Dragonkin Menace",
+        [6584] = "Chronalis", [6582] = "Scryer", [6583] = "Somnus", [6602] = "Blood of the Black Dragon Champion"}
+    UnitLevel = function() return playerLevel end
+    UnitFactionGroup = function() return playerFaction end
+    KH.Adapter.CardQuest = function(id)
+        return {id = id, name = names[id] or ("Quest " .. id), status = status[id] or "available"}
+    end
+
+    ui.OpenChronicle()
+    local frame = ui.chronicle
+    eq(frame.quest, nil)
+    assert(not frame.raid:IsShown())
+    playerLevel = 55
+    KH.Refresh()
+    eq(frame.raidQuest.text, "Blood and Thunder")
+    assert(frame.raid:IsShown())
+    status[98325] = "blocked"
+    KH.Refresh()
+    assert(not frame.raid:IsShown())
+    status[98325] = "done"
+    KH.Refresh()
+    eq(frame.raidQuest.text, "Warlord's Command")
+    frame.raid.scripts.OnClick()
+    assert(frame.page.copyText:find("Blood and Thunder", 1, true))
+    assert(frame.page.copyText:find("Blood of the Black Dragon Champion", 1, true))
+    assert(frame:IsShown() and frame.page:IsShown() and not frame.dashboard:IsShown())
+    frame.pageBack.scripts.OnClick(frame.pageBack)
+    assert(frame.dashboard:IsShown() and not frame.page:IsShown())
+
+    status[6570], status[6584], status[6582] = "done", "done", "active"
+    KH.Refresh()
+    eq(frame.quest.id, 6582)
+    status[6583] = "ready"
+    KH.Refresh()
+    eq(frame.quest.id, 6583)
+    status[6602] = "done"
+    KH.Refresh()
+    assert(frame.attuned and not frame.raid:IsShown())
+    playerFaction, playerLevel = "Alliance", 54
+    KH.Refresh()
+    assert(not frame.raid:IsShown())
+    playerLevel = 55
+    KH.Refresh()
+    eq(frame.quest.id, 4182)
+    assert(frame.raid:IsShown())
+    eq(frame.raidQuest.text, "Dragonkin Menace")
+    eq(frame.attuned, false)
+    local compactWasShown = ui.frame:IsShown()
+    frame.CloseButton.scripts.OnClick()
+    assert(not frame:IsShown())
+    eq(ui.frame:IsShown(), compactWasShown)
+    UnitLevel, UnitFactionGroup, KH.Adapter.CardQuest = level, faction, read
+    KH.Refresh(); drain()
+end)
+
+test("Chronicle drags from its title bar, saves a separate position, and resets to center", function()
+    local level, faction, priorSettings = UnitLevel, UnitFactionGroup, KronikaHordySettings
+    local oldSlash = SlashCmdList.FOREVERCOMPLETIONIST
+    UnitLevel = function() return 55 end
+    UnitFactionGroup = function() return "Horde" end
+    local compactPosition = {point = "RIGHT", relativePoint = "RIGHT", x = -20, y = 41}
+    local instance, send = freshSession({visible = false, position = compactPosition})
+    send("PLAYER_LOGIN")
+    instance.UI.OpenChronicle()
+    local frame = instance.UI.chronicle
+    local moving = false
+    frame.StartMoving = function() moving = true end
+    frame.StopMovingOrSizing = function() moving = false end
+    frame.dragHandle.scripts.OnDragStart()
+    eq(moving, true)
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 110, -152)
+    frame.dragHandle.scripts.OnDragStop()
+    eq(moving, false)
+    local position = instance.settings.chroniclePosition
+    eq(position.point, "TOPLEFT")
+    eq(position.relativePoint, "TOPLEFT")
+    eq(position.x, 110)
+    eq(position.y, -152)
+    eq(instance.settings.position, compactPosition)
+
+    local reloaded, login = freshSession({visible = false, chroniclePosition = position})
+    login("PLAYER_LOGIN")
+    reloaded.UI.OpenChronicle()
+    local reloadedFrame = reloaded.UI.chronicle
+    local point, parent, relativePoint, x, y = reloadedFrame:GetPoint()
+    eq(point, "TOPLEFT")
+    eq(parent, UIParent)
+    eq(relativePoint, "TOPLEFT")
+    eq(x, 110)
+    eq(y, -152)
+    SlashCmdList.FOREVERCOMPLETIONIST("reset")
+    eq(reloaded.settings.chroniclePosition, nil)
+    eq(reloadedFrame:GetPoint(), "CENTER")
+
+    drain()
+    UnitLevel, UnitFactionGroup = level, faction
+    KronikaHordySettings = priorSettings
+    SlashCmdList.FOREVERCOMPLETIONIST = oldSlash
+end)
+
+test("minimap launcher toggles windows independently, saves its angle and can be hidden", function()
+    local previousLevel, previousFaction = UnitLevel, UnitFactionGroup
+    UnitFactionGroup = function() return "Horde" end
+    UnitLevel = function() return 54 end
+    local oldMap, oldCursor, oldShape = Minimap, GetCursorPosition, GetMinimapShape
+    local oldSettings, oldPrefs = KronikaHordySettings, KronikaAzerothPreferences
+    local oldClick, oldLevel = methods.RegisterForClicks, methods.SetFrameLevel
+    methods.RegisterForClicks = function(w, ...) w.clicks = {...} end
+    methods.SetFrameLevel = function(w, n) w.level = n end
+    Minimap = widget("Minimap")
+    Minimap:SetSize(180, 160)
+    Minimap:SetScale(.75)
+    Minimap.GetCenter = function() return 400, 200 end
+    Minimap.GetFrameLevel = function() return 5 end
+    GetCursorPosition = function() return 300, 225 end
+    KronikaAzerothPreferences = {locale="enUS", completionModeChosen=true}
+    local addon, send = freshSession({visible=false})
+    send("PLAYER_LOGIN"); drain()
+    local ui = addon.UI
+    local b = ui.minimapButton
+    assert(b:IsShown() and b.clicks[2]=="RightButtonUp")
+    b.scripts.OnClick(b,"LeftButton")
+    assert(ui.ChronicleVisible() and not ui.frame:IsShown())
+    b.scripts.OnClick(b,"RightButton")
+    assert(ui.ChronicleVisible() and ui.frame:IsShown())
+    b.scripts.OnDragStart(b)
+    b.scripts.OnUpdate(b)
+    b.scripts.OnDragStop(b)
+    assert(not b.scripts.OnUpdate and math.abs(b.point[4]) < .001 and math.abs(b.point[5] - 80) < .001)
+    ui.chronicle:Hide()
+    b.scripts.OnClick(b,"LeftButton")
+    assert(not ui.ChronicleVisible())
+    b.scripts.OnMouseDown(b)
+    ui.ToggleSettings()
+    local opt = ui.settingsPanel.minimap
+    opt:SetChecked(false); opt.scripts.OnClick(opt)
+    assert(not b:IsShown())
+    local reloaded, login = freshSession(addon.settings)
+    login("PLAYER_LOGIN"); drain()
+    assert(not reloaded.UI.minimapButton:IsShown())
+    reloaded.UI.ToggleSettings()
+    opt=reloaded.UI.settingsPanel.minimap
+    opt:SetChecked(true); opt.scripts.OnClick(opt)
+    assert(reloaded.UI.minimapButton:IsShown() and math.abs(reloaded.UI.minimapButton.point[5] - 80)<.001)
+    UnitLevel, UnitFactionGroup = previousLevel, previousFaction
+    methods.RegisterForClicks, methods.SetFrameLevel = oldClick, oldLevel
+    Minimap, GetCursorPosition, GetMinimapShape = oldMap, oldCursor, oldShape
+    KronikaHordySettings, KronikaAzerothPreferences = oldSettings, oldPrefs
+end)
 
 if EXPORT_PREVIEW then
     if PREVIEW_QUEST == 978 then

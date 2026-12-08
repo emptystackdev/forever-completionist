@@ -8,7 +8,7 @@ sys.path.insert(0, str(ROOT / ".testdeps"))
 from lupa.lua51 import LuaRuntime
 
 # Inspect actual TrueType character maps, not only mocked SetFont calls.
-font = (ROOT / 'ForeverCompletionist/Fonts/NotoSerif-Regular.ttf').read_bytes()
+font = (ROOT / 'ForeverCompletionist/Fonts/FacultyGlyphic-Regular.ttf').read_bytes()
 def u16(offset): return struct.unpack_from('>H', font, offset)[0]
 def u32(offset): return struct.unpack_from('>I', font, offset)[0]
 assert font[:4] == b'\x00\x01\x00\x00', 'Expected a static TrueType font'
