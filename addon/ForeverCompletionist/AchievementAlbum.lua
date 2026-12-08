@@ -1,0 +1,499 @@
+local _, KH = ...
+local L, Skin, UI = KH.Locale.Text, KH.Skin, KH.UI
+local Album = {}
+KH.AchievementAlbum = Album
+
+local ART = "Interface\\AchievementFrame\\UI-Achievement-"
+local ICON = "Interface\\Icons\\"
+local tabs = {
+    {"overview", "album.overview", "overall"}, {"world", "album.zones", "zone"},
+    {"dungeons", "dungeon.list", "dungeon"}, {"other", "overview.other_categories", "quests"},
+    {"collections", "collections.tab", "books"}, {"earned", "status.done", "done"},
+}
+local categoryNames = {}
+for _, tab in ipairs(tabs) do categoryNames[tab[1]] = tab[2] end
+local icons = {world = "INV_Misc_Map_01", dungeons = "INV_Misc_Key_10", other = "INV_Misc_Note_01"}
+local CARD_WIDTH = 616
+local ROW_HEIGHT, ROW_GAP, DETAIL_HEIGHT = 32, 5, 92
+local LIST_TOP, PAGER_TOP = 48, 465
+local LIST_HEIGHT = PAGER_TOP - LIST_TOP - 6
+local ROW_PITCH = ROW_HEIGHT + ROW_GAP
+local PAGE_SIZE = math.floor((LIST_HEIGHT + ROW_GAP) / ROW_PITCH)
+
+local function art(parent, key, width, height, x, y, layer)
+    local region = parent:CreateTexture(nil, layer or "ARTWORK")
+    region:SetTexture(ART .. key)
+    region:SetSize(width, height)
+    region:SetPoint("TOPLEFT", x, y)
+    return region
+end
+
+local function badge(parent, x, y, size)
+    local shield = art(parent, "Shields", size, size, x, y)
+    shield:SetTexCoord(0, .5, 0, .5)
+    return shield
+end
+
+local function band(parent, file, tint)
+    local texture = parent:CreateTexture(nil, "BACKGROUND", nil, 1)
+    texture:SetAllPoints()
+    texture:SetTexture(ART .. file)
+    texture:SetTexCoord(.03, .97, .08, .89)
+    texture:SetVertexColor(tint, tint, tint)
+    return texture
+end
+
+local function edge(parent, path, size)
+    local border = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    border:SetAllPoints()
+    border:SetBackdrop({edgeFile = path, edgeSize = size})
+    return border
+end
+
+local function bar(parent, x, y, w, h)
+    local meter = CreateFrame("StatusBar", nil, parent)
+    meter:SetPoint("TOPLEFT", x, y)
+    meter:SetSize(w, h)
+    Skin.Bar(meter)
+    meter:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+    meter:SetMinMaxValues(0, 1)
+    return meter
+end
+
+local function percent(goal)
+    if goal.total and goal.total > 0 and goal.done then return 100 * goal.done / goal.total end
+end
+
+local function order(a, b)
+    local ap, bp = percent(a) or -1, percent(b) or -1
+    if ap ~= bp then return ap > bp end
+    if ap > 0 and a.total - a.done ~= b.total - b.done then return a.total - a.done < b.total - b.done end
+    if a.name ~= b.name then return a.name < b.name end
+    return tostring(a.id) < tostring(b.id)
+end
+
+local function goals(frame)
+    local album = frame.album
+    local output = {}
+    local summary = album.summary
+    local collection = album.collection
+    if collection then
+        local tile = frame.collections[collection]
+        for _, entry in ipairs(tile.entries or {}) do
+            local known = entry.status ~= "unknown" and entry.status ~= "unverified"
+            output[#output + 1] = {
+                id = entry.id or entry.book.item, name = entry.name, entry = entry, category = "item", view = collection,
+                total = known and 1, done = known and ((entry.status == "owned" or entry.status == "delivered") and 1 or 0),
+                detail = L((entry.book and "books.status." or "pets.status.") .. entry.status),
+                icon = entry.icon or tile.albumIcon,
+            }
+        end
+        local priorities = {held = 0, missing = 1, delivered = 2, owned = 2}
+        table.sort(output, function(a, b)
+            local x, y = priorities[a.entry.status] or 3, priorities[b.entry.status] or 3
+            if x ~= y then return x < y end
+            return order(a, b)
+        end)
+        return output
+    end
+    for _, zone in ipairs(summary and summary.zones or {}) do
+        if zone.total and zone.total > 0 then
+            local known = summary.loaded ~= false and zone.loaded ~= false and (zone.unknown or 0) == 0
+            output[#output + 1] = {id = zone.zoneID, name = zone.zoneName, category = zone.category or "other",
+                total = known and zone.total, done = known and zone.done}
+        end
+    end
+    for _, spec in ipairs(album.collections) do
+        local tile = frame.collections[spec.view]
+        output[#output + 1] = {id = spec.view, name = L(spec.title), category = "collections",
+            done = tile.done, total = tile.total, icon = tile.albumIcon}
+    end
+    table.sort(output, order)
+    return output
+end
+
+local function openGoal(frame, goal)
+    if not goal or InCombatLockdown() then return end
+    local album = frame.album
+    local function back() KH.Chronicle.ShowDashboard(frame) end
+    if goal.entry then
+        if goal.entry.book then UI.OpenBook(goal.entry.book, back, frame)
+        else UI.OpenCollectionEntry(UI.collections[goal.view], goal.entry, back, frame) end
+    elseif goal.category == "collections" then
+        album.parentPage, album.page, album.collection = album.page, 1, goal.id
+        album.expandedID, album.expandedCategory = nil, nil
+        Album.Render(frame)
+    elseif goal.category == "dungeons" then
+        local zone = KH.Adapter.Scan(goal.id)
+        if zone then UI.OpenGuide(zone, back, frame) end
+    else
+        UI.OpenChronicleZone(frame, goal.id, percent(goal) == 100 and "all" or "remaining")
+    end
+end
+
+local explorationByMap
+local function goalIcon(goal)
+    if goal.icon then return goal.icon end
+    if goal.category == "world" and GetAchievementInfo then
+        if not explorationByMap then
+            explorationByMap = {}
+            for id, zone in pairs(KH.ExplorationData or {}) do explorationByMap[zone.map] = id end
+        end
+        local id = explorationByMap[KH.Adapter.UiMap(goal.id)]
+        if id then
+            local icon = select(10, GetAchievementInfo(id))
+            if icon then return icon end
+        end
+    end
+    return ICON .. (icons[goal.category] or "INV_Misc_Note_01")
+end
+
+local function previewText(frame, goal)
+    if goal.entry then
+        if goal.entry.book then return goal.entry.zone or KH.Books.ZoneName(goal.entry.book.spots[1].map) end
+        return UI.collections[goal.view].provider.SourceText(goal.entry)
+    end
+    local names = {}
+    if goal.category == "collections" then
+        for _, entry in ipairs(frame.collections[goal.id].entries or {}) do
+            if entry.status == "missing" or entry.status == "held" then
+                names[#names + 1] = entry.name
+                if #names == 2 then break end
+            end
+        end
+    elseif goal.total and goal.done < goal.total then
+        local a = frame.album
+        -- Reuse the scan while navigating the same data snapshot.
+        if a.previewID ~= goal.id or a.previewSummary ~= a.summary or a.previewSnapshot ~= a.snapshot then
+            a.previewID, a.previewSummary = goal.id, a.summary
+            a.previewSnapshot = a.snapshot
+            local zone = KH.Adapter.Scan(goal.id, a.snapshot)
+            a.previewQuests = zone and zone.loaded ~= false and KH.Core.Filter(zone, "remaining") or {}
+        end
+        for i = 1, math.min(2, #a.previewQuests) do
+            local q = a.previewQuests[i]
+            names[#names + 1] = q.level and q.level > 0 and ("[" .. q.level .. "] " .. q.name) or q.name
+        end
+    end
+    return table.concat(names, "   ·   ")
+end
+
+local function paint(frame, row, goal, expanded)
+    row.goal = goal
+    local value = percent(goal)
+    local earned = value == 100
+    row.name:SetText(goal.name)
+    row.icon:SetTexture(goalIcon(goal))
+    row.icon:SetTexCoord(.07, .93, .07, .93)
+    local portrait = goal.category == "dungeons" and KH.DungeonRunStages[goal.id]
+    if portrait and portrait.portrait and portrait.portrait.display and SetPortraitTextureFromCreatureDisplayID then
+        row.icon:SetTexCoord(0, 1, 0, 1)
+        SetPortraitTextureFromCreatureDisplayID(row.icon, portrait.portrait.display)
+    end
+    local category = goal.detail or L(goal.category == "world" and "album.world_quests"
+        or goal.category == "dungeons" and "album.dungeon_quests" or categoryNames[goal.category])
+    row.count:SetText(value and L("chronicle.fraction", goal.done, goal.total) or "")
+    row.percent:SetText(value and (math.floor(value) .. "%") or "—")
+    row.check:SetShown(earned)
+    row.toggle:SetTexture(expanded and 130821 or 130838) -- UI-MinusButton-UP / UI-PlusButton-UP
+    Skin.Label(row.name, earned and "GameFontNormal" or "GameFontHighlight")
+    row.panel:SetShown(expanded)
+    if expanded then
+        local state = earned and L("status.done") or value and L("album.remaining", goal.total - goal.done)
+        row.detail:SetText(goal.detail or (category .. "   ·   " .. (state or L("loading.unavailable"))))
+        row.preview:SetText(previewText(frame, goal))
+        row.bar:SetValue(value and value / 100 or 0)
+        Skin.Progress(row.bar, earned)
+        row.action:SetText(L(goal.entry and "album.open_card" or goal.category == "collections" and "album.open_collection"
+            or goal.category == "dungeons" and "guide.dungeon_button" or "chronicle.quest_list"))
+    end
+    row:Show()
+end
+
+local function makeCard(body, frame, text, button)
+    local row = button(body, "", 0, 0, CARD_WIDTH, function(self)
+        local album = frame.album
+        local g = self.goal
+        if not g then return end
+        local same = album.expandedID == g.id and album.expandedCategory == g.category
+        album.expandedID = not same and g.id or nil
+        album.expandedCategory = not same and g.category or nil
+        album.initialExpansion = false
+        Album.Render(frame)
+    end, "action")
+    row:SetHeight(ROW_HEIGHT)
+    local strip = band(row, "Category-Background", .82)
+    strip:SetTexCoord(0, .664, 0, 1)
+    row.name = text(row, "GameFontHighlight", 25, -6, 382, 15)
+    row.count = text(row, "GameFontDisableSmall", 409, -8, 92, 12)
+    row.count:SetJustifyH("RIGHT")
+    row.percent = text(row, "GameFontNormal", 508, -6, 65, 15)
+    row.percent:SetJustifyH("RIGHT")
+    row.toggle = row:CreateTexture(nil, "ARTWORK")
+    row.toggle:SetSize(20, 20)
+    row.toggle:SetPoint("RIGHT", -8, 0)
+    row.check = row:CreateTexture(nil, "OVERLAY")
+    row.check:SetSize(15, 15)
+    row.check:SetPoint("LEFT", 5, 0)
+    row.check:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+    local panel = CreateFrame("Frame", nil, row)
+    row.panel = panel
+    panel:SetPoint("TOPLEFT", row, "BOTTOMLEFT", 0, 0)
+    panel:SetSize(CARD_WIDTH, DETAIL_HEIGHT)
+    Skin.Page(panel)
+    band(panel, "Parchment-Horizontal", .28)
+    row.icon = panel:CreateTexture(nil, "ARTWORK")
+    row.icon:SetPoint("TOPLEFT", 17, -15)
+    row.icon:SetSize(43, 43)
+    local rim = art(panel, "IconFrame", 60, 60, 9, -7, "OVERLAY")
+    rim:SetTexCoord(0, .5625, 0, .5625)
+    row.detail = text(panel, "GameFontHighlightSmall", 75, -9, 524, 13)
+    row.bar = bar(panel, 75, -31, 522, 6)
+    row.preview = text(panel, "GameFontHighlightSmall", 75, -45, 523, 12)
+    row.action = button(panel, "", 74, -64, 158, function() openGoal(frame, row.goal) end, "standard", 12)
+    row.action:SetHeight(23)
+    return row
+end
+
+function Album.Create(frame, text, button, collections)
+    local a = CreateFrame("Frame", nil, frame)
+    a:SetAllPoints()
+    edge(a, ART .. "WoodBorder", 14)
+    a.category, a.page, a.collections, a.initialExpansion = "overview", 1, collections, true
+    for _, spec in ipairs(collections) do frame.collections[spec.view].albumIcon = ICON .. spec.texture end
+
+    local brand = text(a, "GameFontDisableSmall", 630, -20, 215, 13)
+    brand:SetJustifyH("RIGHT")
+    brand:SetText(KH.displayName)
+    a.face = a:CreateTexture(nil, "ARTWORK")
+    a.face:SetPoint("TOPLEFT", 22, -6)
+    a.face:SetSize(40, 40)
+    a.face:SetTexture(ICON .. "INV_Misc_Book_09")
+    a.player = text(a, "GameFontHighlightSmall", 71, -8, 190, 13)
+    a.profile = text(a, "GameFontDisableSmall", 71, -28, 207, 10)
+    a:SetScript("OnShow", function()
+        if SetPortraitTexture then SetPortraitTexture(a.face, "player") end
+    end)
+
+    local header = CreateFrame("Frame", nil, a)
+    header:SetPoint("TOPLEFT", 20, -64)
+    header:SetSize(864, 76)
+    Skin.Page(header)
+    band(header, "Parchment-Horizontal", .24)
+    badge(header, 10, -5, 52)
+    a.percent = text(header, "GameFontNormal", 62, -17, 81, 23)
+    a.percent:SetJustifyH("CENTER")
+    text(header, "GameFontNormal", 154, -7, 275, 15):SetText(L("chronicle.progress"))
+    a.fraction = text(header, "GameFontHighlightSmall", 399, -10, 442, 12)
+    a.fraction:SetJustifyH("RIGHT")
+    a.bar = bar(header, 154, -33, 686, 12)
+    a.glow = a.bar:CreateTexture(nil, "OVERLAY")
+    a.glow:SetAllPoints(a.bar:GetStatusBarTexture())
+    a.glow:Hide()
+    a.milestone = text(header, "GameFontDisableSmall", 154, -52, 350, 12)
+    a.reward = text(header, "GameFontNormal", 508, -50, 333, 13)
+    a.reward:SetJustifyH("RIGHT")
+    a.reward:Hide()
+
+    local menu = CreateFrame("Frame", nil, a)
+    menu:SetPoint("TOPLEFT", 20, -152)
+    menu:SetSize(214, 508)
+    Skin.Page(menu)
+    text(menu, "GameFontNormal", 13, -15, 185, 16):SetText(L("album.catalog"))
+    a.tabs = {}
+    local function selectCategory(key)
+        a.category, a.page, a.collection = key, 1, nil
+        a.expandedID, a.expandedCategory, a.initialExpansion = nil, nil, key == "overview"
+        Album.Render(frame)
+    end
+    for i, spec in ipairs(tabs) do
+        local key = spec[1]
+        local tab = button(menu, "", 7, -49 - (i - 1) * 40, 200, function()
+            selectCategory(key)
+        end, "action")
+        tab:SetHeight(36)
+        tab.band = band(tab, "Category-Background", .7)
+        tab.band:SetTexCoord(0, .664, 0, 1)
+        local icon = tab:CreateTexture(nil, "ARTWORK")
+        icon:SetSize(18, 18)
+        icon:SetPoint("LEFT", 10, 0)
+        Skin.SetIcon(icon, spec[3])
+        text(tab, "GameFontHighlightSmall", 38, -8, 153, 14):SetText(L(spec[2]))
+        a.tabs[key] = tab
+    end
+    Skin.Divider(menu, 13, -291, 188)
+    a.zoneMap = CreateFrame("Frame", nil, menu)
+    a.zoneMap:SetPoint("TOPLEFT", 13, -303)
+    a.zoneMap:SetSize(188, 44)
+    a.zoneMap.tiles, a.zoneMap.tint = {}, {.80, .74, .60}
+    a.zoneMap.fallback = a.zoneMap:CreateTexture(nil, "BACKGROUND")
+    a.zoneMap.fallback:SetAllPoints()
+    a.zoneMap.fallback:SetTexture(ICON .. "INV_Misc_Map_01")
+    a.zoneMap.fallback:SetTexCoord(.07, .93, .38, .62)
+    text(menu, "GameFontDisableSmall", 13, -356, 187, 12):SetText(L("zone.current"))
+    a.zone = text(menu, "GameFontNormal", 13, -374, 188, 16)
+    a.zone:SetWordWrap(true)
+    a.zoneLink = button(menu, L("chronicle.quest_list"), 13, -413, 188,
+        function() if frame.zoneID then UI.OpenChronicleZone(frame, frame.zoneID) end end, "standard", 12)
+    a.guide = button(menu, "", 13, -448, 188, frame.openZoneGuide, "standard", 12)
+    a.raid = button(menu, L("chronicle.onyxia"), 13, -479, 188, frame.openRaid, "standard", 12)
+
+    local body = CreateFrame("Frame", nil, a)
+    body:SetPoint("TOPLEFT", 246, -152)
+    body:SetSize(638, 508)
+    Skin.Page(body)
+    a.heading = text(body, "GameFontNormal", 15, -12, 405, 20)
+    a.back = button(body, L("panel.back"), 474, -12, 150, function()
+        a.expandedID, a.expandedCategory = a.collection, "collections"
+        a.collection, a.page = nil, a.parentPage or 1
+        Album.Render(frame)
+    end, "standard", 12)
+    a.subtitle = text(body, "GameFontNormal", 15, -237, 426, 17)
+    a.allEarned = button(body, "", 454, -233, 170, function()
+        selectCategory("earned")
+    end, "standard", 12)
+    a.empty = text(body, "GameFontDisableSmall", 19, -57, 583, 13)
+    a.emptyDone = text(body, "GameFontDisableSmall", 19, -289, 583, 13)
+    a.rows = {}
+    for i = 1, PAGE_SIZE do a.rows[i] = makeCard(body, frame, text, button) end
+    a.before = button(body, "‹", 13, -PAGER_TOP, 41, function() a.page = a.page - 1; Album.Render(frame) end, "standard", 17)
+    a.after = button(body, "›", 582, -PAGER_TOP, 41, function() a.page = a.page + 1; Album.Render(frame) end, "standard", 17)
+    a.pages = text(body, "GameFontDisableSmall", 65, -PAGER_TOP - 6, 510, 12)
+    a.pages:SetJustifyH("CENTER")
+    a.seal = text(a, "GameFontNormal", 240, -675, 640, 14)
+    a.seal:SetJustifyH("RIGHT")
+    a.seal:Hide()
+    a:Hide()
+    return a
+end
+
+-- Compare confirmed counts within the same filters. An already-complete goal at
+-- first load, or a smaller target after a filter change, earns no announcement.
+local function trackCompletions(album, goals)
+    local prefs = KronikaAzerothPreferences
+    local seen = {}
+    local latest
+    for _, goal in ipairs(goals) do
+        local id = goal.id
+        local old = album.seen and album.seen[id]
+        local scope = album.summary and album.summary.ultraCompletionist == true
+        if goal.category == "collections" then
+            local collection = UI.collections[id]
+            scope = collection and (tostring(prefs.collectionAccountWide == true) .. ":" ..
+                tostring(prefs[collection.paidPreference] ~= false)) or "books"
+        end
+        if goal.done and goal.total then
+            goal.scope = scope
+            seen[id] = goal
+            if goal.done == goal.total and old and old.scope == scope and old.total == goal.total and old.done < goal.done then
+                latest = latest or goal
+            end
+        end
+    end
+    album.seen = seen
+    local last = latest or album.latest
+    local current = last and seen[last.id]
+    album.latest = current and current.scope == last.scope and current.done == current.total and current or nil
+end
+
+function Album.Render(frame)
+    local a = frame.album
+    if not a or not frame:IsShown() or not a:IsShown() then return end
+    a.player:SetText(frame.character:GetText())
+    a.profile:SetText(frame.characterMeta:GetText())
+    a.zone:SetText(frame.zone:GetText())
+    a.zoneLink:SetEnabled(frame.zoneID ~= nil and UI.zoneReady)
+    a.guide:SetEnabled(frame.zoneID ~= nil and UI.zoneReady)
+    a.guide:SetText(frame.openGuide:GetText())
+    a.raid:SetShown(frame.raid:IsShown())
+    a.percent:SetText(frame.percent:GetText())
+    a.fraction:SetText(frame.progressCaption:GetText())
+    a.milestone:SetText(frame.milestone:GetText())
+    local sample = frame.progressSample
+    a.bar:SetValue(sample and sample.percent / 100 or 0)
+    a.bar:SetStatusBarColor(.20, .52, .16)
+    for key, tab in pairs(a.tabs) do
+        local selected = a.category == key
+        tab.band:SetVertexColor(selected and 1 or .45, selected and .83 or .42, selected and .52 or .38)
+        tab:SetEnabled(not selected or a.collection ~= nil)
+    end
+    local overview = a.category == "overview" and not a.collection
+    a.back:SetShown(a.collection ~= nil)
+    a.subtitle:SetShown(overview)
+    a.allEarned:Hide()
+    a.empty:Hide()
+    a.emptyDone:Hide()
+    for _, row in ipairs(a.rows) do row:Hide(); row.goal = nil end
+    local y, pitch = LIST_TOP, ROW_PITCH
+    local function display(index, goal)
+        local row = a.rows[index]
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", 11, -y)
+        row:SetHeight(math.min(ROW_HEIGHT, pitch - 1))
+        if a.initialExpansion then
+            a.expandedID, a.expandedCategory, a.initialExpansion = goal.id, goal.category, false
+        end
+        local expanded = a.expandedID == goal.id and a.expandedCategory == goal.category
+        paint(frame, row, goal, expanded)
+        y = y + pitch + (expanded and DETAIL_HEIGHT or 0)
+    end
+    local list = goals(frame)
+    if not a.collection then trackCompletions(a, list) end
+    a.seal:SetShown(a.latest ~= nil)
+    if a.latest then a.seal:SetText(L("album.seal", a.latest.name)) end
+    if overview then
+        local near, earned, unknown = {}, {}, false
+        for _, goal in ipairs(list) do
+            local value = percent(goal)
+            if value == 100 then
+                if a.latest == goal then table.insert(earned, 1, goal) else earned[#earned + 1] = goal end
+            elseif value then near[#near + 1] = goal
+            else unknown = true end
+        end
+        a.heading:SetText(L(near[1] and percent(near[1]) == 0 and "album.start" or "album.near"))
+        a.subtitle:SetText(L("album.earned"))
+        a.allEarned:SetShown(#earned > 3)
+        a.allEarned:SetText(L("album.all_earned", #earned))
+        for i = 1, math.min(2, #near) do display(i, near[i]) end
+        if #near == 0 then y = y + ROW_HEIGHT end
+        y = y + 15
+        a.subtitle:ClearAllPoints()
+        a.subtitle:SetPoint("TOPLEFT", 15, -y)
+        a.allEarned:ClearAllPoints()
+        a.allEarned:SetPoint("TOPLEFT", 454, 4-y)
+        y = y + 35
+        a.emptyDone:ClearAllPoints()
+        a.emptyDone:SetPoint("TOPLEFT", 19, -y)
+        for i = 1, math.min(3, #earned) do display(i + 2, earned[i]) end
+        a.empty:SetText(L(not unknown and #earned > 0 and "album.no_open" or "loading.waiting"))
+        a.empty:SetShown(#near == 0)
+        a.emptyDone:SetText(L("album.no_earned"))
+        a.emptyDone:SetShown(#earned == 0)
+        a.before:Hide(); a.after:Hide(); a.pages:Hide()
+    else
+        local rows = {}
+        for _, goal in ipairs(list) do
+            if a.collection or goal.category == a.category or a.category == "earned" and percent(goal) == 100 then
+                rows[#rows + 1] = goal
+            end
+        end
+        local pages = math.max(1, math.ceil(#rows / PAGE_SIZE))
+        a.page = math.max(1, math.min(a.page, pages))
+        local offset = (a.page - 1) * PAGE_SIZE
+        a.heading:SetText(a.collection and frame.collections[a.collection].name:GetText() or L(categoryNames[a.category]))
+        local visible = math.min(PAGE_SIZE, #rows - offset)
+        for i = 1, visible do
+            local goal = rows[offset + i]
+            if goal.id == a.expandedID and goal.category == a.expandedCategory then
+                pitch = math.min(ROW_PITCH, math.floor((LIST_HEIGHT - DETAIL_HEIGHT) / visible))
+                break
+            end
+        end
+        for i = 1, visible do display(i, rows[offset + i]) end
+        a.empty:SetText(L(a.category == "earned" and "album.no_earned" or not a.summary and "loading.waiting" or "quest.empty_category"))
+        a.empty:SetShown(#rows == 0)
+        a.before:SetShown(pages > 1); a.after:SetShown(pages > 1); a.pages:SetShown(pages > 1)
+        a.before:SetEnabled(a.page > 1); a.after:SetEnabled(a.page < pages)
+        a.pages:SetText(L("pagination.range", offset + 1, math.min(offset + PAGE_SIZE, #rows), #rows))
+    end
+end

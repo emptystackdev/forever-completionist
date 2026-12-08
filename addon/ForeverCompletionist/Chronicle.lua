@@ -3,10 +3,14 @@ local L, Skin, UI = KH.Locale.Text, KH.Skin, KH.UI
 local Chronicle = {}
 KH.Chronicle = Chronicle
 
-local WIDTH, HEIGHT = 904, 644
-local GUTTER, INNER = 16, 848
-local MAP_WIDTH, MAP_HEIGHT = 512, 132
-local FONT = "Interface\\AddOns\\" .. addonName .. "\\Fonts\\NotoSerif-Regular.ttf"
+local WIDTH, HEIGHT = 904, 700
+local INSET, GUTTER = 28, 26
+local INNER = WIDTH - 2 * INSET
+local HERO_TOP = -80
+local DASHBOARD_TOP = -143
+local PORTRAIT_WIDTH, PORTRAIT_HEIGHT = 276, 340
+local JOURNAL_WIDTH = INNER - PORTRAIT_WIDTH - GUTTER
+local RAID_MINIMUM_LEVEL = 55
 
 local collections = {
     {view = "books", title = "books.title", texture = "INV_Misc_Book_09"},
@@ -20,11 +24,9 @@ local collections = {
 -- https://www.wowhead.com/forever/guide/raids/onyxias-lair-attunement-guide
 local onyxia = {
     Horde = {
-        minimumLevel = 55,
         stages = {98325, 4903, 4941, 4974, 6566, 6567, 6568, 6569, 6570, {6584, 6582, 6583}, 6585, 6601, 6602},
     },
     Alliance = {
-        minimumLevel = 48,
         stages = {4182, 4183, 4184, 4185, 4186, 4223, 4224, 4241, 4242, 4264, 4282, 4322, 6402, 6403, 6501, 6502},
     },
 }
@@ -100,16 +102,17 @@ local function renderMap(map, mapID)
     if type(textures) ~= "table" or not textures[1] then return end
     map.mapID = mapID
 
-    local scale = math.max(MAP_WIDTH / layer.layerWidth, MAP_HEIGHT / layer.layerHeight)
+    local width, height = map:GetWidth(), map:GetHeight()
+    local scale = math.max(width / layer.layerWidth, height / layer.layerHeight)
     local tileWidth, tileHeight = layer.tileWidth * scale, layer.tileHeight * scale
-    local startX = (MAP_WIDTH - layer.layerWidth * scale) / 2
-    local startY = (MAP_HEIGHT - layer.layerHeight * scale) / 2
+    local startX = (width - layer.layerWidth * scale) / 2
+    local startY = (height - layer.layerHeight * scale) / 2
     local columns = math.ceil(layer.layerWidth / layer.tileWidth)
     for index, file in ipairs(textures) do
         local x = startX + ((index - 1) % columns) * tileWidth
         local y = startY + math.floor((index - 1) / columns) * tileHeight
         local left, top = math.max(0, x), math.max(0, y)
-        local right, bottom = math.min(MAP_WIDTH, x + tileWidth), math.min(MAP_HEIGHT, y + tileHeight)
+        local right, bottom = math.min(width, x + tileWidth), math.min(height, y + tileHeight)
         if left < right and top < bottom then
             local tile = map.tiles[index] or map:CreateTexture(nil, "ARTWORK")
             map.tiles[index] = tile
@@ -119,7 +122,7 @@ local function renderMap(map, mapID)
             tile:SetTexture(file)
             tile:SetTexCoord((left - x) / tileWidth, (right - x) / tileWidth,
                 (top - y) / tileHeight, (bottom - y) / tileHeight)
-            tile:SetVertexColor(.83, .77, .63)
+            tile:SetVertexColor(unpack(map.tint))
             tile:Show()
             map.fallback:Hide()
         end
@@ -146,15 +149,140 @@ function Chronicle.ResetPosition()
     if UI.chronicle then positionFrame(UI.chronicle) end
 end
 
+local function createPortrait(frame, parent, text)
+    local stage = CreateFrame("Frame", nil, parent)
+    stage:SetPoint("TOPLEFT", 1, -1)
+    stage:SetSize(PORTRAIT_WIDTH - 2, PORTRAIT_HEIGHT)
+    stage.tiles, stage.tint = {}, {.45, .42, .37}
+    stage.fallback = stage:CreateTexture(nil, "BACKGROUND")
+    stage.fallback:SetAllPoints()
+    stage.fallback:SetColorTexture(.14, .11, .08)
+    local shade = stage:CreateTexture(nil, "OVERLAY")
+    shade:SetAllPoints()
+    shade:SetColorTexture(.09, .07, .05, .27)
+    frame.portraitBackdrop = stage
+
+    local fallback = stage:CreateTexture(nil, "ARTWORK")
+    fallback:SetPoint("CENTER")
+    fallback:SetSize(112, 112)
+    Skin.SetIcon(fallback, "quests")
+    local model = CreateFrame("PlayerModel", nil, stage)
+    model:SetPoint("TOPLEFT", 22, -4)
+    model:SetPoint("BOTTOMRIGHT", -22, 4)
+    model:SetPortraitZoom(0)
+    model.angle = -.27
+    model:EnableMouse(true)
+    model:RegisterForDrag("LeftButton")
+
+    model:SetScript("OnEnter", function(self)
+        UI.ShowTooltip(self, L("chronicle.rotate_character"), {})
+    end)
+    model:SetScript("OnLeave", UI.HideTooltip)
+    local function loadModel()
+        fallback:Show()
+        if SetPortraitTexture then
+            fallback:SetTexCoord(0, 1, 0, 1)
+            fallback:SetVertexColor(1, 1, 1)
+            SetPortraitTexture(fallback, "player")
+        end
+        model.loaded = true
+        model:SetUnit("player", false, true)
+    end
+    model:SetScript("OnModelLoaded", function(self)
+        if not self.loaded then return end
+        self:SetRotation(self.angle, false)
+        fallback:Hide()
+    end)
+    model:SetScript("OnDragStart", function(self)
+        self.cursor = GetCursorPosition()
+        self:SetScript("OnUpdate", function(turned)
+            local x = GetCursorPosition()
+            turned.angle = turned.angle + (x - turned.cursor) / turned:GetEffectiveScale() * .015
+            turned.cursor = x
+            turned:SetRotation(turned.angle, false)
+        end)
+    end)
+    model:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+    local function clearModel()
+        if not model.loaded then return end
+        model:SetScript("OnUpdate", nil)
+        model.loaded = nil
+        model:ClearModel()
+        UI.HideTooltip()
+    end
+    frame.dashboard:SetScript("OnHide", clearModel)
+    frame:HookScript("OnHide", clearModel)
+    frame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+    frame:RegisterEvent("PLAYER_ENTERING_WORLD")
+    frame:RegisterEvent("QUEST_TURNED_IN")
+    frame:SetScript("OnEvent", function(_, event, questID)
+        if event == "QUEST_TURNED_IN" then
+            for _, q in ipairs(frame.progressSample and frame.progressSample.rows or {}) do
+                if q.id == questID then
+                    if q.group == "main" and q.progressStatus ~= "done" then frame.turnIns[questID] = true end
+                    break
+                end
+            end
+            return
+        end
+        if frame:IsShown() and frame.dashboard:IsShown() and model.loaded then model:RefreshUnit() end
+    end)
+
+    frame.character = text(parent, "GameFontNormal", 16, -PORTRAIT_HEIGHT - 12, PORTRAIT_WIDTH - 32, 18)
+    frame.character:SetWordWrap(true)
+    frame.characterMeta = text(parent, "GameFontDisableSmall", 0, 0, PORTRAIT_WIDTH - 32, 12)
+    frame.characterMeta:ClearAllPoints()
+    frame.characterMeta:SetPoint("TOPLEFT", frame.character, "BOTTOMLEFT", 0, -4)
+    frame.loadPortrait = function()
+        if frame.dashboard:IsShown() and not model.loaded then loadModel() end
+    end
+end
+
+local function selectViewTab(frame, onDetailPage)
+    local active = KH.settings.chronicleView == "character" and "character" or "album"
+    for key, tab in pairs(frame.viewTabs) do
+        local selected = key == active
+        tab.selected:SetShown(selected)
+        tab:SetEnabled(not selected or onDetailPage)
+    end
+end
+
+function Chronicle.ShowDashboard(frame)
+    if frame.page then frame.page:Hide() end
+    frame.pageBack.action = nil
+    frame.pageBack:Hide()
+    frame.pageTrail:Hide()
+    local character = KH.settings.chronicleView == "character"
+    Skin.HeaderHeight(frame, character and 134 or 54)
+    frame.TitleText:SetShown(character)
+    frame.dashboard:SetShown(character)
+    frame.album:SetShown(not character)
+    selectViewTab(frame, false)
+    if character then frame.loadPortrait() else KH.AchievementAlbum.Render(frame) end
+end
+
+function Chronicle.ShowPage(frame, previous, backLabel, breadcrumb)
+    frame.dashboard:Hide()
+    frame.album:Hide()
+    selectViewTab(frame, true)
+    frame.TitleText:Show()
+    Skin.HeaderHeight(frame, 62)
+    frame.pageBack.action = previous or function() Chronicle.ShowDashboard(frame) end
+    frame.pageBack:SetText(backLabel and ("‹  " .. backLabel) or L("panel.back"))
+    frame.pageBack:Show()
+    frame.pageTrail:SetText(breadcrumb)
+    frame.pageTrail:Show()
+end
+
 function Chronicle.Create(label, button, rowIcon)
     local function text(parent, kind, x, y, width, size)
         local region = label(parent, kind, x, y, width)
-        region:SetFont(FONT, size, "")
+        region:SetFont(Skin.FontPath(), size, "")
         region:SetWordWrap(false)
         return region
     end
 
-    local frame = Skin.Frame("ForeverCompletionistChronicle", UIParent, 74)
+    local frame = Skin.Frame("ForeverCompletionistChronicle", UIParent, 62)
     frame:SetSize(WIDTH, HEIGHT)
     frame:SetFrameStrata("HIGH")
     frame:SetClampedToScreen(true)
@@ -165,8 +293,8 @@ function Chronicle.Create(label, button, rowIcon)
 
     local drag = CreateFrame("Frame", nil, frame)
     drag:SetPoint("TOPLEFT", 5, -5)
-    drag:SetPoint("TOPRIGHT", -200, -5)
-    drag:SetHeight(66)
+    drag:SetPoint("TOPRIGHT", -48, -5)
+    drag:SetHeight(52)
     drag:EnableMouse(true)
     drag:RegisterForDrag("LeftButton")
     frame.dragHandle = drag
@@ -186,114 +314,177 @@ function Chronicle.Create(label, button, rowIcon)
     end)
     drag:SetScript("OnDragStop", stopMoving)
     frame:HookScript("OnHide", stopMoving)
-    frame.TitleText:SetFont(FONT, 24, "")
+    frame.TitleText:SetFont(Skin.FontPath(), 24, "")
     frame.TitleText:ClearAllPoints()
-    frame.TitleText:SetPoint("TOPLEFT", 28, -15)
-    frame.TitleText:SetPoint("TOPRIGHT", -215, -15)
+    frame.TitleText:SetPoint("TOPLEFT", INSET, -16)
+    frame.TitleText:SetWidth(221)
     frame.TitleText:SetText(L("chronicle.title"))
-    frame.character = text(frame, "GameFontDisableSmall", 29, -48, 620, 12)
-    frame.back = button(frame, L("chronicle.compact"), 711, -23, 140,
-        function()
-            frame:Hide()
-            UI.ShowCompact()
-        end, "standard", 12)
     table.insert(UISpecialFrames, "ForeverCompletionistChronicle")
 
-    local localZone = CreateFrame("Frame", nil, frame)
-    localZone:SetSize(MAP_WIDTH + 2, 236)
-    localZone:SetPoint("TOPLEFT", 28, -92)
-    Skin.Page(localZone)
+    frame.pageBack = button(frame, "", INSET, HERO_TOP, 214,
+        function(self) self.action() end, "primary", 15)
+    frame.pageBack:SetHeight(36)
+    frame.pageBack:Hide()
+    frame.pageTrail = text(frame, "GameFontDisableSmall", INSET + 230, HERO_TOP - 9, INNER - 230, 13)
+    frame.pageTrail:Hide()
+    local dashboard = CreateFrame("Frame", nil, frame)
+    dashboard:SetAllPoints()
+    frame.dashboard = dashboard
+    local portrait = CreateFrame("Frame", nil, dashboard)
+    portrait:SetPoint("TOPLEFT", INSET, DASHBOARD_TOP)
+    portrait:SetSize(PORTRAIT_WIDTH, HEIGHT + DASHBOARD_TOP - INSET)
+    Skin.Page(portrait)
+    createPortrait(frame, portrait, text)
 
-    local map = CreateFrame("Frame", nil, localZone)
-    map:SetPoint("TOPLEFT", 1, -1)
-    map:SetSize(MAP_WIDTH, MAP_HEIGHT)
-    map.tiles = {}
-    local fallback = map:CreateTexture(nil, "ARTWORK")
-    fallback:SetSize(64, 64)
-    fallback:SetPoint("CENTER")
-    Skin.SetIcon(fallback, "zone", true)
-    map.fallback = fallback
-    Skin.Divider(localZone, 1, -MAP_HEIGHT - 2, MAP_WIDTH)
-    frame.map = map
+    local inner = PORTRAIT_WIDTH - 32
+    Skin.Divider(portrait, 16, -437, inner)
+    button(portrait, L("chronicle.all_progress"), 16, -458, 132,
+        function() UI.ShowCompact("overall") end, "standard", 12)
+    button(portrait, L("quest.tab"), 154, -458, inner - 138,
+        function() UI.ShowCompact("quests") end, "quiet", 12)
 
-    text(localZone, "GameFontDisableSmall", 17, -144, 475, 11):SetText(L("zone.current"))
-    frame.zone = text(localZone, "GameFontNormal", 17, -161, 475, 24)
-    frame.openZone = button(localZone, L("chronicle.open_zone"), 17, -197, 138,
+    local barLeft, barWidth = 188, WIDTH - 188 - 60
+    frame.percent = text(dashboard, "GameFontNormal", INSET, -66, 154, 43)
+    text(dashboard, "GameFontNormal", barLeft, -55, 292, 16):SetText(L("chronicle.progress"))
+    frame.progressCaption = text(dashboard, "GameFontHighlightSmall", barLeft + 298, -58, barWidth - 298, 13)
+    frame.progressCaption:SetJustifyH("RIGHT")
+    frame.bar = progressBar(dashboard, barLeft, -79, barWidth, 10)
+    frame.marks, frame.turnIns = {}, {}
+    for goal = 5, 100, 5 do
+        local mark = frame.bar:CreateTexture(nil, "OVERLAY")
+        mark:SetPoint("BOTTOMRIGHT", frame.bar, "BOTTOMLEFT", barWidth * goal / 100, 0)
+        mark:SetSize(goal % 10 == 0 and 2 or 1, goal % 10 == 0 and 12 or 5)
+        local number
+        if goal % 10 == 0 then
+            number = text(dashboard, "GameFontDisableSmall", barLeft + barWidth * goal / 100 - 22, -93, 44, 11)
+            number:SetJustifyH("CENTER")
+            number:SetText(goal .. "%")
+        end
+        frame.marks[goal] = {tick = mark, label = number}
+    end
+    frame.milestone = text(dashboard, "GameFontHighlightSmall", barLeft, -115, barWidth - 220, 12)
+    frame.reward = text(dashboard, "GameFontNormal", barLeft + barWidth - 218, -112, 218, 14)
+    frame.reward:SetJustifyH("RIGHT")
+    frame.reward:Hide()
+    frame.glow = frame.bar:CreateTexture(nil, "OVERLAY", nil, 2)
+    frame.glow:SetAllPoints(frame.bar:GetStatusBarTexture())
+    frame.glow:Hide()
+
+    local journal = CreateFrame("Frame", nil, dashboard)
+    journal:SetPoint("TOPLEFT", portrait, "TOPRIGHT", GUTTER, 0)
+    journal:SetSize(JOURNAL_WIDTH, portrait:GetHeight())
+    local pin = rowIcon(journal, "pin", 16, 0)
+    pin:ClearAllPoints()
+    pin:SetPoint("TOPLEFT", 0, -2)
+    text(journal, "GameFontDisableSmall", 22, -1, JOURNAL_WIDTH - 22, 12):SetText(L("zone.current"))
+    frame.zone = text(journal, "GameFontNormal", 0, -21, JOURNAL_WIDTH, 27)
+    frame.zoneCount = text(journal, "GameFontHighlightSmall", 0, -63, JOURNAL_WIDTH, 12)
+    frame.zoneBar = progressBar(journal, 1, -87, JOURNAL_WIDTH - 2, 5)
+
+    text(journal, "GameFontNormal", 0, -105, JOURNAL_WIDTH - 140, 18):SetText(L("chronicle.zone_quests"))
+    frame.zoneAction = button(journal, L("chronicle.quest_list"), JOURNAL_WIDTH - 140, -101, 140,
         function()
-            UI.ShowCompact()
-            UI.OpenCurrentZone()
-        end, "primary", 12)
-    frame.openGuide = button(localZone, L("guide.zone_story_button"), 165, -197, 144, function()
+            if frame.zoneID and not InCombatLockdown() then UI.OpenChronicleZone(frame, frame.zoneID) end
+        end, "standard", 12)
+
+    local tasks = CreateFrame("Frame", nil, journal)
+    tasks:SetPoint("TOPLEFT", 0, -140)
+    tasks:SetWidth(JOURNAL_WIDTH)
+    frame.tasks, frame.highlights = tasks, {}
+    for i = 1, KH.Core.ZONE_HIGHLIGHT_LIMIT do
+        local row = button(tasks, "", 0, -(i - 1) * 43, JOURNAL_WIDTH, function(self)
+            if self.quest and not InCombatLockdown() then
+                UI.QuestDetails(KH.Adapter.CardQuest(self.quest.id) or self.quest,
+                    function() Chronicle.ShowDashboard(frame) end, nil, frame, L("chronicle.back_overview"))
+            end
+        end, "action")
+        Skin.CardAction(row)
+        row:SetHeight(41)
+        row.icon = rowIcon(row, "quests", 21, 10)
+        row.name = text(row, "GameFontHighlightSmall", 41, -3, JOURNAL_WIDTH - 70, 14)
+        row.status = text(row, "GameFontDisableSmall", 41, -24, JOURNAL_WIDTH - 70, 11)
+        text(row, "GameFontNormal", JOURNAL_WIDTH - 21, -11, 12, 16):SetText("›")
+        frame.highlights[i] = row
+    end
+    frame.empty = text(tasks, "GameFontDisableSmall", 0, -8, JOURNAL_WIDTH, 13)
+
+    local links = CreateFrame("Frame", nil, journal)
+    links:SetPoint("TOPLEFT", tasks, "BOTTOMLEFT", 0, -10)
+    links:SetWidth(JOURNAL_WIDTH)
+    frame.links = links
+    local function journalLink(key, icon, x, run)
+        local width = (JOURNAL_WIDTH - 12) / 2
+        local link = button(links, L(key), x, 0, width, run, "standard", 13)
+        link:SetHeight(33)
+        rowIcon(link, icon, 18, 12)
+        link.caption:ClearAllPoints()
+        link.caption:SetPoint("LEFT", 40, 0)
+        link.caption:SetWidth(width - 50)
+        link.caption:SetJustifyH("LEFT")
+        return link
+    end
+    frame.openZoneGuide = function()
         local area = frame.zoneID
         if not area or InCombatLockdown() then return end
         local summary = UI.summary
         if not summary or summary.zoneID ~= area then summary = KH.Adapter.Scan(area) end
-        if not summary then return end
-        frame:Hide()
-        UI.OpenGuide(summary, UI.OpenChronicle)
-    end, "standard", 12)
-
-    local progress = CreateFrame("Frame", nil, frame)
-    local progressWidth = INNER - (MAP_WIDTH + 2) - GUTTER
-    local span = progressWidth - 36
-    progress:SetSize(progressWidth, 236)
-    progress:SetPoint("TOPLEFT", localZone, "TOPRIGHT", GUTTER, 0)
-    Skin.Page(progress)
-    text(progress, "GameFontNormal", 18, -15, span, 14):SetText(L("chronicle.progress"))
-    frame.percent = text(progress, "GameFontNormal", 16, -37, span, 39)
-    frame.progressCaption = text(progress, "GameFontHighlightSmall", 18, -92, span, 12)
-    frame.bar = progressBar(progress, 18, -114, span, 7)
-    for index = 1, 3 do
-        local mark = frame.bar:CreateTexture(nil, "OVERLAY")
-        mark:SetPoint("LEFT", frame.bar, "LEFT", math.floor(span * index / 4), 0)
-        mark:SetSize(1, 7)
-        mark:SetColorTexture(.96, .86, .65, .60)
+        if summary then UI.OpenGuide(summary, function() Chronicle.ShowDashboard(frame) end, frame) end
     end
-    frame.milestone = text(progress, "GameFontDisableSmall", 18, -132, span, 11)
-    frame.ready = text(progress, "GameFontHighlightSmall", 18, -163, span, 13)
-    frame.ready:SetTextColor(.60, .85, .60)
-    button(progress, L("chronicle.all_progress"), 18, -197, 134,
-        function() UI.ShowCompact("overall") end, "standard", 12)
-    button(progress, L("quest.tab"), 162, -197, span - 144,
-        function() UI.ShowCompact("quests") end, "standard", 12)
+    frame.openGuide = journalLink("guide.zone_story_button", "books", 0, frame.openZoneGuide)
+    journalLink("dungeon.list", "dungeon", (JOURNAL_WIDTH + 12) / 2, function() UI.ShowCompact("dungeons") end)
 
-    local raid = CreateFrame("Frame", nil, frame)
-    raid:SetPoint("TOPLEFT", 28, -376)
-    raid:SetSize(INNER, 103)
-    Skin.CardPanel(raid)
-    illustration(raid, "INV_Misc_Head_Dragon_Black", 61, 17, -21)
-    text(raid, "GameFontNormal", 94, -14, 510, 19):SetText(L("chronicle.onyxia"))
-    frame.raidQuest = text(raid, "GameFontHighlightSmall", 95, -44, 520, 14)
-    frame.raidState = text(raid, "GameFontDisableSmall", 95, -69, 520, 12)
-    frame.openRaidChain = button(raid, L("chronicle.open_chain"), 655, -23, 176, function()
-        if not frame.route or InCombatLockdown() then return end
-        frame:Hide()
-        UI.OpenAttunement(frame.route, frame.quest and frame.quest.id, UI.OpenChronicle)
-    end, "standard", 12)
-    frame.openRaidQuest = button(raid, L("chronicle.open_quest"), 655, -55, 176, function()
-        if not frame.quest or InCombatLockdown() then return end
-        frame:Hide()
-        UI.QuestDetails(frame.quest, UI.OpenChronicle)
-    end, "action", 12)
+    frame.openRaid = function()
+        if not frame.route or not frame.quest or InCombatLockdown() then return end
+        UI.OpenAttunement(frame.route, frame.quest.id, function() Chronicle.ShowDashboard(frame) end, frame)
+    end
+    frame.raid = button(links, "", 0, -43, JOURNAL_WIDTH, frame.openRaid, "action")
+    Skin.CardAction(frame.raid)
+    frame.raid:SetHeight(45)
+    rowIcon(frame.raid, "dungeon", 21, 10)
+    text(frame.raid, "GameFontNormal", 41, -3, JOURNAL_WIDTH - 230, 14):SetText(L("chronicle.onyxia"))
+    frame.raidQuest = text(frame.raid, "GameFontHighlightSmall", 41, -24, JOURNAL_WIDTH - 70, 11)
+    local raidCaption = text(frame.raid, "GameFontDisableSmall", JOURNAL_WIDTH - 191, -6, 166, 11)
+    raidCaption:SetJustifyH("RIGHT")
+    raidCaption:SetText(L("chronicle.raid_preparation"))
+    text(frame.raid, "GameFontNormal", JOURNAL_WIDTH - 21, -11, 12, 16):SetText("›")
+    frame.raid:Hide()
 
-    text(frame, "GameFontNormal", 28, -509, 370, 16):SetText(L("collections.tab"))
-    local dungeons = button(frame, L("dungeon.list"), WIDTH - 28 - 150, -502, 150,
-        function() UI.ShowCompact("dungeons") end, "quiet", 13)
-    rowIcon(dungeons, "dungeon", 16, 15)
-    local tileWidth = (INNER - 3 * GUTTER) / 4
+    local shelf = CreateFrame("Frame", nil, journal)
+    shelf:SetPoint("TOPLEFT", links, "BOTTOMLEFT", 0, -16)
+    shelf:SetSize(JOURNAL_WIDTH, 155)
+    Skin.Divider(shelf, 0, 0, JOURNAL_WIDTH)
+    text(shelf, "GameFontNormal", 0, -14, JOURNAL_WIDTH, 18):SetText(L("collections.tab"))
+    local tileWidth = (JOURNAL_WIDTH - 12) / 2
     frame.collections = {}
     for index, spec in ipairs(collections) do
         local view = spec.view
-        local tile = button(frame, "", 28 + (index - 1) * (tileWidth + GUTTER), -541, tileWidth,
-            function() UI.ShowCompact(view) end, "standard")
-        tile:SetHeight(76)
-        illustration(tile, spec.texture, 38, 12, -13)
-        tile.name = text(tile, "GameFontNormal", 62, -10, tileWidth - 73, 14)
+        local x = ((index - 1) % 2) * (tileWidth + 12)
+        local y = -48 - math.floor((index - 1) / 2) * 55
+        local tile = button(shelf, "", x, y, tileWidth, function() UI.ShowCompact(view) end, "action")
+        tile:SetHeight(50)
+        Skin.CardAction(tile)
+        illustration(tile, spec.texture, 31, 8, -8)
+        tile.name = text(tile, "GameFontHighlightSmall", 47, -6, tileWidth - 116, 14)
         tile.name:SetText(L(spec.title))
-        tile.count = text(tile, "GameFontHighlightSmall", 62, -34, tileWidth - 73, 13)
-        tile.bar = progressBar(tile, 12, -61, tileWidth - 24, 4)
+        tile.count = text(tile, "GameFontDisableSmall", tileWidth - 69, -8, 59, 12)
+        tile.count:SetJustifyH("RIGHT")
+        tile.bar = progressBar(tile, 48, -32, tileWidth - 60, 3)
         frame.collections[view] = tile
     end
+    frame.album = KH.AchievementAlbum.Create(frame, text, button, collections)
+    frame.viewTabs = {}
+    local function viewTab(key, title, x, width)
+        local tab = button(drag, L(title), x, -3, width, function()
+            KH.settings.chronicleView = key
+            Chronicle.ShowDashboard(frame)
+        end, "tab", 16)
+        tab:SetHeight(39)
+        tab.selected = Skin.Selected(tab)
+        tab.selected:SetWidth(width - 26)
+        frame.viewTabs[key] = tab
+    end
+    viewTab("album", "album.title", 261, 192)
+    viewTab("character", "album.character", 461, 151)
     frame:Hide()
     return frame
 end
@@ -305,9 +496,11 @@ function Chronicle.RefreshCollections(frame, only)
         if not only or only == view then
             local tile = frame.collections[view]
             local done, total
+            local entries
             if view == "books" then
                 if C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted then
                     local rows, delivered, _, target = KH.Books.List("all")
+                    entries = rows
                     done, total = delivered, target
                     for _, row in ipairs(rows) do
                         if row.status == "unknown" then done, total = nil, nil; break end
@@ -316,28 +509,97 @@ function Chronicle.RefreshCollections(frame, only)
             else
                 local collection = UI.collections[view]
                 local prefs = KronikaAzerothPreferences
-                local _, counts = collection.provider.List(prefs[collection.paidPreference] ~= false,
+                local rows, counts = collection.provider.List(prefs[collection.paidPreference] ~= false,
                     false, "", prefs.collectionAccountWide == true)
+                entries = rows
                 if counts.ready then done, total = counts.owned, counts.target end
             end
+            tile.done, tile.total, tile.entries = done, total, entries
             tile.count:SetText(total and L("chronicle.fraction", done, total) or "—")
             setProgress(tile.bar, done, total)
         end
+    end
+    KH.AchievementAlbum.Render(frame)
+end
+
+local function stopReward(frame)
+    frame:SetScript("OnUpdate", nil)
+    frame.glow:Hide()
+    frame.reward:Hide()
+    frame.album.reward:Hide()
+    frame.album.glow:Hide()
+end
+
+local function showReward(frame, goal, gained)
+    frame.reward:SetText(goal and L("chronicle.goal_reached", goal) or L("chronicle.quest_gain", gained))
+    frame.reward:Show()
+    frame.album.reward:SetText(frame.reward:GetText())
+    frame.album.reward:Show()
+    frame.album.glow:SetColorTexture(1, .84, .45, .55)
+    frame.album.glow:Show()
+    frame.glow:SetColorTexture(1, .84, .45, .55)
+    frame.glow:Show()
+    local elapsed = 0
+    frame:SetScript("OnUpdate", function(_, dt)
+        elapsed = elapsed + dt
+        if elapsed < 1.2 then
+            local alpha = .55 * (1 - elapsed / 1.2)
+            frame.glow:SetColorTexture(1, .84, .45, alpha)
+            frame.album.glow:SetColorTexture(1, .84, .45, alpha)
+        else
+            frame.glow:Hide()
+            frame.album.glow:Hide()
+        end
+        if elapsed >= 4 then stopReward(frame) end
+    end)
+end
+
+local function noteProgress(frame, sample)
+    local previous = frame.progressSample
+    if previous == sample then return end
+    frame.progressSample = sample
+    if not (sample and previous and sample.total == previous.total
+        and sample.ultraCompletionist == previous.ultraCompletionist) then
+        frame.turnIns = {}
+        stopReward(frame)
+        return
+    end
+    if not next(frame.turnIns) then return end
+    -- A turn-in can precede the database refresh. Wait for its completion flag.
+    local confirmed = 0
+    for _, q in ipairs(sample.rows or {}) do
+        if frame.turnIns[q.id] and (q.progressStatus == "done" or q.group ~= "main") then
+            frame.turnIns[q.id] = nil
+            if q.group == "main" then confirmed = confirmed + 1 end
+        end
+    end
+    local gained = math.min(confirmed, sample.done - previous.done)
+    if gained > 0 then
+        local mark = math.floor(sample.percent / 5) * 5
+        showReward(frame, mark > previous.percent and mark or nil, gained)
     end
 end
 
 function Chronicle.Refresh(frame, player, zoneID, zoneName, zone, overall, snapshot)
     fit(frame)
     local level = UnitLevel("player")
-    frame.character:SetText(L("chronicle.character", player, level or 0))
+    local race = UnitRace and UnitRace("player")
+    local class = UnitClass and UnitClass("player")
+    local profile = {L("chronicle.level", level or 0)}
+    if race then profile[#profile + 1] = race end
+    if class then profile[#profile + 1] = class end
+    frame.character:SetText(player)
+    frame.characterMeta:SetText(table.concat(profile, "  ·  "))
+    frame.loadPortrait()
 
     frame.zone:SetText(zoneName and zoneName ~= "" and zoneName or L("loading.unavailable"))
-    frame.openZone:SetEnabled(zoneID ~= nil)
     frame.zoneID = zoneID
     frame.openGuide:SetEnabled(zoneID ~= nil and UI.zoneReady)
     frame.openGuide:SetText(L(zoneID and KH.Adapter.IsDungeon(zoneID) and "guide.dungeon_button" or "guide.zone_story_button"))
     local map = zoneID and KH.Adapter.UiMap(zoneID)
-    renderMap(frame.map, map or C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player"))
+    map = map or C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    renderMap(frame.portraitBackdrop, map)
+    renderMap(frame.album.zoneMap, map)
 
     local progress = overall and overall.loaded ~= false and (overall.unknown or 0) == 0 and overall
     local percent = progress and progress.percent
@@ -346,30 +608,53 @@ function Chronicle.Refresh(frame, player, zoneID, zoneName, zone, overall, snaps
         or UI.overallMessage or L(UI.overallLoading and "loading.calculating" or overall and not overall.percent
             and "progress.no_main" or "loading.waiting"))
     setProgress(frame.bar, percent and progress.done, percent and progress.total)
+    for mark, region in pairs(frame.marks) do
+        local earned = percent and percent >= mark
+        if earned then region.tick:SetColorTexture(1, .85, .51)
+        else region.tick:SetColorTexture(.47, .36, .24) end
+        if region.label then Skin.Label(region.label, earned and "GameFontNormal" or "GameFontDisableSmall") end
+    end
+    noteProgress(frame, percent and progress or nil)
     if percent and percent < 100 then
-        local goal = math.min(100, (math.floor(percent / 25) + 1) * 25)
+        local goal = math.min(100, (math.floor(percent / 5) + 1) * 5)
         local remaining = math.ceil(progress.total * goal / 100) - progress.done
         frame.milestone:SetText(L("chronicle.milestone", goal, remaining))
     else
         frame.milestone:SetText(percent == 100 and L("chronicle.complete") or "")
     end
-    frame.ready:SetText(zone and (zone.readyAll or 0) > 0 and L("chronicle.ready_in_zone", zone.readyAll) or "")
+    frame.zoneAction:SetEnabled(zoneID ~= nil and UI.zoneReady)
+    local loaded = zone and zone.loaded ~= false
+    local counted = loaded and zone.total and zone.total > 0 and (zone.unknown or 0) == 0
+    frame.zoneCount:SetText(counted and L("chronicle.quest_fraction", zone.done, zone.total)
+        or L(not loaded and "loading.waiting_zone" or zone.total == 0 and "progress.no_main" or "completion.unverified"))
+    frame.zoneBar:SetShown(counted == true)
+    if counted then setProgress(frame.zoneBar, zone.done, zone.total) end
+    local rows = loaded and (zone.highlights or zone.rows and KH.Core.ZoneHighlights(zone.rows)) or {}
+    for i, row in ipairs(frame.highlights) do
+        local q = rows[i]
+        row.quest = q
+        row:SetShown(q ~= nil)
+        if q then
+            Skin.SetIcon(row.icon, q.status)
+            row.name:SetText(string.format("[%s] %s", q.level and q.level > 0 and q.level or "?", q.name))
+            row.status:SetText(L("status." .. q.status))
+        end
+    end
+    frame.empty:SetShown(#rows == 0)
+    frame.empty:SetText(L(not loaded and "loading.waiting_zone" or (zone.unknown or 0) > 0 and "completion.unverified"
+        or "chronicle.no_actionable"))
+    frame.tasks:SetHeight(math.max(34, #rows * 43 - 2))
 
-    local route = onyxia[UnitFactionGroup("player")]
+    local route = level and level >= RAID_MINIMUM_LEVEL and onyxia[UnitFactionGroup("player")] or nil
     if frame.route ~= route or UI.loading then frame.quest, frame.attuned = nil, false end
     frame.route = route
     if route and snapshot then frame.quest, frame.attuned = attunementState(route, snapshot) end
     local quest = frame.quest
-    frame.openRaidChain:SetEnabled(route ~= nil and UI.zoneReady)
-    frame.openRaidQuest:SetShown(quest ~= nil and not frame.attuned and UI.zoneReady)
-    frame.raidQuest:SetText(frame.attuned and L("chronicle.attuned") or quest and quest.name or "Drakefire Amulet")
-    if frame.attuned then
-        frame.raidState:SetText(L("chronicle.raid_reward"))
-    elseif route and level and level < route.minimumLevel then
-        frame.raidState:SetText(L("chronicle.raid_level", route.minimumLevel))
-    elseif quest then
-        frame.raidState:SetText(L("status." .. quest.status))
-    else
-        frame.raidState:SetText(L("loading.waiting"))
-    end
+    local recommendRaid = quest ~= nil and not frame.attuned and UI.zoneReady
+        and (questPriority[quest.status] or 0) >= questPriority.available
+    frame.raid:SetShown(recommendRaid)
+    frame.links:SetHeight(recommendRaid and 88 or 33)
+    frame.raidQuest:SetText(recommendRaid and quest.name or "")
+    frame.album.summary, frame.album.snapshot = overall, snapshot
+    KH.AchievementAlbum.Render(frame)
 end

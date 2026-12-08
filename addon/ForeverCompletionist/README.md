@@ -1,12 +1,13 @@
 # Forever Completionist — postęp questów w WoW: Forever
 
-Wersja testowa 0.19.0-beta.1. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. W menu **Kolekcje** znajdziesz książki, pety, mounty i zabawki. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja 0.20.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. W menu **Kolekcje** znajdziesz książki, pety, mounty i zabawki. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
 
 ## Install and open
 
 1. Install the **WoW: Forever** editions of **Questie** and **QuestieDB**.
 2. Extract the `ForeverCompletionist` folder into `World of Warcraft\_forever_\Interface\AddOns` and enable the addons at character selection.
-3. Use `/fc` to open the addon. Select **English** or **Polski** on first launch. Use the **Settings** gear or `/fc language` to change it later. The same selection applies to every character.
+3. Left-click the minimap book to open the Chronicle, or right-click it for the compact window. Drag the book around the rim or hide it in **Settings**.
+4. Use `/fc` to open the addon. Select **English** or **Polski** on first launch. Use the **Settings** gear or `/fc language` to change it later. The same selection applies to every character.
 
 **To 100%** shows the quests still needed in the selected zone and explains requirement gates. Quest availability and locations come from Questie.
 
@@ -180,7 +181,9 @@ Podstawą jest zainstalowany wariant Forever, nie baza standardowego Classica. Q
 
 ### Dołączona czcionka
 
-Noto Serif Regular, Copyright 2018 The Noto Project Authors. Statyczny plik TTF pobrano z [oficjalnego repozytorium Noto Fonts](https://github.com/notofonts/noto-fonts/blob/main/hinted/ttf/NotoSerif/NotoSerif-Regular.ttf); pozostaje niezmodyfikowany. Licencja SIL Open Font License 1.1 znajduje się w `Fonts/OFL.txt`. Przy kopiowaniu addonu należy zachować cały folder `Fonts`.
+Kronika używa w angielskim interfejsie czcionki klienta WoW. Polski interfejs korzysta z [Faculty Glyphic Regular](https://github.com/google/fonts/tree/main/ofl/facultyglyphic), Copyright 2024 The Faculty Glyphic Project Authors. Licencja SIL Open Font License 1.1 jest dołączona w `Fonts/FacultyGlyphic-OFL.txt`.
+
+Krój zapasowy dla kolejnych tłumaczeń to Noto Serif Regular, Copyright 2018 The Noto Project Authors. Statyczny plik TTF pobrano z [oficjalnego repozytorium Noto Fonts](https://github.com/notofonts/noto-fonts/blob/main/hinted/ttf/NotoSerif/NotoSerif-Regular.ttf); pozostaje niezmodyfikowany. Licencja SIL Open Font License 1.1 znajduje się w `Fonts/OFL.txt`. Przy kopiowaniu addonu należy zachować cały folder `Fonts`.
 
 ### Grafika
 

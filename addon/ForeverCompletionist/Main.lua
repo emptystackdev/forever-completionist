@@ -173,6 +173,7 @@ local function init()
     end
     KH.settings = s; started = true
     KH.UI.Create()
+    KH.UI.RefreshMinimapButton()
     KH.LegacyExploration.Attach()
     refreshLibrary()
     local registered = false
@@ -208,6 +209,14 @@ function KH.SetDungeonPlanAuto(enabled)
     KH.settings.autoDungeonPlan = enabled
     if not enabled then KH.UI.HideDungeonTrackerExcept(nil) end
     KH.UI.RefreshSettings()
+end
+
+function KH.UI.ToggleCompact()
+    KH.settings.visible = not KH.UI.frame:IsShown()
+    KH.UI.frame:SetShown(KH.settings.visible)
+    if KH.settings.visible then
+        KH.Refresh(); KH.UI.MaybeOpenCompletionMode(); KH.UI.RenderCollections()
+    end
 end
 
 SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
@@ -247,11 +256,7 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
     elseif command == "help" or command == "pomoc" then
         print(L("command.help"))
     else
-        KH.settings.visible = not KH.UI.frame:IsShown()
-        KH.UI.frame:SetShown(KH.settings.visible)
-        if KH.settings.visible then
-            KH.Refresh(); KH.UI.MaybeOpenCompletionMode(); KH.UI.RenderCollections()
-        end
+        KH.UI.ToggleCompact()
     end
 end
 
