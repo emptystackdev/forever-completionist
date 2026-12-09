@@ -43,6 +43,21 @@ local function band(parent, file, tint)
     return texture
 end
 
+local function listStrip(parent, tint)
+    local strip = band(parent, "Category-Background", tint)
+    -- Trim the transparent vertical padding around the native category artwork.
+    strip:SetTexCoord(0, .664, .12, .88)
+    return strip
+end
+
+local function rowLabel(text, parent, font, x, width, size)
+    local label = text(parent, font, x, 0, width, size)
+    label:ClearAllPoints()
+    label:SetPoint("LEFT", parent, "LEFT", x, 0)
+    label:SetJustifyV("MIDDLE")
+    return label
+end
+
 local function edge(parent, path, size)
     local border = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     border:SetAllPoints()
@@ -222,12 +237,11 @@ local function makeCard(body, frame, text, button)
         Album.Render(frame)
     end, "action")
     row:SetHeight(ROW_HEIGHT)
-    local strip = band(row, "Category-Background", .82)
-    strip:SetTexCoord(0, .664, 0, 1)
-    row.name = text(row, "GameFontHighlight", 25, -6, 382, 15)
-    row.count = text(row, "GameFontDisableSmall", 409, -8, 92, 12)
+    listStrip(row, .82)
+    row.name = rowLabel(text, row, "GameFontHighlight", 25, 382, 15)
+    row.count = rowLabel(text, row, "GameFontDisableSmall", 409, 92, 12)
     row.count:SetJustifyH("RIGHT")
-    row.percent = text(row, "GameFontNormal", 508, -6, 65, 15)
+    row.percent = rowLabel(text, row, "GameFontNormal", 508, 65, 15)
     row.percent:SetJustifyH("RIGHT")
     row.toggle = row:CreateTexture(nil, "ARTWORK")
     row.toggle:SetSize(20, 20)
@@ -286,7 +300,7 @@ function Album.Create(frame, text, button, collections)
     text(header, "GameFontNormal", 154, -7, 275, 15):SetText(L("chronicle.progress"))
     a.fraction = text(header, "GameFontHighlightSmall", 399, -10, 442, 12)
     a.fraction:SetJustifyH("RIGHT")
-    a.bar = bar(header, 154, -33, 686, 12)
+    a.bar = Skin.ChronicleMeter(header, 156, -34, 682, 13)
     a.glow = a.bar:CreateTexture(nil, "OVERLAY")
     a.glow:SetAllPoints(a.bar:GetStatusBarTexture())
     a.glow:Hide()
@@ -312,13 +326,12 @@ function Album.Create(frame, text, button, collections)
             selectCategory(key)
         end, "action")
         tab:SetHeight(36)
-        tab.band = band(tab, "Category-Background", .7)
-        tab.band:SetTexCoord(0, .664, 0, 1)
+        tab.band = listStrip(tab, .7)
         local icon = tab:CreateTexture(nil, "ARTWORK")
         icon:SetSize(18, 18)
         icon:SetPoint("LEFT", 10, 0)
         Skin.SetIcon(icon, spec[3])
-        text(tab, "GameFontHighlightSmall", 38, -8, 153, 14):SetText(L(spec[2]))
+        rowLabel(text, tab, "GameFontHighlightSmall", 38, 153, 14):SetText(L(spec[2]))
         a.tabs[key] = tab
     end
     Skin.Divider(menu, 13, -291, 188)
@@ -396,6 +409,20 @@ local function trackCompletions(album, goals)
     album.latest = current and current.scope == last.scope and current.done == current.total and current or nil
 end
 
+function Album.SetQuestProgress(album, progress, nextMilestone)
+    local meter = album.bar
+    local fraction = progress and progress.percent and progress.percent / 100 or 0
+    meter:SetValue(fraction)
+    if fraction == 1 then meter:SetStatusBarColor(.34, .68, .43)
+    else meter:SetStatusBarColor(.91, .61, .22) end
+    meter.tip:SetShown(fraction > 0 and fraction < 1)
+    meter.nextMark:SetShown(nextMilestone ~= nil)
+    if nextMilestone then
+        meter.nextMark:ClearAllPoints()
+        meter.nextMark:SetPoint("BOTTOM", meter, "TOPLEFT", meter:GetWidth() * nextMilestone / 100, 1)
+    end
+end
+
 function Album.Render(frame)
     local a = frame.album
     if not a or not frame:IsShown() or not a:IsShown() then return end
@@ -409,9 +436,7 @@ function Album.Render(frame)
     a.percent:SetText(frame.percent:GetText())
     a.fraction:SetText(frame.progressCaption:GetText())
     a.milestone:SetText(frame.milestone:GetText())
-    local sample = frame.progressSample
-    a.bar:SetValue(sample and sample.percent / 100 or 0)
-    a.bar:SetStatusBarColor(.20, .52, .16)
+
     for key, tab in pairs(a.tabs) do
         local selected = a.category == key
         tab.band:SetVertexColor(selected and 1 or .45, selected and .83 or .42, selected and .52 or .38)

@@ -1,5 +1,17 @@
 # Forever Completionist
 
+## 0.20.1
+
+### English
+
+- The Achievement Chronicle’s quest progress bar now shows a gold marker for the next 5% milestone. The amber fill turns green at 100%.
+- Category names, quest counts and percentages are vertically centered in their rows, including when you expand an entry on a full page.
+
+### Polski
+
+- Złoty znacznik na pasku Kroniki osiągnięć pokazuje następny próg co 5%. Po ukończeniu 100% questów bursztynowy pasek zmienia kolor na zielony.
+- Nazwy kategorii i wpisów, liczniki questów oraz procenty są wyśrodkowane w pionie, również po rozwinięciu wpisu na pełnej stronie.
+
 ## 0.20.0
 
 ### English

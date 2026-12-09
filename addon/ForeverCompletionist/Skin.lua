@@ -203,6 +203,45 @@ function Skin.Progress(bar, complete)
     else bar:SetStatusBarColor(.730, .490, .200) end
 end
 
+function Skin.ChronicleMeter(parent, x, y, width, height)
+    local bar = CreateFrame("StatusBar", nil, parent)
+    bar:SetPoint("TOPLEFT", x, y)
+    bar:SetSize(width, height)
+    bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+    bar:SetMinMaxValues(0, 1)
+    local rim = blend(bar, "BACKGROUND", "VERTICAL", palette.brass, palette.amber, -3)
+    rim:SetPoint("TOPLEFT", -2, 2)
+    rim:SetPoint("BOTTOMRIGHT", 2, -2)
+    local lip = square(bar, "BACKGROUND", palette.ground, 1, -2)
+    lip:SetPoint("TOPLEFT", -1, 1)
+    lip:SetPoint("BOTTOMRIGHT", 1, -1)
+    blend(bar, "BACKGROUND", "VERTICAL", palette.row, palette.inset, -1):SetAllPoints()
+
+    -- Keep the face of the meter open; quarter marks only cut into its lower edge.
+    for quarter = 1, 3 do
+        local notch = square(bar, "OVERLAY", palette.ivory, .55)
+        notch:SetPoint("BOTTOM", bar, "BOTTOMLEFT", bar:GetWidth() * quarter / 4, 0)
+        notch:SetSize(1, 3)
+    end
+    local tip = square(bar, "OVERLAY", palette.gold, .95, 1)
+    tip:SetPoint("TOPRIGHT", bar:GetStatusBarTexture(), "TOPRIGHT")
+    tip:SetPoint("BOTTOMRIGHT", bar:GetStatusBarTexture(), "BOTTOMRIGHT")
+    tip:SetWidth(1)
+    tip:Hide()
+    bar.tip = tip
+
+    local marker = CreateFrame("Frame", nil, bar)
+    marker:SetSize(7, 4)
+    for i = 0, 3 do
+        local line = square(marker, "OVERLAY", palette.gold)
+        line:SetPoint("TOP", 0, -i)
+        line:SetSize(7 - 2 * i, 1)
+    end
+    marker:Hide()
+    bar.nextMark = marker
+    return bar
+end
+
 function Skin.Divider(parent, x, y, width)
     local line = square(parent, "ARTWORK", palette.brass, .72)
     line:SetPoint("TOPLEFT", x, y)
