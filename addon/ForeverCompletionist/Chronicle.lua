@@ -615,13 +615,15 @@ function Chronicle.Refresh(frame, player, zoneID, zoneName, zone, overall, snaps
         if region.label then Skin.Label(region.label, earned and "GameFontNormal" or "GameFontDisableSmall") end
     end
     noteProgress(frame, percent and progress or nil)
+    local goal
     if percent and percent < 100 then
-        local goal = math.min(100, (math.floor(percent / 5) + 1) * 5)
+        goal = math.min(100, (math.floor(percent / 5) + 1) * 5)
         local remaining = math.ceil(progress.total * goal / 100) - progress.done
         frame.milestone:SetText(L("chronicle.milestone", goal, remaining))
     else
         frame.milestone:SetText(percent == 100 and L("chronicle.complete") or "")
     end
+    KH.AchievementAlbum.SetQuestProgress(frame.album, progress, goal)
     frame.zoneAction:SetEnabled(zoneID ~= nil and UI.zoneReady)
     local loaded = zone and zone.loaded ~= false
     local counted = loaded and zone.total and zone.total > 0 and (zone.unknown or 0) == 0

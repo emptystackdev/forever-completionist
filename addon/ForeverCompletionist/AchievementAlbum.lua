@@ -286,7 +286,7 @@ function Album.Create(frame, text, button, collections)
     text(header, "GameFontNormal", 154, -7, 275, 15):SetText(L("chronicle.progress"))
     a.fraction = text(header, "GameFontHighlightSmall", 399, -10, 442, 12)
     a.fraction:SetJustifyH("RIGHT")
-    a.bar = bar(header, 154, -33, 686, 12)
+    a.bar = Skin.ChronicleMeter(header, 156, -34, 682, 13)
     a.glow = a.bar:CreateTexture(nil, "OVERLAY")
     a.glow:SetAllPoints(a.bar:GetStatusBarTexture())
     a.glow:Hide()
@@ -396,6 +396,20 @@ local function trackCompletions(album, goals)
     album.latest = current and current.scope == last.scope and current.done == current.total and current or nil
 end
 
+function Album.SetQuestProgress(album, progress, nextMilestone)
+    local meter = album.bar
+    local fraction = progress and progress.percent and progress.percent / 100 or 0
+    meter:SetValue(fraction)
+    if fraction == 1 then meter:SetStatusBarColor(.34, .68, .43)
+    else meter:SetStatusBarColor(.91, .61, .22) end
+    meter.tip:SetShown(fraction > 0 and fraction < 1)
+    meter.nextMark:SetShown(nextMilestone ~= nil)
+    if nextMilestone then
+        meter.nextMark:ClearAllPoints()
+        meter.nextMark:SetPoint("BOTTOM", meter, "TOPLEFT", meter:GetWidth() * nextMilestone / 100, 1)
+    end
+end
+
 function Album.Render(frame)
     local a = frame.album
     if not a or not frame:IsShown() or not a:IsShown() then return end
@@ -409,9 +423,7 @@ function Album.Render(frame)
     a.percent:SetText(frame.percent:GetText())
     a.fraction:SetText(frame.progressCaption:GetText())
     a.milestone:SetText(frame.milestone:GetText())
-    local sample = frame.progressSample
-    a.bar:SetValue(sample and sample.percent / 100 or 0)
-    a.bar:SetStatusBarColor(.20, .52, .16)
+
     for key, tab in pairs(a.tabs) do
         local selected = a.category == key
         tab.band:SetVertexColor(selected and 1 or .45, selected and .83 or .42, selected and .52 or .38)

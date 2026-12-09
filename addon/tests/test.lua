@@ -4205,13 +4205,22 @@ test("Chronicle lights earned milestones only for newly confirmed turn-ins", fun
     end
     local oldLevel = UnitLevel
     UnitLevel = function() return 34 end
+    local meter = frame.album.bar
+    display(0, {}, false)
+    eq(meter.value, 0)
+    assert(not meter.tip:IsShown() and meter.nextMark:IsShown())
+    eq(meter.nextMark.point[4], meter:GetWidth() * 5 / 100)
     display(19, {"ready", "ready"}, false)
+    eq(meter.value, .095)
+    assert(meter.tip:IsShown())
+    eq(meter.nextMark.point[4], meter:GetWidth() * 10 / 100)
     assert(not frame.reward:IsShown())
     frame.scripts.OnEvent(frame, "QUEST_TURNED_IN", 1)
     display(19, {"ready", "ready"}, false)
     assert(not frame.reward:IsShown())
     display(20, {"done", "ready"}, false)
     eq(frame.reward.text, "Zdobyty próg 10%!")
+    eq(meter.nextMark.point[4], meter:GetWidth() * 15 / 100)
     assert(frame.glow:IsShown() and frame.marks[10].tick.color[1] > frame.marks[20].tick.color[1])
     frame.scripts.OnUpdate(frame, 4)
     display(20, {"done", "ready"}, false)
@@ -4222,9 +4231,13 @@ test("Chronicle lights earned milestones only for newly confirmed turn-ins", fun
     display(200, {"done", "done"}, true)
     eq(frame.percent.text, "100%")
     eq(frame.milestone.text, "Wszystkie śledzone questy ukończone")
+    eq(meter.value, 1)
+    assert(not meter.tip:IsShown() and not meter.nextMark:IsShown() and meter.barColor[2] > meter.barColor[1])
     assert(not frame.reward:IsShown())
     display(200, {"done", "done"}, true, 1)
     eq(frame.percent.text, "—")
+    eq(meter.value, 0)
+    assert(not meter.tip:IsShown() and not meter.nextMark:IsShown())
     UnitLevel = oldLevel
 end)
 
