@@ -4272,6 +4272,22 @@ test("Achievement album ranks goals, awards confirmed completions, pages and reo
     for _, tile in pairs(frame.collections) do tile.done, tile.total = nil, nil end
     refresh(false)
     eq(album.percent.text, "88%")
+    local function checkRowLabels(row)
+        local middle = row:GetHeight() / 2
+        for _, label in ipairs({row.name, row.count, row.percent}) do
+            local rect = bounds(label, row)
+            eq(rect.y + rect.h / 2, middle)
+        end
+        eq(row.count.justifyH, "RIGHT")
+        eq(row.percent.justifyH, "RIGHT")
+    end
+    for _, widget in ipairs(widgets) do
+        if widget.parent == album.tabs.world and widget.text == KH.Locale.Text("album.zones") then
+            local rect = bounds(widget, album.tabs.world)
+            eq(rect.y + rect.h / 2, album.tabs.world:GetHeight() / 2)
+        end
+    end
+    checkRowLabels(album.rows[1])
     eq(album.rows[1].goal.name, "Zone 7")
     eq(album.rows[1].percent.text, "80%")
     assert(album.rows[1].panel:IsShown())
@@ -4297,6 +4313,7 @@ test("Achievement album ranks goals, awards confirmed completions, pages and reo
     refresh(true)
     album.tabs.world.scripts.OnClick()
     local last = album.rows[11]
+    checkRowLabels(last)
     assert(last:IsShown() and last.goal)
     local collapsed = bounds(last, frame)
     local footer = bounds(album.before, frame)

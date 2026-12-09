@@ -43,6 +43,21 @@ local function band(parent, file, tint)
     return texture
 end
 
+local function listStrip(parent, tint)
+    local strip = band(parent, "Category-Background", tint)
+    -- Trim the transparent vertical padding around the native category artwork.
+    strip:SetTexCoord(0, .664, .12, .88)
+    return strip
+end
+
+local function rowLabel(text, parent, font, x, width, size)
+    local label = text(parent, font, x, 0, width, size)
+    label:ClearAllPoints()
+    label:SetPoint("LEFT", parent, "LEFT", x, 0)
+    label:SetJustifyV("MIDDLE")
+    return label
+end
+
 local function edge(parent, path, size)
     local border = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     border:SetAllPoints()
@@ -222,12 +237,11 @@ local function makeCard(body, frame, text, button)
         Album.Render(frame)
     end, "action")
     row:SetHeight(ROW_HEIGHT)
-    local strip = band(row, "Category-Background", .82)
-    strip:SetTexCoord(0, .664, 0, 1)
-    row.name = text(row, "GameFontHighlight", 25, -6, 382, 15)
-    row.count = text(row, "GameFontDisableSmall", 409, -8, 92, 12)
+    listStrip(row, .82)
+    row.name = rowLabel(text, row, "GameFontHighlight", 25, 382, 15)
+    row.count = rowLabel(text, row, "GameFontDisableSmall", 409, 92, 12)
     row.count:SetJustifyH("RIGHT")
-    row.percent = text(row, "GameFontNormal", 508, -6, 65, 15)
+    row.percent = rowLabel(text, row, "GameFontNormal", 508, 65, 15)
     row.percent:SetJustifyH("RIGHT")
     row.toggle = row:CreateTexture(nil, "ARTWORK")
     row.toggle:SetSize(20, 20)
@@ -312,13 +326,12 @@ function Album.Create(frame, text, button, collections)
             selectCategory(key)
         end, "action")
         tab:SetHeight(36)
-        tab.band = band(tab, "Category-Background", .7)
-        tab.band:SetTexCoord(0, .664, 0, 1)
+        tab.band = listStrip(tab, .7)
         local icon = tab:CreateTexture(nil, "ARTWORK")
         icon:SetSize(18, 18)
         icon:SetPoint("LEFT", 10, 0)
         Skin.SetIcon(icon, spec[3])
-        text(tab, "GameFontHighlightSmall", 38, -8, 153, 14):SetText(L(spec[2]))
+        rowLabel(text, tab, "GameFontHighlightSmall", 38, 153, 14):SetText(L(spec[2]))
         a.tabs[key] = tab
     end
     Skin.Divider(menu, 13, -291, 188)
