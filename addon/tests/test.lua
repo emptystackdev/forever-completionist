@@ -2029,6 +2029,79 @@ test("header search includes completed quests outside the current zone without c
     ui.Layout()
 end)
 
+test("Recipe cards show the finished item's art and native effects, including late loads", function()
+    local oldItems, oldTooltip, oldMixin, oldSpells = C_Item, C_TooltipInfo, Item, C_Spell
+    local oldSources = KH.Cooking.Sources
+    KH.Cooking.Sources = function() return {} end
+    local collection = KH.UI.collections.recipes
+    local function dish(id)
+        return {id = id, name = KH.CookingData[id].name, recipe = KH.CookingData[id], status = "missing"}
+    end
+    local fish, stew = dish(7753), dish(2543)
+    local cached, onLoad, effects = {}, {}, {}
+    local function open(entry)
+        KH.UI.OpenCollectionEntry(collection, entry)
+        return KH.UI.questCard
+    end
+    C_Item = {GetItemIconByID = function(id)
+        assert(id == fish.recipe.output or id == stew.recipe.output)
+        return cached[id] and id + 10000
+    end}
+    C_TooltipInfo = {GetItemByID = function(id) return {lines = effects[id]} end}
+    Item = {CreateFromItemID = function(_, id) return {
+        IsItemDataCached = function() return cached[id] == true end,
+        ContinueOnItemLoad = function(_, callback) onLoad[id] = callback end,
+    } end}
+    C_Spell = nil
+    local card = open(fish)
+    local first = card.sections[1]
+    eq(first.body:GetText(), KH.Locale.Text("recipes.loading_product"))
+    eq(card.sections[2].title:GetText(), KH.Locale.Text("recipes.ingredients"))
+    local fishLoaded = assert(onLoad[4592])
+    cached[733] = true
+    effects[733] = {{leftText = "Użycie: Przywraca zdrowie. Po 10 sek. jedzenia zyskujesz premię do wytrzymałości."},
+        {leftText = "Use: Another effect."}, {leftText = "Sell Price: 4"}}
+    open(stew)
+    cached[4592] = true
+    effects[4592] = {{leftText = "Longjaw Mud Snapper"}, {leftText = "|cff00ff00Use: Restores health over time.|r"}}
+    fishLoaded()
+    eq(first.icon.texture, 10733)
+    eq(first.body:GetText(), "Przywraca zdrowie. Po 10 sek. jedzenia zyskujesz premię do wytrzymałości.\nAnother effect.")
+    assert(not card.copyText:find("Sell Price", 1, true))
+    cached[4592], effects[4592] = nil, nil
+    open(fish)
+    card.scroll:SetVerticalScroll(19)
+    cached[4592], effects[4592] = true, {{leftText = "|cff00ff00Use: Restores health over time.|r"}}
+    onLoad[4592]()
+    eq(first.icon.texture, 14592)
+    eq(first.body:GetText(), "Restores health over time.")
+    eq(card.scroll:GetVerticalScroll(), 19)
+    assert(card.copyText:find("Restores health over time.", 1, true))
+    effects[4592] = {}
+    C_Item.GetItemSpell = function(id) eq(id, 4592); return "Food", 433 end
+    C_Spell = {GetSpellDescription = function(id) eq(id, 433); return "Food spell description" end}
+    eq(select(2, KH.Cooking.Product(4592)), "Food spell description")
+    local oldHyperlink = methods.SetHyperlink
+    C_Item = {GetItemInfoInstant = function() return 4592, nil, nil, nil, 14592 end}
+    C_TooltipInfo = nil
+    methods.SetHyperlink = function(self, link)
+        eq(link, "item:4592")
+        self:AddLine("Longjaw Mud Snapper")
+        self:AddLine("Use: Restores health over time.")
+        self:AddLine("Sell Price: 4")
+    end
+    local icon, effect = KH.Cooking.Product(4592)
+    eq(icon, 14592); eq(effect, "Restores health over time.")
+    methods.SetHyperlink = oldHyperlink
+    C_TooltipInfo = {GetItemByID = function() return {lines = {{leftText = "Requires Level 5"}}} end}
+    open(fish)
+    drain()
+    eq(first.body:GetText(), KH.Locale.Text("recipes.no_effect"))
+    card:Hide()
+    C_Item, C_TooltipInfo, Item, C_Spell = oldItems, oldTooltip, oldMixin, oldSpells
+    KH.Cooking.Sources = oldSources
+end)
+
 test("Cooking tracks learned spells per character, filters local sources, and maps the ingredient search result", function()
     local oldKnown, oldAPI, side = IsPlayerSpell, C_TradeSkillUI, UnitFactionGroup
     local oldNPC, oldItem, oldZone = qdb.QueryNPCSingle, qdb.QueryItemSingle, KH.Adapter.CurrentZone

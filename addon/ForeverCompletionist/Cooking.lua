@@ -13,6 +13,55 @@ local function itemName(id)
         or KH.Adapter.CookingItemName(id) or ("#" .. id)
 end
 
+local productScanner
+
+local function useText(text)
+    if type(text) ~= "string" then return end
+    text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    for _, prefix in ipairs({ITEM_SPELL_TRIGGER_ONUSE or "Use:", "Use:", "Użycie:", "Użyj:"}) do
+        if prefix ~= "" and text:sub(1, #prefix) == prefix then
+            local effect = text:sub(#prefix + 1):match("^%s*(.-)%s*$")
+            if effect ~= "" then return effect end
+        end
+    end
+end
+
+function Cooking.Product(itemID)
+    local instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+    local icon = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(itemID)
+    if not icon and instant then icon = select(5, instant(itemID)) end
+    local effects = {}
+    local function collect(text)
+        local effect = useText(text)
+        if effect then effects[#effects + 1] = effect end
+    end
+    if C_TooltipInfo and C_TooltipInfo.GetItemByID then
+        local data = C_TooltipInfo.GetItemByID(itemID)
+        for _, line in ipairs(data and data.lines or {}) do
+            collect(line.leftText)
+        end
+    elseif instant then
+        productScanner = productScanner or CreateFrame("GameTooltip", "ForeverCompletionistCookingScan", UIParent, "GameTooltipTemplate")
+        productScanner:SetOwner(UIParent, "ANCHOR_NONE")
+        productScanner:ClearLines()
+        productScanner:SetHyperlink("item:" .. itemID)
+        for i = 2, productScanner:NumLines() do
+            local line = _G["ForeverCompletionistCookingScanTextLeft" .. i]
+            if line then collect(line:GetText()) end
+        end
+        productScanner:Hide()
+    end
+    if #effects > 0 then return icon, table.concat(effects, "\n") end
+    local itemSpell = (C_Item and C_Item.GetItemSpell) or GetItemSpell
+    local description = (C_Spell and C_Spell.GetSpellDescription) or GetSpellDescription
+    if itemSpell and description then
+        local _, spellID = itemSpell(itemID)
+        local effect = spellID and description(spellID)
+        if effect and effect ~= "" then return icon, effect end
+    end
+    return icon
+end
+
 function Cooking.Ingredients(entry)
     local list = {}
     for _, pair in ipairs(entry.recipe.ingredients) do
