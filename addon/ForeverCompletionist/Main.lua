@@ -167,7 +167,7 @@ local function init()
     if type(s.cookingLearned) ~= "table" then s.cookingLearned, s.cookingScanned = nil, nil end
     if type(s.zoneID) ~= "number" then s.zoneID = nil end
     local anchors = {CENTER=true,TOP=true,BOTTOM=true,LEFT=true,RIGHT=true,TOPLEFT=true,TOPRIGHT=true,BOTTOMLEFT=true,BOTTOMRIGHT=true}
-    for _, key in ipairs({"position", "dungeonTrackerPosition", "chroniclePosition"}) do
+    for _, key in ipairs({"position", "dungeonTrackerPosition", "chroniclePosition", "detailCardPosition"}) do
         local p = s[key]
         if type(p) ~= "table" or not anchors[p.point] or not anchors[p.relativePoint]
             or type(p.x) ~= "number" or type(p.y) ~= "number" then s[key] = nil end
@@ -228,6 +228,12 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
         KH.settings.position = nil; KH.settings.visible = true
         if KH.UI.ChronicleVisible() then KH.UI.chronicle:Hide() end
         KH.Chronicle.ResetPosition()
+        KH.settings.detailCardPosition = nil
+        local card = KH.UI.questCard
+        if card then
+            card:ClearAllPoints()
+            card:SetPoint("CENTER")
+        end
         KH.UI.SetScale(1)
         KH.UI.frame:ClearAllPoints(); KH.UI.frame:SetPoint("CENTER", UIParent, "CENTER", 370, 120)
         KH.UI.frame:Show(); KH.Refresh(); KH.UI.MaybeOpenCompletionMode()

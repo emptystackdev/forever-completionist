@@ -1374,7 +1374,10 @@ local function createQuestCard(host)
     else
         f = Skin.Frame("ForeverCompletionistQuestCard", UIParent)
         table.insert(UISpecialFrames, "ForeverCompletionistQuestCard")
-        f:SetPoint("CENTER")
+        f:SetMovable(true)
+        local position = KH.settings.detailCardPosition
+        if position then f:SetPoint(position.point, UIParent, position.relativePoint, position.x, position.y)
+        else f:SetPoint("CENTER") end
         f:SetFrameStrata("DIALOG")
         f:SetClampedToScreen(true)
         f:EnableMouse(true)
@@ -1385,6 +1388,7 @@ local function createQuestCard(host)
         self.afterDismiss = nil
         if afterDismiss then afterDismiss() end
     end)
+    if not host then Skin.DraggableHeader(f, "detailCardPosition") end
     f.TitleText:ClearAllPoints()
     f.TitleText:SetPoint("TOPLEFT", CARD_INSET, -13)
     f.TitleText:SetWidth(CARD_WIDTH - CARD_INSET - 54)
@@ -1879,7 +1883,10 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
     local metaHeight = subtitle ~= "" and math.ceil(f.meta:GetStringHeight()) or 0
     f.meta:SetHeight(metaHeight + 3)
     local headerHeight = math.max(metaTop + metaHeight + 12, sidebar and not presentation.plainTitle and 89 or 0)
-    if not host then Skin.HeaderHeight(f, headerHeight) end
+    if not host then
+        Skin.HeaderHeight(f, headerHeight)
+        f.dragHandle:SetHeight(headerHeight - 5)
+    end
     local pageTop = headerHeight + 10
     if navigation then
         f.navigation = f.navigation or {}
