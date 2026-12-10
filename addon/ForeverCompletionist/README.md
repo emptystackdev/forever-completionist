@@ -1,6 +1,6 @@
 # Forever Completionist — postęp questów w WoW: Forever
 
-Wersja 0.21.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. W menu **Kolekcje** znajdziesz książki, pety, mounty, zabawki i przepisy kulinarne. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja 0.21.1. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. W menu **Kolekcje** znajdziesz książki, pety, mounty, zabawki i przepisy kulinarne. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
 
 Open **Collections → Recipes** or type `/fc recipes` to search Cooking by recipe, ingredient or item ID. **In this zone** uses known acquisition locations for your faction. The percentage counts learned recipe spells on the current character. Both the scroll and its ingredients can be in your bags before you learn a recipe.
 

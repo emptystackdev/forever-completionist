@@ -3,7 +3,7 @@
 ## Notes: Czytelny postep questow strefy w WoW: Forever. Wymaga Questie.
 ## Notes-enUS: Track quests, cooking recipes, books, pets, mounts and toys, and plan dungeon runs in WoW: Forever.
 ## Author: emptystackdev
-## Version: 0.21.0
+## Version: 0.21.1
 ## OptionalDeps: Questie, QuestieDB, TomTom, ForeverRosettaStone, ForeverDungeonJournal
 ## SavedVariables: KronikaAzerothPreferences
 ## SavedVariablesPerCharacter: KronikaHordySettings
