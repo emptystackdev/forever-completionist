@@ -48,6 +48,7 @@ local order = {ready = 1, active = 2, available = 3, blocked = 4, unknown = 5, d
 -- Reviewed against QuestieDB 1.1.10 for Forever. The first turn-in has
 -- a distinct objective or reward. See the README for the review boundaries.
 Core.firstTurnInQuests = {
+    [579] = true, -- Stormwind Library, Donyal Tovald’s book exchange
     [708] = true, -- The Black Box
     [1423] = true, -- The Lost Supplies
     [2882] = true, -- Cuergo's Gold

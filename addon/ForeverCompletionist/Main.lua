@@ -153,7 +153,7 @@ local function init()
     s.scale = type(s.scale) == "number" and math.max(KH.UI.MIN_SCALE, math.min(KH.UI.MAX_SCALE, s.scale)) or 1
     s.expanded = s.expanded == true; s.locked = s.locked == true
     if s.view ~= "overall" and s.view ~= "quests" and s.view ~= "books"
-        and s.view ~= "companions" and s.view ~= "mounts" and s.view ~= "toys" and s.view ~= "dungeons" then
+        and s.view ~= "companions" and s.view ~= "mounts" and s.view ~= "toys" and s.view ~= "recipes" and s.view ~= "dungeons" then
         s.view = "zone"
     end
     if s.view ~= "zone" then s.expanded = true end
@@ -164,6 +164,7 @@ local function init()
         s.bookMapMode = "missing"
     end
     if type(s.firstTurnIns) ~= "table" then s.firstTurnIns = {} end
+    if type(s.cookingLearned) ~= "table" then s.cookingLearned, s.cookingScanned = nil, nil end
     if type(s.zoneID) ~= "number" then s.zoneID = nil end
     local anchors = {CENTER=true,TOP=true,BOTTOM=true,LEFT=true,RIGHT=true,TOPLEFT=true,TOPRIGHT=true,BOTTOMLEFT=true,BOTTOMRIGHT=true}
     for _, key in ipairs({"position", "dungeonTrackerPosition", "chroniclePosition"}) do
@@ -251,6 +252,7 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
     elseif command == "pets" or command == "kompaniony" then KH.UI.ShowCompact("companions")
     elseif command == "mounts" or command == "wierzchowce" then KH.UI.ShowCompact("mounts")
     elseif command == "toys" or command == "zabawki" then KH.UI.ShowCompact("toys")
+    elseif command == "recipes" or command == "przepisy" then KH.UI.ShowCompact("recipes")
     elseif command == "language" or command == "jezyk" then KH.UI.OpenLanguage()
     elseif command == "debug" then print(KH.displayName .. " · " .. (KH.lastError or L("command.no_errors")))
     elseif command == "help" or command == "pomoc" then
@@ -260,11 +262,27 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
     end
 end
 
+local cookingQueued = false
+local function refreshCooking()
+    if not started or cookingQueued then return end
+    cookingQueued = true
+    C_Timer.After(.15, function()
+        cookingQueued = false
+        KH.Cooking.Scan()
+        if KH.UI.ChronicleVisible() or (KH.settings.view == "recipes" and KH.UI.HasVisibleWindow()) then
+            KH.UI.RefreshCollection("recipes")
+        end
+    end)
+end
+
 eventFrame:SetScript("OnEvent", function(_, event, ...)
     if event == "PLAYER_LOGIN" then init()
     elseif event == "ADDON_LOADED" then
         if started and ... == "Blizzard_WorldMap" then KH.Books.RefreshMap()
         elseif ... == "Blizzard_LegacySystem" then KH.LegacyExploration.Attach() end
+    elseif event == "TRADE_SKILL_LIST_UPDATE" or event == "NEW_RECIPE_LEARNED" or event == "SPELLS_CHANGED" then
+        if started and event == "NEW_RECIPE_LEARNED" then KH.Cooking.NoteLearned(...) end
+        refreshCooking()
     elseif event == "CRITERIA_UPDATE" then
         KH.LegacyExploration.Refresh()
     elseif event == "PET_JOURNAL_LIST_UPDATE" or event == "NEW_PET_ADDED" then
@@ -285,6 +303,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         KH.QueueRefresh()
     elseif event == "ZONE_CHANGED_NEW_AREA" then
         dungeonLocationDirty = true
+        if started and KH.settings.view == "recipes" and KH.UI.HasVisibleWindow() then KH.UI.RenderCollections() end
         KH.QueueRefresh()
     elseif event == "BAG_UPDATE_DELAYED" or event == "BANKFRAME_OPENED" then
         if started then
@@ -318,6 +337,9 @@ eventFrame:RegisterEvent("PET_JOURNAL_LIST_UPDATE")
 eventFrame:RegisterEvent("NEW_PET_ADDED")
 eventFrame:RegisterEvent("NEW_MOUNT_ADDED")
 eventFrame:RegisterEvent("TOYS_UPDATED")
+eventFrame:RegisterEvent("SPELLS_CHANGED")
+eventFrame:RegisterEvent("TRADE_SKILL_LIST_UPDATE")
+pcall(eventFrame.RegisterEvent, eventFrame, "NEW_RECIPE_LEARNED")
 eventFrame:RegisterEvent("BANKFRAME_OPENED")
 eventFrame:RegisterEvent("QUEST_TURNED_IN")
 eventFrame:RegisterEvent("ENCOUNTER_END")

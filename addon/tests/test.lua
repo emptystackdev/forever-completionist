@@ -29,6 +29,18 @@ test("ready quests stay unfinished until turn-in and sort before active quests",
     q.completed=true;s=KH.Core.Summarize({q});eq(s.ready,0);eq(s.done,1);eq(s.percent,100)
 end)
 
+test("Stormwind Library gives one Ultra completion even after accepting the exchange again", function()
+    local q = quest(579, false, "AVAILABLE", {repeatable = true})
+    eq(KH.Core.Summarize({q}).total, 0)
+    q.firstTurnIn = KH.Core.firstTurnInQuests[579]
+    eq(KH.Core.Summarize({q}).total, 1)
+    eq(KH.Core.Summarize({q}).done, 0)
+    q.firstTurnInDone, q.active = true, true
+    local repeated = KH.Core.Summarize({q})
+    eq(repeated.done, 1)
+    eq(repeated.total, 1)
+end)
+
 test("ready filter includes optional and repeated quests without inflating completion",function()
     local s=KH.Core.Summarize({quest(1,false,"QUEST_LOG",{active=true,readyForTurnIn=true,breadcrumb=2}),
         quest(2,true,"QUEST_LOG",{active=true,readyForTurnIn=true,repeatable=true})})
@@ -278,7 +290,7 @@ local qdb={DoableStates=reasons,
 }
 local zoneMap={[17]={[1]=true,[2]=true,[3]=true,[4]=true,[5]=true},[14]={[1]=true,[6]=true}}
 local zoneDB={GetZonesWithQuests=function()return zoneMap end,GetAreaIdByName=function()return 17 end,GetParentZoneId=function()return nil end}
-zoneDB.GetUiMapIdByAreaId=function(_,id) return ({[17]=1413,[14]=1411,[8]=1435,[33]=1434,[357]=1444,[440]=1446})[id] end
+zoneDB.GetUiMapIdByAreaId=function(_,id) return ({[17]=1413,[14]=1411,[8]=1435,[33]=1434,[357]=1444,[440]=1446,[10]=1431,[12]=1429,[1519]=1453})[id] end
 zoneDB.GetRelevantZones=function(map)
     -- Includes a raid, battleground and Forever dungeon to test real category semantics.
     local lookup={[2]={[17]="The Barrens",[14]="Durotar"},[9]={[16911]="The Drowned City",[2717]="Molten Core"},
@@ -714,6 +726,8 @@ assert(loadfile(ADDON_PATH.."Companions.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."MountData.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Mounts.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Toys.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."CookingData.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."Cooking.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."DungeonRunStages.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."DungeonGuide.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."QuestProgress.lua"))("ForeverCompletionist",KH)
@@ -2015,6 +2029,149 @@ test("header search includes completed quests outside the current zone without c
     ui.Layout()
 end)
 
+test("Recipe cards show the finished item's art and native effects, including late loads", function()
+    local oldItems, oldTooltip, oldMixin, oldSpells = C_Item, C_TooltipInfo, Item, C_Spell
+    local oldSources = KH.Cooking.Sources
+    KH.Cooking.Sources = function() return {} end
+    local collection = KH.UI.collections.recipes
+    local function dish(id)
+        return {id = id, name = KH.CookingData[id].name, recipe = KH.CookingData[id], status = "missing"}
+    end
+    local fish, stew = dish(7753), dish(2543)
+    local cached, onLoad, effects = {}, {}, {}
+    local function open(entry)
+        KH.UI.OpenCollectionEntry(collection, entry)
+        return KH.UI.questCard
+    end
+    C_Item = {GetItemIconByID = function(id)
+        assert(id == fish.recipe.output or id == stew.recipe.output)
+        return cached[id] and id + 10000
+    end}
+    C_TooltipInfo = {GetItemByID = function(id) return {lines = effects[id]} end}
+    Item = {CreateFromItemID = function(_, id) return {
+        IsItemDataCached = function() return cached[id] == true end,
+        ContinueOnItemLoad = function(_, callback) onLoad[id] = callback end,
+    } end}
+    C_Spell = nil
+    local card = open(fish)
+    local first = card.sections[1]
+    eq(first.body:GetText(), KH.Locale.Text("recipes.loading_product"))
+    eq(card.sections[2].title:GetText(), KH.Locale.Text("recipes.ingredients"))
+    local fishLoaded = assert(onLoad[4592])
+    cached[733] = true
+    effects[733] = {{leftText = "Użycie: Przywraca zdrowie. Po 10 sek. jedzenia zyskujesz premię do wytrzymałości."},
+        {leftText = "Use: Another effect."}, {leftText = "Sell Price: 4"}}
+    open(stew)
+    cached[4592] = true
+    effects[4592] = {{leftText = "Longjaw Mud Snapper"}, {leftText = "|cff00ff00Use: Restores health over time.|r"}}
+    fishLoaded()
+    eq(first.icon.texture, 10733)
+    eq(first.body:GetText(), "Przywraca zdrowie. Po 10 sek. jedzenia zyskujesz premię do wytrzymałości.\nAnother effect.")
+    assert(not card.copyText:find("Sell Price", 1, true))
+    cached[4592], effects[4592] = nil, nil
+    open(fish)
+    card.scroll:SetVerticalScroll(19)
+    cached[4592], effects[4592] = true, {{leftText = "|cff00ff00Use: Restores health over time.|r"}}
+    onLoad[4592]()
+    eq(first.icon.texture, 14592)
+    eq(first.body:GetText(), "Restores health over time.")
+    eq(card.scroll:GetVerticalScroll(), 19)
+    assert(card.copyText:find("Restores health over time.", 1, true))
+    effects[4592] = {}
+    C_Item.GetItemSpell = function(id) eq(id, 4592); return "Food", 433 end
+    C_Spell = {GetSpellDescription = function(id) eq(id, 433); return "Food spell description" end}
+    eq(select(2, KH.Cooking.Product(4592)), "Food spell description")
+    local oldHyperlink = methods.SetHyperlink
+    C_Item = {GetItemInfoInstant = function() return 4592, nil, nil, nil, 14592 end}
+    C_TooltipInfo = nil
+    methods.SetHyperlink = function(self, link)
+        eq(link, "item:4592")
+        self:AddLine("Longjaw Mud Snapper")
+        self:AddLine("Use: Restores health over time.")
+        self:AddLine("Sell Price: 4")
+    end
+    local icon, effect = KH.Cooking.Product(4592)
+    eq(icon, 14592); eq(effect, "Restores health over time.")
+    methods.SetHyperlink = oldHyperlink
+    C_TooltipInfo = {GetItemByID = function() return {lines = {{leftText = "Requires Level 5"}}} end}
+    open(fish)
+    drain()
+    eq(first.body:GetText(), KH.Locale.Text("recipes.no_effect"))
+    card:Hide()
+    C_Item, C_TooltipInfo, Item, C_Spell = oldItems, oldTooltip, oldMixin, oldSpells
+    KH.Cooking.Sources = oldSources
+end)
+
+test("Cooking tracks learned spells per character, filters local sources, and maps the ingredient search result", function()
+    local oldKnown, oldAPI, side = IsPlayerSpell, C_TradeSkillUI, UnitFactionGroup
+    local oldNPC, oldItem, oldZone = qdb.QueryNPCSingle, qdb.QueryItemSingle, KH.Adapter.CurrentZone
+    local oldMap = KH.Adapter.UiMap
+    local oldSaved, oldScan, oldDB = KH.settings.cookingLearned, KH.settings.cookingScanned, KH.CookingData
+    local oldOpen = KH.Compendium.OpenMap
+    local scroll = oldDB[7753]
+    eq(scroll.scroll, 6328)
+    eq(scroll.ingredients[1][1], 6289)
+    KH.CookingData = {[7753] = scroll, [2538] = oldDB[2538]}
+    KH.settings.cookingLearned = nil
+    UnitFactionGroup = function() return "Alliance" end
+    KH.Adapter.CurrentZone = function() return 12 end
+    KH.Adapter.UiMap = function(area) if area == 12 then return 1429 end end
+    qdb.QueryItemSingle = function(id, key)
+        if id == 6328 and key == "vendors" then return {66, 3086} end
+        if id == 6289 and key == "name" then return "Raw Longjaw Mud Snapper" end
+    end
+    qdb.QueryNPCSingle = function(id, key)
+        if key == "friendlyToFaction" then return id == 66 and "A" or "H" end
+        if key == "name" then return "Tharynn Bouden" end
+        if key == "spawns" then return {[12] = {{41.8, 67.1}}} end
+    end
+    IsPlayerSpell = function() return false end
+    local ui = KH.UI
+    ui.ShowCompact("recipes")
+    local list = ui.collections.recipes
+    list.search:SetText("raw longjaw mud snapper")
+    list.search.scripts.OnTextChanged(list.search, true)
+    eq(list.rows[1].entry.id, 7753)
+    eq(list.rows[1].entry.status, "missing")
+    eq(#KH.Cooking.Sources(list.rows[1].entry), 1)
+    list.scopeTabs[2].scripts.OnClick()
+    assert(list.progress:GetText():find("0 / 1", 1, true))
+    list.rows[1].scripts.OnClick(list.rows[1])
+    local spot
+    KH.Compendium.OpenMap = function(points) spot = points[1]; return true end
+    for _, action in ipairs(ui.questCard.actions) do
+        if action.shown and action.text:find("Tharynn Bouden", 1, true) then action.action(); break end
+    end
+    assert(spot and spot.map == 1429 and spot.x == 41.8)
+    local linked, learned = true, true
+    C_TradeSkillUI = {
+        IsTradeSkillLinked = function() return linked end,
+        GetBaseProfessionInfo = function() return {professionID = 185} end,
+        GetAllRecipeIDs = function() return {7753} end,
+        GetRecipeInfo = function() return {learned = learned} end,
+    }
+    KH.Cooking.Scan()
+    eq(KH.settings.cookingLearned, nil)
+    linked = false
+    event("NEW_RECIPE_LEARNED", 7753)
+    drain()
+    eq(list.rows[1].entry.status, "owned")
+    assert(list.progress:GetText():find("100%", 1, true))
+    assert(list.sourceCount:GetText():find("|cff73cf73", 1, true))
+    eq(list.completeIcon.shown, true)
+    eq(#KH.Cooking.List(nil, true, "6289", false, true), 0)
+    local firstChar = KH.settings.cookingLearned
+    KH.settings.cookingLearned = nil
+    eq(KH.Cooking.List(nil, false, "6289")[1].status, "missing")
+    eq(firstChar[7753], true)
+    ui.ShowView("zone")
+    list.zoneOnly = nil
+    KH.CookingData, KH.settings.cookingLearned, KH.settings.cookingScanned = oldDB, oldSaved, oldScan
+    qdb.QueryNPCSingle, qdb.QueryItemSingle = oldNPC, oldItem
+    KH.Adapter.CurrentZone, KH.Adapter.UiMap, KH.Compendium.OpenMap = oldZone, oldMap, oldOpen
+    IsPlayerSpell, C_TradeSkillUI, UnitFactionGroup = oldKnown, oldAPI, side
+end)
+
 test("collection tabs remember the last selected collection and refresh Toy Box ownership", function()
     local oldToyBox, oldHasToy, oldFaction = C_ToyBox, PlayerHasToy, UnitFactionGroup
     local oldAccountScope = KronikaAzerothPreferences.collectionAccountWide
@@ -2129,6 +2286,61 @@ test("details show start, objectives, item sources, turn-in and prerequisites wi
     activeIDs[6]=nil
     qdb.QueryNPCSingle,qdb.QueryObjectSingle,qdb.QueryItemSingle=savedNPC,savedObject,savedItem
     C_QuestLog.GetQuestObjectives=savedObjectives
+end)
+
+test("Elmpaw search areas and paladin clues open the selected waypoint on its own map", function()
+    local locale = KH.Locale.Current()
+    local savedTom, savedPoint = TomTom, UiMapPoint
+    local savedOpen, savedCan, savedSet = C_Map.OpenWorldMap, C_Map.CanSetUserWaypointOnMap, C_Map.SetUserWaypoint
+    local elmpaw = {id=91746, name="Elmpaw's Head", status="available", zoneOrSort=12}
+    local darkness = {id=95771, name="A Taste of Darkness", status="available", zoneOrSort=12}
+    local placed, opened = {}, nil
+    local function record(map, x, y)
+        placed[#placed + 1] = {map, x, y}
+        return true
+    end
+    local function click(label)
+        for _, button in ipairs(KH.UI.questCard.actions) do
+            if button.shown and button.text == label then
+                button.scripts.OnClick(button)
+                return
+            end
+        end
+        error("Missing map button: " .. label)
+    end
+    local function lastPin(map, x, y)
+        local mark = placed[#placed]
+        eq(mark[1], map); eq(mark[2], x/100); eq(mark[3], y/100); eq(opened, map)
+    end
+    C_Map.OpenWorldMap = function(map) opened = map end
+    KH.Locale.Set("plPL")
+    TomTom = {AddWaypoint=function(_, map, x, y) return record(map, x, y) end}
+    KH.UI.QuestDetails(elmpaw)
+    click(KH.Locale.Text("map.mark_search_areas"))
+    eq(#placed, 2); eq(placed[1][2], .75); eq(placed[1][3], .38); lastPin(1429, 82, 85)
+
+    TomTom = nil
+    UiMapPoint = {CreateFromCoordinates=function(map, x, y) return {map, x, y} end}
+    C_Map.CanSetUserWaypointOnMap = function() return true end
+    C_Map.SetUserWaypoint = function(point) return record(unpack(point)) end
+    for _, code in ipairs({"plPL", "enUS"}) do
+        KH.Locale.Set(code)
+        KH.UI.QuestDetails(elmpaw)
+        click(KH.Locale.Text("map.elmpaw_lake")); lastPin(1429, 75, 38)
+        click(KH.Locale.Text("map.elmpaw_tower")); lastPin(1429, 82, 85)
+        KH.UI.QuestDetails(darkness)
+        click(KH.Locale.Text("map.darkness_romulus")); lastPin(1453, 49.6, 45.8)
+        click(KH.Locale.Text("map.darkness_note")); lastPin(1453, 45.2, 43.6)
+        click(KH.Locale.Text("map.darkness_ada")); lastPin(1431, 4.4, 28.4)
+    end
+    darkness.status = "ready"
+    KH.UI.QuestDetails(darkness)
+    local detail = KH.Adapter.Details(darkness)
+    click(detail.finish[1]); lastPin(1431, 4.4, 28.4)
+    KH.UI.questCard:Hide()
+    TomTom, UiMapPoint = savedTom, savedPoint
+    C_Map.OpenWorldMap, C_Map.CanSetUserWaypointOnMap, C_Map.SetUserWaypoint = savedOpen, savedCan, savedSet
+    KH.Locale.Set(locale)
 end)
 
 test("quest card shows the Polish entry, scales to fit and clears it for another quest",function()

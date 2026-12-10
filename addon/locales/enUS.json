@@ -1,6 +1,16 @@
 {
   "name": "English",
   "quests": {
+    "91746": {
+      "description": "Elmpaw is an elite bear. The pins mark two areas where it has been seen. Search either area for the bear.",
+      "tip": "Check the north shore of Stone Cairn Lake and the woods south of Ridgepoint Tower. Kill Elmpaw, use its head to start the quest, then deliver it to Helene Peltskinner near Goldshire.",
+      "source": "https://www.wowhead.com/forever/npc=248299/elmpaw#comments"
+    },
+    "95771": {
+      "description": "A hidden quest for paladins from level 6. Brother Romulus in Stormwind Cathedral has the first clue. The quest marker appears after the duel with Ada.",
+      "tip": "Ask Romulus about the missing paladin. On the lowest floor of the catacombs, read the Charred Note in a burial niche beside a candle. Find Ada Gelhardt on the island where Elwynn, Westfall and Duskwood meet. Choose “As one candle is snuffed out, another is lit”, say Romulus sent you, then accept the duel. Once she yields, speak to her again to accept and turn in the quest.",
+      "source": "https://www.wowhead.com/forever/quest=95771/a-taste-of-darkness#comments"
+    },
     "1560": {
       "description": "Tooga went out to find dinner and lost his way in the desert. Torta is waiting near Steamwheedle Port.",
       "tip": "Before taking Tooga to Torta, stop by the small pond in the Dunemaul Compound ogre camp (Tanaris 41.2, 54.3). Wait for Tooga to enter the water and swim. Accept and turn in the bonus quest Oasis with him on the spot, then continue to Torta."
@@ -279,6 +289,41 @@
     }
   },
   "strings": {
+    "recipes.tab": "Recipes",
+    "recipes.cooking": "Cooking",
+    "recipes.all": "All recipes",
+    "recipes.zone": "In this zone",
+    "recipes.zone_done": "%s · All local recipes learned",
+    "recipes.progress": "Learned %d / %d · %d%%",
+    "recipes.skill": "Cooking %d",
+    "recipes.empty": "No recipes match these filters.",
+    "recipes.waiting": "Open Cooking on this character to read learned recipes.",
+    "recipes.search": "Find a recipe or ingredient",
+    "recipes.status.owned": "Learned",
+    "recipes.status.missing": "Unlearned",
+    "recipes.status.unknown": "Open Cooking to check",
+    "recipes.effect": "What it does",
+    "recipes.loading_product": "Loading item details…",
+    "recipes.no_effect": "The item’s use description is unavailable.",
+    "recipes.ingredients": "Ingredients",
+    "recipes.sources": "Other sources",
+    "recipes.starter": "Learned with Apprentice Cooking.",
+    "recipes.scroll_unknown": "Learn from %s. Its source is unconfirmed.",
+    "recipes.unverified": "Source unconfirmed in Forever.",
+    "recipes.source.quest": "Quest",
+    "recipes.source.vendor": "Vendor",
+    "recipes.source.trainer": "Trainer",
+    "recipes.source.drop": "Drops from",
+    "recipes.source.object": "Object",
+    "recipes.source.container": "Container",
+    "map.darkness_ada": "3. Speak to Ada on the island · Duskwood",
+    "map.darkness_note": "2. Read the Charred Note · Cathedral catacombs",
+    "map.darkness_romulus": "1. Speak to Brother Romulus · Stormwind Cathedral",
+    "map.elmpaw_lake": "Elmpaw · North shore of Stone Cairn Lake",
+    "map.elmpaw_tower": "Elmpaw · Woods south of Ridgepoint Tower",
+    "map.mark_search_areas": "Mark both search areas",
+    "quest.search_areas": "Where to look",
+    "quest.unlock_steps": "How to unlock this quest",
     "collections.faction.Alliance": "Alliance",
     "collections.faction.Horde": "Horde",
     "collections.faction.shared": "Shared",

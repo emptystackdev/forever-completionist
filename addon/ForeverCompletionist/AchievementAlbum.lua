@@ -99,7 +99,7 @@ local function goals(frame)
             output[#output + 1] = {
                 id = entry.id or entry.book.item, name = entry.name, entry = entry, category = "item", view = collection,
                 total = known and 1, done = known and ((entry.status == "owned" or entry.status == "delivered") and 1 or 0),
-                detail = L((entry.book and "books.status." or "pets.status.") .. entry.status),
+                detail = L((entry.recipe and "recipes.status." or entry.book and "books.status." or "pets.status.") .. entry.status),
                 icon = entry.icon or tile.albumIcon,
             }
         end

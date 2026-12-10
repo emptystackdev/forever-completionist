@@ -1,5 +1,21 @@
 # Forever Completionist
 
+## 0.21.0
+
+### English
+
+- Open Collections → Recipes to browse cooking recipes by name or ingredient. Check what your character still needs, view recipes with a source in your zone, and set a waypoint to a known source. Cooking also appears in the Chronicle.
+- See the finished dish before you cook it. Recipe cards show the item’s icon, what it restores and any Well Fed bonus, with amounts and durations straight from the game.
+- Ultra Completionist counts the first Stormwind Library (#579) exchange per character.
+- Elmpaw now has two search areas. A Taste of Darkness includes directions to the Charred Note and the steps leading to Ada’s duel.
+
+### Polski
+
+- W Kolekcjach otwórz Przepisy. Szukaj po nazwie dania lub składniku, sprawdź braki swojej postaci i przepisy do zdobycia w bieżącej strefie. Z karty przepisu możesz zaznaczyć znane źródło na mapie. Postęp gotowania znajdziesz również w Kronice.
+- Jeszcze przed gotowaniem zobaczysz ikonę potrawy, ile zdrowia lub many przywraca i jaką daje premię Well Fed. Wartości i czas działania pochodzą z opisu przedmiotu w grze.
+- W trybie Ultra pierwsze oddanie questu Biblioteka Wichrogrodu (#579) liczy się do postępu postaci.
+- Elmpaw ma dwa obszary poszukiwań. Opis Przedsmaku ciemności wskazuje niszę z notatką i wyjaśnia, jak doprowadzić do pojedynku z Adą.
+
 ## 0.20.1
 
 ### English

@@ -708,12 +708,77 @@ end
 
 local function questEndpoints(q, field, showSources, points)
     local lore = KH.QuestLore and KH.QuestLore[q.id]
+    if field == "startedBy" and showSources and lore and lore.pickupGuide then
+        local lines = {}
+        for _, spot in ipairs(lore.pickupGuide) do
+            local title = L(spot.label)
+            lines[#lines + 1] = title
+            if points then
+                points[#points + 1] = {map = spot.map, x = spot.x, y = spot.y, title = title}
+            end
+        end
+        return lines
+    end
     local spot = lore and lore.endpoints
     if spot then
         local spawns = {[spot.area] = {{spot.x, spot.y}}}
         return {"NPC · " .. spot.name .. locations(spawns, spot.area, points, spot.name)}
     end
     return endpoints(query(q.id, field), q.zoneOrSort, showSources, points)
+end
+
+-- Keep acquisition data in Questie so Forever corrections apply without an addon release.
+function A.CookingItemName(id)
+    return A.Ready() and call(db.QueryItemSingle, id, "name") or nil
+end
+
+function A.CookingSources(recipe, questID)
+    if not A.Ready() then return nil end
+    local sources, seen = {}, {}
+    local side = call(UnitFactionGroup, "player")
+    local function add(kind, id, read, questTitle)
+        local key = kind .. ":" .. id .. ":" .. (questTitle or "")
+        if seen[key] then return end
+        seen[key] = true
+        if read == db.QueryNPCSingle and kind ~= "drop" then
+            local friendly = call(read, id, "friendlyToFaction")
+            if (friendly == "A" and side == "Horde") or (friendly == "H" and side == "Alliance") then return end
+        end
+        local name = call(read, id, "name") or ("#" .. id)
+        local source = {kind = kind, title = questTitle and (questTitle .. " · " .. name) or name, points = {}}
+        local spawns = call(read, id, "spawns") or {}
+        for _, area in ipairs(sortedAreas(spawns)) do
+            for _, pos in ipairs(spawns[area]) do
+                if validCoordinates(pos[1], pos[2]) then
+                    source.points[#source.points + 1] = {area = area, map = A.UiMap(area),
+                        x = pos[1], y = pos[2], title = name}
+                    break
+                end
+            end
+        end
+        sources[#sources + 1] = source
+    end
+    local function quest(id)
+        local name = questNameForCharacter(id)
+        if not name then return end
+        local starts = query(id, "startedBy") or {}
+        if not next(starts[1] or {}) and not next(starts[2] or {}) then
+            sources[#sources + 1] = {kind = "quest", title = name, points = {}}
+        end
+        for _, npc in ipairs(starts[1] or {}) do add("quest", npc, db.QueryNPCSingle, name) end
+        for _, object in ipairs(starts[2] or {}) do add("quest", object, db.QueryObjectSingle, name) end
+    end
+    for _, npc in ipairs(recipe.trainers or {}) do add("trainer", npc, db.QueryNPCSingle) end
+    if questID then quest(questID) end
+    if recipe.scroll then
+        local function from(field) return call(db.QueryItemSingle, recipe.scroll, field) or {} end
+        for _, npc in ipairs(from("vendors")) do add("vendor", npc, db.QueryNPCSingle) end
+        for _, id in ipairs(from("questRewards")) do quest(id) end
+        for _, npc in ipairs(from("npcDrops")) do add("drop", npc, db.QueryNPCSingle) end
+        for _, obj in ipairs(from("objectDrops")) do add("object", obj, db.QueryObjectSingle) end
+        for _, item in ipairs(from("itemDrops")) do add("container", item, db.QueryItemSingle) end
+    end
+    return sources
 end
 
 function A.QuestStart(q, showSources)

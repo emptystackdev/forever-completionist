@@ -28,7 +28,7 @@ local ADDON_ISSUE_URL = "https://github.com/emptystackdev/forever-completionist/
 local filters = {{"remaining", "quest.remaining"}, {"ready", "quest.ready_filter"}, {"done", "quest.done_filter"}, {"extra", "quest.outside_progress"}, {"all", "quest.all"}}
 local views = {{"zone", "zone.label"}, {"overall", "overview.tab"}, {"quests", "quest.tab"},
     {"collections", "collections.tab", "books"}, {"dungeons", "dungeon.list", "dungeon"}}
-local collectionViews = {{"books", "books.title"}, {"companions", "pets.tab"}, {"mounts", "mounts.tab"}, {"toys", "toys.tab"}}
+local collectionViews = {{"books", "books.title"}, {"companions", "pets.tab"}, {"mounts", "mounts.tab"}, {"toys", "toys.tab"}, {"recipes", "recipes.tab"}}
 local viewLabel, collectionView = {}, {}
 for _, view in ipairs(views) do viewLabel[view[1]] = view[2] end
 for _, view in ipairs(collectionViews) do
@@ -1603,7 +1603,6 @@ local function cardSection(card, index, section, y)
         if not block.fill then
             block.fill, block.trim = Skin.CardPanel(frame)
             block.icon = frame:CreateTexture(nil, "ARTWORK")
-            block.icon:SetSize(27, 27)
             block.icon:SetPoint("TOPLEFT", 12, -11)
             block.kicker = label(frame, "GameFontDisableSmall", 50, -9, CARD_TEXT_WIDTH - 70, true)
             block.kicker:SetFont(Skin.FontPath(), 11, "")
@@ -1616,7 +1615,15 @@ local function cardSection(card, index, section, y)
         local color = visual.color or {.74, .54, .29}
         block.trim:SetColorTexture(color[1], color[2], color[3])
         block.fill:SetColorTexture(color[1] * .24, color[2] * .24, color[3] * .24)
-        setCardIcon(block.icon, visual.icon, visual.art)
+        local iconSize = visual.itemIcon and 48 or 27
+        block.icon:SetSize(iconSize, iconSize)
+        if visual.itemIcon then
+            block.icon:SetTexture(visual.itemIcon)
+            block.icon:SetTexCoord(.07, .93, .07, .93)
+            block.icon:SetVertexColor(1, 1, 1)
+        else
+            setCardIcon(block.icon, visual.icon, visual.art)
+        end
         block.icon:Show()
         block.trim:Show()
         block.fill:Show()
@@ -1627,7 +1634,7 @@ local function cardSection(card, index, section, y)
             block.bar:SetValue(visual.progress)
             Skin.Progress(block.bar, visual.progress == 1)
         end
-        x, top = 50, visual.kicker and 24 or 11
+        x, top = visual.itemIcon and 72 or 50, visual.kicker and 24 or 11
     elseif block.fill then
         block.fill:Hide()
         block.trim:Hide()
@@ -1648,12 +1655,13 @@ local function cardSection(card, index, section, y)
     block.body:ClearAllPoints()
     block.body:SetPoint("TOPLEFT", x, -top)
     block.body:SetWidth(width)
-    block.body:SetFont(Skin.FontPath(section.body), section.reading and 16 or visual and 12 or 14, "")
+    block.body:SetFont(Skin.FontPath(section.body), section.reading and 16 or visual and not visual.itemIcon and 12 or 14, "")
     block.body:SetSpacing(section.reading and 6 or 3)
     block.body:SetText(section.body or "")
     block.body:SetShown(section.body ~= nil)
     if section.body then top = top + math.ceil(block.body:GetStringHeight()) + 3 end
     local height = visual and math.max(48, top + (visual.progress and 21 or 10)) or top
+    if visual and visual.itemIcon then height = math.max(height, 70) end
     if hasPortrait then height = math.max(height, 80) end
     frame:SetHeight(math.max(1, height))
     return height
@@ -1822,7 +1830,7 @@ local function renderCardSidebar(card, sidebar, pageTop)
     side.scroll:SetVerticalScroll(math.min(sidebar.scroll or 0, side.scroll:GetVerticalScrollRange()))
 end
 
-local function showCard(title, subtitle, sections, previous, page, quest, previewData, navigation, presentation)
+local function prepareCard(title, subtitle, previous, page, quest, previewData, navigation, presentation)
     local host = presentation and presentation.host
     if UI.settingsPanel then UI.settingsPanel:Hide() end
     local f
@@ -1915,6 +1923,11 @@ local function showCard(title, subtitle, sections, previous, page, quest, previe
     f.pageAfter:SetEnabled(hasPages and page.index < page.total)
     f:Show()
 
+    return f, pageTop
+end
+
+local function drawCardContents(f, title, subtitle, sections, previewData, presentation, pageTop)
+    local sidebar = presentation and presentation.sidebar
     local copy, y, actionIndex = {title, subtitle}, 15 + renderCollectionPreview(f, previewData), 0
     for index, section in ipairs(sections) do
         local top = y
@@ -1970,9 +1983,14 @@ local function showCard(title, subtitle, sections, previous, page, quest, previe
     f.copyText = presentation and presentation.copyText or table.concat(copy, "\n")
     f.content:SetHeight(math.max(CARD_HEIGHT - pageTop - CARD_BOTTOM, y))
     f.scroll:UpdateScrollChildRect()
+end
+
+local function showCard(title, subtitle, sections, previous, page, quest, previewData, navigation, presentation)
+    local f, pageTop = prepareCard(title, subtitle, previous, page, quest, previewData, navigation, presentation)
+    drawCardContents(f, title, subtitle, sections, previewData, presentation, pageTop)
     f.scroll:SetVerticalScroll(0)
-    renderCardSidebar(f, sidebar, pageTop)
-    return f
+    renderCardSidebar(f, presentation and presentation.sidebar, pageTop)
+    return f, pageTop
 end
 
 local function addSection(list, title, body, actions, visual)
@@ -2353,8 +2371,21 @@ function UI.QuestDetails(q, previous, context, host, backLabel)
         table.insert(actions, 1, trail[1])
     end
     addSection(sections, stepsTitle, #steps > 0 and steps or L("quest.no_objective"), actions)
+    local guidedStart = lore and lore.pickupGuide
+    if guidedStart and canTake then
+        local points = detail.waypoints.start
+        local controls = {}
+        if lore.searchAreas and TomTom and type(TomTom.AddWaypoint) == "function" then
+            controls = waypointActions(points, L("map.mark_search_areas"), nil, host) or {}
+        end
+        for _, point in ipairs(points) do
+            local action = waypointActions({point}, point.title, nil, host)
+            controls[#controls + 1] = action[1]
+        end
+        addSection(sections, L(lore.searchAreas and "quest.search_areas" or "quest.unlock_steps"), nil, controls)
+    end
     if q.status == "ready" then addQuestContext() else turnIn() end
-    if not sameEndpoint then
+    if not sameEndpoint and not guidedStart then
         addLocation(sections, L("quest.start"), start ~= "" and start or L("quest.no_start"),
             detail.waypoints.start, host)
     end
@@ -3585,6 +3616,10 @@ function UI.RefreshLibrary(changed)
 end
 
 local function collectionMeta(entry, includeSource)
+    if entry.recipe then
+        local status = L("recipes.status." .. entry.status)
+        return entry.recipe.skill and (status .. "  ·  " .. L("recipes.skill", entry.recipe.skill)) or status
+    end
     local status = L("pets.status." .. entry.status)
     local faction = entry.faction or (entry.source and "shared")
     local meta = faction and L("collections.faction." .. faction) .. "  ·  " .. status or status
@@ -3597,13 +3632,41 @@ end
 
 local function openCollectionEntry(collection, entry, previous, host)
     local sections = {}
+    local productIcon, productEffect
     if collection.view == "mounts" then
         local usability = KH.Mounts.UsabilityText(entry)
         if usability then addSection(sections, L("mounts.usability"), usability) end
     end
-    local point = entry.point
-    local actions = point and waypointActions({point}, point.title .. " · " .. bookLocation(point), true, host)
-    addSection(sections, L("pets.obtain"), collection.provider.SourceText(entry), actions)
+    if entry.recipe then
+        productIcon, productEffect = KH.Cooking.Product(entry.recipe.output)
+        addSection(sections, L("recipes.effect"), productEffect or L("recipes.loading_product"), nil, {itemIcon = productIcon or 134400})
+        addSection(sections, L("recipes.ingredients"), KH.Cooking.Ingredients(entry))
+        addSection(sections, L("pets.obtain"), KH.Cooking.SourceText(entry))
+        local area = KH.Adapter.CurrentZone()
+        local nearby, other = {}, {}
+        for _, source in ipairs(KH.Cooking.Sources(entry)) do
+            local kind = L("recipes.source." .. source.kind)
+            if #source.points == 0 then other[#other + 1] = {label = kind .. " · " .. source.title} end
+            for _, point in ipairs(source.points) do
+                local list = point.area == area and nearby or other
+                list[#list + 1] = {point = point, label = kind .. " · " .. source.title .. " — " ..
+                    KH.Adapter.ZoneName(point.area) .. (" %.1f, %.1f"):format(point.x, point.y)}
+            end
+        end
+        for index, group in ipairs({nearby, other}) do
+            local actions, lines = {}, {}
+            for _, row in ipairs(group) do
+                local action = row.point and row.point.map and waypointActions({row.point}, row.label, true, host)
+                if action then actions[#actions + 1] = action[1] else lines[#lines + 1] = row.label end
+            end
+            if #group > 0 then addSection(sections, L(index == 1 and "recipes.zone" or "recipes.sources"),
+                table.concat(lines, "\n"), actions) end
+        end
+    else
+        local point = entry.point
+        local actions = point and waypointActions({point}, point.title .. " · " .. bookLocation(point), true, host)
+        addSection(sections, L("pets.obtain"), collection.provider.SourceText(entry), actions)
+    end
     if entry.level then
         local requirement = entry.class and L("mounts.class_level", L("mounts.class." .. entry.class), entry.level)
             or L("mounts.level." .. entry.level)
@@ -3613,9 +3676,36 @@ local function openCollectionEntry(collection, entry, previous, host)
         local itemName = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(entry.item)
         addSection(sections, L(collection.locale .. ".item"), itemName and (itemName .. "  ·  #" .. entry.item) or "#" .. entry.item)
     end
-    showCard(entry.name, collectionMeta(entry, true) .. "  ·  #" .. entry.id, sections,
-        previous or function() UI.questCard:Hide() end, nil, nil, {entry = entry, collection = collection},
-        nil, host and {host = host, backLabel = L("album.back")})
+    local subtitle = collectionMeta(entry, true) .. "  ·  #" .. entry.id
+    local preview = {entry = entry, collection = collection}
+    local presentation = host and {host = host, backLabel = L("album.back")}
+    local card, pageTop = showCard(entry.name, subtitle, sections, previous or function() UI.questCard:Hide() end,
+        nil, nil, preview, nil, presentation)
+    if entry.recipe and not (productIcon and productEffect) then
+        local product = sections[1]
+        local function refresh(final)
+            if card.collection ~= preview or not card:IsShown() or (host and not host:IsShown()) then return true end
+            local icon, effect = KH.Cooking.Product(entry.recipe.output)
+            local body = effect or (final and not productEffect and L("recipes.no_effect")) or product.body
+            productIcon, productEffect = icon or productIcon, effect or productEffect
+            if product.body ~= body or (productIcon and product.visual.itemIcon ~= productIcon) then
+                product.body, product.visual.itemIcon = body, productIcon or product.visual.itemIcon
+                drawCardContents(card, entry.name, subtitle, sections, preview, presentation, pageTop)
+            end
+            return productEffect ~= nil and productIcon ~= nil
+        end
+        -- An uncached item may arrive well after the card opens. Spell text can also
+        -- become available a frame later than the item itself.
+        local function checkLoaded()
+            if not refresh(false) then C_Timer.After(.5, function() refresh(true) end) end
+        end
+        local item = Item and Item.CreateFromItemID and Item:CreateFromItemID(entry.recipe.output)
+        if item and not item:IsItemDataCached() then
+            item:ContinueOnItemLoad(checkLoaded)
+        else
+            C_Timer.After(.25, checkLoaded)
+        end
+    end
 end
 
 UI.OpenCollectionEntry = openCollectionEntry
@@ -3630,10 +3720,12 @@ local function createCollectionList(parent, view, locale, provider, paidPreferen
     local collection = {panel = panel, page = 1, rows = {}, view = view,
         locale = locale, provider = provider, paidPreference = paidPreference, missingPreference = missingPreference}
     collection.scopeTabs = {}
-    local scopeLabels = {"collections.scope.faction", "collections.scope.account"}
+    local cooking = view == "recipes"
+    local scopeLabels = cooking and {"recipes.all", "recipes.zone"} or {"collections.scope.faction", "collections.scope.account"}
     for index, key in ipairs(scopeLabels) do
         local tab = button(panel, L(key), INSET, -139, CONTENT_WIDTH, function()
-            KronikaAzerothPreferences.collectionAccountWide = index == 2
+            if cooking then collection.zoneOnly = index == 2
+            else KronikaAzerothPreferences.collectionAccountWide = index == 2 end
             for _, list in pairs(UI.collections) do list.page = 1 end
             UI.RenderCollections()
         end, "tab", 12)
@@ -3655,15 +3747,24 @@ local function createCollectionList(parent, view, locale, provider, paidPreferen
         collection.page = 1
         UI.RenderCollections()
     end
-    collection.showPaid = preferenceCheck(panel, L(locale .. ".include_paid"), INSET, -193, 167, function(checked)
-        KronikaAzerothPreferences[paidPreference] = checked
-        reset()
-    end)
-    collection.missing = preferenceCheck(panel, L("pets.only_missing"), INSET + 209, -193, 149, function(checked)
+    if paidPreference then
+        collection.showPaid = preferenceCheck(panel, L(locale .. ".include_paid"), INSET, -193, 167, function(checked)
+            KronikaAzerothPreferences[paidPreference] = checked
+            reset()
+        end)
+    end
+    collection.missing = preferenceCheck(panel, L("pets.only_missing"), cooking and INSET or INSET + 209, -193, 149, function(checked)
         KronikaAzerothPreferences[missingPreference] = checked
         reset()
     end)
-    collection.sourceCount = label(panel, "GameFontDisableSmall", INSET + 6, -223, CONTENT_WIDTH - 12)
+    collection.sourceCount = label(panel, "GameFontDisableSmall", INSET + 6, -223, CONTENT_WIDTH - 30)
+    if cooking then
+        collection.completeIcon = panel:CreateTexture(nil, "ARTWORK")
+        collection.completeIcon:SetSize(14, 14)
+        collection.completeIcon:SetPoint("TOPLEFT", INSET + CONTENT_WIDTH - 18, -222)
+        Skin.SetIcon(collection.completeIcon, "done")
+        collection.completeIcon:Hide()
+    end
     local searchHint = L(locale .. ".search")
     collection.search = edit(panel, INSET + 6, -244, CONTENT_WIDTH - 12, searchHint, reset)
     collection.searchHint = label(collection.search, "GameFontDisableSmall", 8, -4, CONTENT_WIDTH - 28)
@@ -3695,6 +3796,7 @@ function UI.CreateCollectionLists(parent)
             "showPaidCompanions", "onlyMissingCompanions"),
         mounts = createCollectionList(parent, "mounts", "mounts", KH.Mounts, "showPaidMounts", "onlyMissingMounts"),
         toys = createCollectionList(parent, "toys", "toys", KH.Toys, "showPaidToys", "onlyMissingToys"),
+        recipes = createCollectionList(parent, "recipes", "recipes", KH.Cooking, nil, "onlyMissingRecipes"),
     }
 end
 
@@ -3705,20 +3807,35 @@ function UI.RenderCollections()
     local query = collection.search:GetText() or ""
     local accountWide = KronikaAzerothPreferences.collectionAccountWide == true
     local onlyMissing = KronikaAzerothPreferences[collection.missingPreference] == true
-    local rows, counts = collection.provider.List(showPaid, onlyMissing, query, accountWide)
+    local cooking = collection.view == "recipes"
+    local rows, counts = collection.provider.List(showPaid, onlyMissing, query, accountWide, collection.zoneOnly)
     for index, tab in ipairs(collection.scopeTabs) do
-        local selected = (index == 2) == accountWide
+        local selected = (index == 2) == ((cooking and collection.zoneOnly == true) or (not cooking and accountWide))
         tab:SetEnabled(not selected)
         tab.selected:SetShown(selected)
     end
-    collection.showPaid:SetChecked(showPaid)
+    if collection.showPaid then collection.showPaid:SetChecked(showPaid) end
     collection.missing:SetChecked(onlyMissing)
     collection.searchHint:SetShown(query == "")
     collection.progress:SetText(counts.ready and L("pets.progress", counts.owned, counts.target)
         or L("pets.reading_collection", counts.total))
     collection.bar:SetValue(counts.ready and counts.target > 0 and counts.owned / counts.target or 0)
     Skin.Progress(collection.bar, counts.ready and counts.target > 0 and counts.owned == counts.target)
-    collection.sourceCount:SetText(L("pets.unknown_count", counts.total, counts.unknownSource))
+    if cooking then
+        if counts.ready then
+            local percent = counts.target > 0 and math.floor(100 * counts.owned / counts.target) or 0
+            collection.progress:SetText(L("recipes.progress", counts.owned, counts.target, percent))
+        end
+        local caption = collection.zoneOnly and counts.area and KH.Adapter.ZoneName(counts.area) or L("recipes.cooking")
+        local zoneComplete = collection.zoneOnly == true and counts.ready and counts.target > 0 and counts.owned == counts.target
+        collection.completeIcon:SetShown(zoneComplete)
+        if zoneComplete then
+            caption = "|cff73cf73" .. L("recipes.zone_done", caption) .. "|r"
+        end
+        collection.sourceCount:SetText(caption)
+    else
+        collection.sourceCount:SetText(L("pets.unknown_count", counts.total, counts.unknownSource))
+    end
 
     local pages = math.max(1, math.ceil(#rows / BOOK_ROWS))
     collection.page = math.max(1, math.min(collection.page, pages))
