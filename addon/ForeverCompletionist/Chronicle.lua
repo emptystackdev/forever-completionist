@@ -17,6 +17,7 @@ local collections = {
     {view = "companions", title = "pets.tab", texture = "INV_Box_PetCarrier_01"},
     {view = "mounts", title = "mounts.tab", texture = "Ability_Mount_RidingHorse"},
     {view = "toys", title = "toys.tab", texture = "INV_Misc_Toy_02"},
+    {view = "recipes", title = "recipes.cooking", texture = "INV_Misc_Food_15"},
 }
 
 -- Forever adds Blood and Thunder before Warlord's Command. The first three
@@ -454,21 +455,21 @@ function Chronicle.Create(label, button, rowIcon)
     shelf:SetSize(JOURNAL_WIDTH, 155)
     Skin.Divider(shelf, 0, 0, JOURNAL_WIDTH)
     text(shelf, "GameFontNormal", 0, -14, JOURNAL_WIDTH, 18):SetText(L("collections.tab"))
-    local tileWidth = (JOURNAL_WIDTH - 12) / 2
+    local tileWidth = (JOURNAL_WIDTH - 16) / 3
     frame.collections = {}
     for index, spec in ipairs(collections) do
         local view = spec.view
-        local x = ((index - 1) % 2) * (tileWidth + 12)
-        local y = -48 - math.floor((index - 1) / 2) * 55
+        local x = ((index - 1) % 3) * (tileWidth + 8)
+        local y = -48 - math.floor((index - 1) / 3) * 55
         local tile = button(shelf, "", x, y, tileWidth, function() UI.ShowCompact(view) end, "action")
         tile:SetHeight(50)
         Skin.CardAction(tile)
         illustration(tile, spec.texture, 31, 8, -8)
-        tile.name = text(tile, "GameFontHighlightSmall", 47, -6, tileWidth - 116, 14)
+        tile.name = text(tile, "GameFontHighlightSmall", 47, -4, tileWidth - 52, 14)
         tile.name:SetText(L(spec.title))
-        tile.count = text(tile, "GameFontDisableSmall", tileWidth - 69, -8, 59, 12)
+        tile.count = text(tile, "GameFontDisableSmall", 46, -21, tileWidth - 54, 12)
         tile.count:SetJustifyH("RIGHT")
-        tile.bar = progressBar(tile, 48, -32, tileWidth - 60, 3)
+        tile.bar = progressBar(tile, 48, -39, tileWidth - 60, 3)
         frame.collections[view] = tile
     end
     frame.album = KH.AchievementAlbum.Create(frame, text, button, collections)

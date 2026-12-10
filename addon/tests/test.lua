@@ -29,6 +29,18 @@ test("ready quests stay unfinished until turn-in and sort before active quests",
     q.completed=true;s=KH.Core.Summarize({q});eq(s.ready,0);eq(s.done,1);eq(s.percent,100)
 end)
 
+test("Stormwind Library gives one Ultra completion even after accepting the exchange again", function()
+    local q = quest(579, false, "AVAILABLE", {repeatable = true})
+    eq(KH.Core.Summarize({q}).total, 0)
+    q.firstTurnIn = KH.Core.firstTurnInQuests[579]
+    eq(KH.Core.Summarize({q}).total, 1)
+    eq(KH.Core.Summarize({q}).done, 0)
+    q.firstTurnInDone, q.active = true, true
+    local repeated = KH.Core.Summarize({q})
+    eq(repeated.done, 1)
+    eq(repeated.total, 1)
+end)
+
 test("ready filter includes optional and repeated quests without inflating completion",function()
     local s=KH.Core.Summarize({quest(1,false,"QUEST_LOG",{active=true,readyForTurnIn=true,breadcrumb=2}),
         quest(2,true,"QUEST_LOG",{active=true,readyForTurnIn=true,repeatable=true})})
@@ -714,6 +726,8 @@ assert(loadfile(ADDON_PATH.."Companions.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."MountData.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Mounts.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Toys.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."CookingData.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."Cooking.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."DungeonRunStages.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."DungeonGuide.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."QuestProgress.lua"))("ForeverCompletionist",KH)
@@ -2013,6 +2027,76 @@ test("header search includes completed quests outside the current zone without c
     assert(ui.globalSearchHint.shown)
     KH.settings.zoneID, KH.settings.expanded = previousZone, previousExpanded
     ui.Layout()
+end)
+
+test("Cooking tracks learned spells per character, filters local sources, and maps the ingredient search result", function()
+    local oldKnown, oldAPI, side = IsPlayerSpell, C_TradeSkillUI, UnitFactionGroup
+    local oldNPC, oldItem, oldZone = qdb.QueryNPCSingle, qdb.QueryItemSingle, KH.Adapter.CurrentZone
+    local oldMap = KH.Adapter.UiMap
+    local oldSaved, oldScan, oldDB = KH.settings.cookingLearned, KH.settings.cookingScanned, KH.CookingData
+    local oldOpen = KH.Compendium.OpenMap
+    local scroll = oldDB[7753]
+    eq(scroll.scroll, 6328)
+    eq(scroll.ingredients[1][1], 6289)
+    KH.CookingData = {[7753] = scroll, [2538] = oldDB[2538]}
+    KH.settings.cookingLearned = nil
+    UnitFactionGroup = function() return "Alliance" end
+    KH.Adapter.CurrentZone = function() return 12 end
+    KH.Adapter.UiMap = function(area) if area == 12 then return 1429 end end
+    qdb.QueryItemSingle = function(id, key)
+        if id == 6328 and key == "vendors" then return {66, 3086} end
+        if id == 6289 and key == "name" then return "Raw Longjaw Mud Snapper" end
+    end
+    qdb.QueryNPCSingle = function(id, key)
+        if key == "friendlyToFaction" then return id == 66 and "A" or "H" end
+        if key == "name" then return "Tharynn Bouden" end
+        if key == "spawns" then return {[12] = {{41.8, 67.1}}} end
+    end
+    IsPlayerSpell = function() return false end
+    local ui = KH.UI
+    ui.ShowCompact("recipes")
+    local list = ui.collections.recipes
+    list.search:SetText("raw longjaw mud snapper")
+    list.search.scripts.OnTextChanged(list.search, true)
+    eq(list.rows[1].entry.id, 7753)
+    eq(list.rows[1].entry.status, "missing")
+    eq(#KH.Cooking.Sources(list.rows[1].entry), 1)
+    list.scopeTabs[2].scripts.OnClick()
+    assert(list.progress:GetText():find("0 / 1", 1, true))
+    list.rows[1].scripts.OnClick(list.rows[1])
+    local spot
+    KH.Compendium.OpenMap = function(points) spot = points[1]; return true end
+    for _, action in ipairs(ui.questCard.actions) do
+        if action.shown and action.text:find("Tharynn Bouden", 1, true) then action.action(); break end
+    end
+    assert(spot and spot.map == 1429 and spot.x == 41.8)
+    local linked, learned = true, true
+    C_TradeSkillUI = {
+        IsTradeSkillLinked = function() return linked end,
+        GetBaseProfessionInfo = function() return {professionID = 185} end,
+        GetAllRecipeIDs = function() return {7753} end,
+        GetRecipeInfo = function() return {learned = learned} end,
+    }
+    KH.Cooking.Scan()
+    eq(KH.settings.cookingLearned, nil)
+    linked = false
+    event("NEW_RECIPE_LEARNED", 7753)
+    drain()
+    eq(list.rows[1].entry.status, "owned")
+    assert(list.progress:GetText():find("100%", 1, true))
+    assert(list.sourceCount:GetText():find("|cff73cf73", 1, true))
+    eq(list.completeIcon.shown, true)
+    eq(#KH.Cooking.List(nil, true, "6289", false, true), 0)
+    local firstChar = KH.settings.cookingLearned
+    KH.settings.cookingLearned = nil
+    eq(KH.Cooking.List(nil, false, "6289")[1].status, "missing")
+    eq(firstChar[7753], true)
+    ui.ShowView("zone")
+    list.zoneOnly = nil
+    KH.CookingData, KH.settings.cookingLearned, KH.settings.cookingScanned = oldDB, oldSaved, oldScan
+    qdb.QueryNPCSingle, qdb.QueryItemSingle = oldNPC, oldItem
+    KH.Adapter.CurrentZone, KH.Adapter.UiMap, KH.Compendium.OpenMap = oldZone, oldMap, oldOpen
+    IsPlayerSpell, C_TradeSkillUI, UnitFactionGroup = oldKnown, oldAPI, side
 end)
 
 test("collection tabs remember the last selected collection and refresh Toy Box ownership", function()
