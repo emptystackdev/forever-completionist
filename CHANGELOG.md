@@ -1,5 +1,15 @@
 # Forever Completionist
 
+## 0.21.1
+
+### English
+
+- Drag a recipe or any other standalone detail card by its title bar. The card remembers its position for each character. Use `/fc reset` to return it to the center.
+
+### Polski
+
+- Przeciągnij kartę przepisu lub inną samodzielną kartę szczegółów za pasek tytułu. Addon zapamiętuje położenie osobno dla każdej postaci. Komenda `/fc reset` przywraca kartę na środek ekranu.
+
 ## 0.21.0
 
 ### English

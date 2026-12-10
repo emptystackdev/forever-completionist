@@ -158,6 +158,32 @@ function Skin.Frame(name, parent, headerHeight)
     return f
 end
 
+function Skin.DraggableHeader(frame, positionKey)
+    local drag = CreateFrame("Frame", nil, frame)
+    drag:SetPoint("TOPLEFT", 5, -5)
+    drag:SetPoint("TOPRIGHT", -48, -5)
+    drag:SetHeight(52)
+    drag:EnableMouse(true)
+    drag:RegisterForDrag("LeftButton")
+    frame.dragHandle = drag
+
+    local moving = false
+    local function stopMoving()
+        if not moving then return end
+        moving = false
+        frame:StopMovingOrSizing()
+        frame:SetUserPlaced(false)
+        local point, _, relativePoint, x, y = frame:GetPoint(1)
+        KH.settings[positionKey] = {point = point, relativePoint = relativePoint, x = x or 0, y = y or 0}
+    end
+    drag:SetScript("OnDragStart", function()
+        frame:StartMoving()
+        moving = true
+    end)
+    drag:SetScript("OnDragStop", stopMoving)
+    frame:HookScript("OnHide", stopMoving)
+end
+
 function Skin.HeaderHeight(frame, height)
     frame.headerFill:SetHeight(height - 3)
     frame.headerRule:ClearAllPoints()

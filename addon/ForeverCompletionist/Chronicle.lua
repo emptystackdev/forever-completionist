@@ -292,29 +292,7 @@ function Chronicle.Create(label, button, rowIcon)
     fit(frame)
     positionFrame(frame)
 
-    local drag = CreateFrame("Frame", nil, frame)
-    drag:SetPoint("TOPLEFT", 5, -5)
-    drag:SetPoint("TOPRIGHT", -48, -5)
-    drag:SetHeight(52)
-    drag:EnableMouse(true)
-    drag:RegisterForDrag("LeftButton")
-    frame.dragHandle = drag
-
-    local moving = false
-    local function stopMoving()
-        if not moving then return end
-        moving = false
-        frame:StopMovingOrSizing()
-        frame:SetUserPlaced(false)
-        local point, _, relativePoint, x, y = frame:GetPoint(1)
-        KH.settings.chroniclePosition = {point = point, relativePoint = relativePoint, x = x or 0, y = y or 0}
-    end
-    drag:SetScript("OnDragStart", function()
-        frame:StartMoving()
-        moving = true
-    end)
-    drag:SetScript("OnDragStop", stopMoving)
-    frame:HookScript("OnHide", stopMoving)
+    Skin.DraggableHeader(frame, "chroniclePosition")
     frame.TitleText:SetFont(Skin.FontPath(), 24, "")
     frame.TitleText:ClearAllPoints()
     frame.TitleText:SetPoint("TOPLEFT", INSET, -16)
@@ -475,7 +453,7 @@ function Chronicle.Create(label, button, rowIcon)
     frame.album = KH.AchievementAlbum.Create(frame, text, button, collections)
     frame.viewTabs = {}
     local function viewTab(key, title, x, width)
-        local tab = button(drag, L(title), x, -3, width, function()
+        local tab = button(frame.dragHandle, L(title), x, -3, width, function()
             KH.settings.chronicleView = key
             Chronicle.ShowDashboard(frame)
         end, "tab", 16)

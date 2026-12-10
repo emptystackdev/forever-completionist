@@ -2102,6 +2102,54 @@ test("Recipe cards show the finished item's art and native effects, including la
     KH.Cooking.Sources = oldSources
 end)
 
+test("standalone recipe header moves the card and each Big Bear Steak vendor opens its own map", function()
+    local oldSources, oldTomTom, oldOpen = KH.Cooking.Sources, TomTom, C_Map.OpenWorldMap
+    local oldPosition = KH.settings.detailCardPosition
+    local vendors = {
+        { area=331, map=1440, x=50, y=66.6, title="Ulthaan" },
+        { area=405, map=1443, x=40.5, y=79.3, title="Super-Seller 680" },
+    }
+    KH.Cooking.Sources = function()
+        return {{kind="vendor", title=vendors[1].title, points={vendors[1]}},
+                {kind="vendor", title=vendors[2].title, points={vendors[2]}}}
+    end
+    local recipe = KH.CookingData[3397]
+    local entry = {id=3397, name=recipe.name, recipe=recipe, status="missing"}
+    local ui = KH.UI
+    local function open()
+        ui.OpenCollectionEntry(ui.collections.recipes, entry)
+        return ui.questCard
+    end
+    local card = open()
+    local starts, stops = 0, 0
+    card.StartMoving = function() starts = starts + 1 end
+    card.StopMovingOrSizing = function() stops = stops + 1 end
+    card.dragHandle.scripts.OnDragStart()
+    card:ClearAllPoints()
+    card:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 90, -65)
+    card.dragHandle.scripts.OnDragStop()
+    eq(starts, 1); eq(stops, 1)
+    eq(KH.settings.detailCardPosition.x, 90); eq(KH.settings.detailCardPosition.y, -65)
+
+    local mark, opened
+    TomTom = {AddWaypoint=function(_, map, x, y, opts) mark = {map, x, y, opts.title}; return {} end}
+    C_Map.OpenWorldMap = function(map) opened = map end
+    for _, vendor in ipairs(vendors) do
+        open()
+        eq(card:GetPoint(), "TOPLEFT")
+        mark, opened = nil, nil
+        for _, row in ipairs(card.actions) do
+            if row.shown and row.text:find(vendor.title, 1, true) then row.scripts.OnClick(row); break end
+        end
+        eq(opened, vendor.map); eq(mark[1], vendor.map); eq(mark[2], vendor.x / 100)
+        eq(mark[3], vendor.y / 100); eq(mark[4], vendor.title); eq(card:IsShown(), false)
+    end
+    card.StartMoving, card.StopMovingOrSizing = nil, nil
+    card:ClearAllPoints(); card:SetPoint("CENTER")
+    KH.settings.detailCardPosition = oldPosition
+    KH.Cooking.Sources, TomTom, C_Map.OpenWorldMap = oldSources, oldTomTom, oldOpen
+end)
+
 test("Cooking tracks learned spells per character, filters local sources, and maps the ingredient search result", function()
     local oldKnown, oldAPI, side = IsPlayerSpell, C_TradeSkillUI, UnitFactionGroup
     local oldNPC, oldItem, oldZone = qdb.QueryNPCSingle, qdb.QueryItemSingle, KH.Adapter.CurrentZone
