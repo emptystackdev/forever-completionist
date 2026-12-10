@@ -708,6 +708,17 @@ end
 
 local function questEndpoints(q, field, showSources, points)
     local lore = KH.QuestLore and KH.QuestLore[q.id]
+    if field == "startedBy" and showSources and lore and lore.pickupGuide then
+        local lines = {}
+        for _, spot in ipairs(lore.pickupGuide) do
+            local title = L(spot.label)
+            lines[#lines + 1] = title
+            if points then
+                points[#points + 1] = {map = spot.map, x = spot.x, y = spot.y, title = title}
+            end
+        end
+        return lines
+    end
     local spot = lore and lore.endpoints
     if spot then
         local spawns = {[spot.area] = {{spot.x, spot.y}}}

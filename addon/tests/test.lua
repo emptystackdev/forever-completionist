@@ -278,7 +278,7 @@ local qdb={DoableStates=reasons,
 }
 local zoneMap={[17]={[1]=true,[2]=true,[3]=true,[4]=true,[5]=true},[14]={[1]=true,[6]=true}}
 local zoneDB={GetZonesWithQuests=function()return zoneMap end,GetAreaIdByName=function()return 17 end,GetParentZoneId=function()return nil end}
-zoneDB.GetUiMapIdByAreaId=function(_,id) return ({[17]=1413,[14]=1411,[8]=1435,[33]=1434,[357]=1444,[440]=1446})[id] end
+zoneDB.GetUiMapIdByAreaId=function(_,id) return ({[17]=1413,[14]=1411,[8]=1435,[33]=1434,[357]=1444,[440]=1446,[10]=1431,[12]=1429,[1519]=1453})[id] end
 zoneDB.GetRelevantZones=function(map)
     -- Includes a raid, battleground and Forever dungeon to test real category semantics.
     local lookup={[2]={[17]="The Barrens",[14]="Durotar"},[9]={[16911]="The Drowned City",[2717]="Molten Core"},
@@ -2129,6 +2129,61 @@ test("details show start, objectives, item sources, turn-in and prerequisites wi
     activeIDs[6]=nil
     qdb.QueryNPCSingle,qdb.QueryObjectSingle,qdb.QueryItemSingle=savedNPC,savedObject,savedItem
     C_QuestLog.GetQuestObjectives=savedObjectives
+end)
+
+test("Elmpaw search areas and paladin clues open the selected waypoint on its own map", function()
+    local locale = KH.Locale.Current()
+    local savedTom, savedPoint = TomTom, UiMapPoint
+    local savedOpen, savedCan, savedSet = C_Map.OpenWorldMap, C_Map.CanSetUserWaypointOnMap, C_Map.SetUserWaypoint
+    local elmpaw = {id=91746, name="Elmpaw's Head", status="available", zoneOrSort=12}
+    local darkness = {id=95771, name="A Taste of Darkness", status="available", zoneOrSort=12}
+    local placed, opened = {}, nil
+    local function record(map, x, y)
+        placed[#placed + 1] = {map, x, y}
+        return true
+    end
+    local function click(label)
+        for _, button in ipairs(KH.UI.questCard.actions) do
+            if button.shown and button.text == label then
+                button.scripts.OnClick(button)
+                return
+            end
+        end
+        error("Missing map button: " .. label)
+    end
+    local function lastPin(map, x, y)
+        local mark = placed[#placed]
+        eq(mark[1], map); eq(mark[2], x/100); eq(mark[3], y/100); eq(opened, map)
+    end
+    C_Map.OpenWorldMap = function(map) opened = map end
+    KH.Locale.Set("plPL")
+    TomTom = {AddWaypoint=function(_, map, x, y) return record(map, x, y) end}
+    KH.UI.QuestDetails(elmpaw)
+    click(KH.Locale.Text("map.mark_search_areas"))
+    eq(#placed, 2); eq(placed[1][2], .75); eq(placed[1][3], .38); lastPin(1429, 82, 85)
+
+    TomTom = nil
+    UiMapPoint = {CreateFromCoordinates=function(map, x, y) return {map, x, y} end}
+    C_Map.CanSetUserWaypointOnMap = function() return true end
+    C_Map.SetUserWaypoint = function(point) return record(unpack(point)) end
+    for _, code in ipairs({"plPL", "enUS"}) do
+        KH.Locale.Set(code)
+        KH.UI.QuestDetails(elmpaw)
+        click(KH.Locale.Text("map.elmpaw_lake")); lastPin(1429, 75, 38)
+        click(KH.Locale.Text("map.elmpaw_tower")); lastPin(1429, 82, 85)
+        KH.UI.QuestDetails(darkness)
+        click(KH.Locale.Text("map.darkness_romulus")); lastPin(1453, 49.6, 45.8)
+        click(KH.Locale.Text("map.darkness_note")); lastPin(1453, 45.2, 43.6)
+        click(KH.Locale.Text("map.darkness_ada")); lastPin(1431, 4.4, 28.4)
+    end
+    darkness.status = "ready"
+    KH.UI.QuestDetails(darkness)
+    local detail = KH.Adapter.Details(darkness)
+    click(detail.finish[1]); lastPin(1431, 4.4, 28.4)
+    KH.UI.questCard:Hide()
+    TomTom, UiMapPoint = savedTom, savedPoint
+    C_Map.OpenWorldMap, C_Map.CanSetUserWaypointOnMap, C_Map.SetUserWaypoint = savedOpen, savedCan, savedSet
+    KH.Locale.Set(locale)
 end)
 
 test("quest card shows the Polish entry, scales to fit and clears it for another quest",function()

@@ -2353,8 +2353,21 @@ function UI.QuestDetails(q, previous, context, host, backLabel)
         table.insert(actions, 1, trail[1])
     end
     addSection(sections, stepsTitle, #steps > 0 and steps or L("quest.no_objective"), actions)
+    local guidedStart = lore and lore.pickupGuide
+    if guidedStart and canTake then
+        local points = detail.waypoints.start
+        local controls = {}
+        if lore.searchAreas and TomTom and type(TomTom.AddWaypoint) == "function" then
+            controls = waypointActions(points, L("map.mark_search_areas"), nil, host) or {}
+        end
+        for _, point in ipairs(points) do
+            local action = waypointActions({point}, point.title, nil, host)
+            controls[#controls + 1] = action[1]
+        end
+        addSection(sections, L(lore.searchAreas and "quest.search_areas" or "quest.unlock_steps"), nil, controls)
+    end
     if q.status == "ready" then addQuestContext() else turnIn() end
-    if not sameEndpoint then
+    if not sameEndpoint and not guidedStart then
         addLocation(sections, L("quest.start"), start ~= "" and start or L("quest.no_start"),
             detail.waypoints.start, host)
     end

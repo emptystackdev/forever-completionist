@@ -1,6 +1,14 @@
 {
   "name": "Polski",
   "strings": {
+    "map.darkness_ada": "3. Porozmawiaj z Adą na wyspie · Duskwood",
+    "map.darkness_note": "2. Przeczytaj Charred Note · Katakumby katedry",
+    "map.darkness_romulus": "1. Porozmawiaj z Romulusem · Katedra w Stormwind",
+    "map.elmpaw_lake": "Elmpaw · Północny brzeg Stone Cairn Lake",
+    "map.elmpaw_tower": "Elmpaw · Las na południe od Ridgepoint Tower",
+    "map.mark_search_areas": "Zaznacz oba rejony poszukiwań",
+    "quest.search_areas": "Gdzie szukać",
+    "quest.unlock_steps": "Jak odblokować zadanie",
     "collections.faction.Alliance": "Przymierze",
     "collections.faction.Horde": "Horda",
     "collections.faction.shared": "Wspólny",
