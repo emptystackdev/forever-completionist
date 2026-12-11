@@ -2,7 +2,7 @@
 
 Formerly **Azeroth Quest Completionist**.
 
-Track quests, learn cooking recipes, collect books, companion pets, mounts and toys, and plan dungeon runs in **World of Warcraft: Forever**. Open the addon with **`/fc`**. The original **`/aqc`** command also works. The interface and dungeon guides are available in English and Polish.
+Track quests, learn cooking recipes, collect books, companion pets, mounts, toys and tabards, and plan dungeon runs in **World of Warcraft: Forever**. Open the addon with **`/fc`**. The original **`/aqc`** command also works. The interface and dungeon guides are available in English and Polish.
 
 - Open **Collections → Recipes** to find cooking recipes by ingredient, see what this character knows, and mark local sources on the map. Each card shows the finished item’s icon and use effect above the ingredients.
 - See quests still needed for a zone’s completion with **To 100%**.
@@ -14,7 +14,7 @@ Track quests, learn cooking recipes, collect books, companion pets, mounts and t
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.21.1** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.22.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Upgrading from the old addon folder? See [moving or resetting settings](addon/ForeverCompletionist/README.md#moving-or-resetting-settings).
 

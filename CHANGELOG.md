@@ -1,6 +1,6 @@
 # Forever Completionist
 
-## Unreleased
+## 0.22.0
 
 ### English
 
