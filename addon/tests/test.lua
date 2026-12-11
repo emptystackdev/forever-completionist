@@ -727,6 +727,7 @@ assert(loadfile(ADDON_PATH.."MountData.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Mounts.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Toys.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Tabards.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."QuestRewardData.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."QuestRewards.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."CookingData.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Cooking.lua"))("ForeverCompletionist",KH)
@@ -5018,6 +5019,49 @@ test("quest rewards follow the opened quest, preserve choices and update on a la
     KH.Adapter.BaseQuestXP, KH.Adapter.QuestReputation = oldBase, oldRep
     for _, pair in ipairs(saved) do _G[pair[1]] = pair[2] end
     KH.Locale.Set(oldLocale)
+end)
+
+test("Westfall quest rewards survive empty log APIs, late item loads and changing cards", function()
+    local locale, oldItem, oldNames = KH.Locale.Current(), C_Item, KH.Adapter.ItemName
+    local oldFixed, oldChoices = GetNumQuestLogRewards, GetNumQuestLogChoices
+    local oldLoaded, oldOnQuest = HaveQuestData, C_QuestLog.IsOnQuest
+    KH.Locale.Set("enUS")
+    HaveQuestData = function() return true end
+    C_QuestLog.IsOnQuest = function() return false end
+    GetNumQuestLogRewards = function() return 0 end
+    GetNumQuestLogChoices = function() return 0 end
+    KH.Adapter.ItemName = function() return nil end
+    local names = {[1566] = "Edge of the People's Militia", [1480] = "Fist of the People's Militia",
+        [12296] = "Spark of the People's Militia"}
+    local requests = {}
+    C_Item = {GetItemNameByID = function(id) return names[id] end,
+        RequestLoadItemDataByID = function(id) requests[id] = (requests[id] or 0) + 1 end}
+
+    local ui = KH.UI
+    ui.QuestDetails({id = 14, name = "The People's Militia", status = "available"})
+    local card = ui.questCard
+    local choices = "Choose one\n  Edge of the People's Militia\n  Fist of the People's Militia\n  Spark of the People's Militia\n  "
+    assert(card.copyText:find(choices .. "#270006", 1, true))
+    eq(requests[270006], 1)
+    names[270006] = "Boots of the People's Militia"
+    event("ITEM_DATA_LOAD_RESULT", 270006, true)
+    assert(card.copyText:find(choices .. names[270006], 1, true))
+    assert(not card.copyText:find("You receive", 1, true))
+    ui.QuestDetails({id = 12, name = "The People's Militia", status = "done"})
+    event("ITEM_DATA_LOAD_RESULT", 270006, true)
+    assert(not card.copyText:find("Choose one", 1, true))
+    assert(not card.copyText:find("have not been verified", 1, true))
+
+    -- A quest with both reward groups keeps its original stack sizes.
+    local text = KH.QuestRewards.Text(103, true)
+    assert(text:find("You receive\n  #955\n  #1180", 1, true))
+    assert(text:find("Choose one\n  3 × #2455\n  3 × #118", 1, true))
+    assert(KH.QuestRewards.Text(9000000, true):find("have not been verified", 1, true))
+    card:Hide()
+    C_Item, KH.Adapter.ItemName = oldItem, oldNames
+    GetNumQuestLogRewards, GetNumQuestLogChoices = oldFixed, oldChoices
+    HaveQuestData, C_QuestLog.IsOnQuest = oldLoaded, oldOnQuest
+    KH.Locale.Set(locale)
 end)
 
 test("tabards track appearances, filter by faction and source, and open the dressing room", function()

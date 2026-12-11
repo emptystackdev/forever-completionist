@@ -10,7 +10,7 @@ local sources, sourceFaction, sourceLocale = {}, nil, nil
 
 local function itemName(id)
     return (C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id))
-        or KH.Adapter.CookingItemName(id) or ("#" .. id)
+        or KH.Adapter.ItemName(id) or ("#" .. id)
 end
 
 local productScanner

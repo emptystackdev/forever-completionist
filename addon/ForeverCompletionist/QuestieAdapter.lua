@@ -729,7 +729,7 @@ local function questEndpoints(q, field, showSources, points)
 end
 
 -- Keep acquisition data in Questie so Forever corrections apply without an addon release.
-function A.CookingItemName(id)
+function A.ItemName(id)
     return A.Ready() and call(db.QueryItemSingle, id, "name") or nil
 end
 

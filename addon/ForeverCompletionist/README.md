@@ -4,6 +4,8 @@ Wersja 0.21.1. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp**
 
 Po listę wyglądów i wskazówki zdobycia wejdź w **Kolekcje → Tabardy** albo wpisz `/fc tabardy`. W szczegółach questa znajdziesz XP, pieniądze, przedmioty gwarantowane i nagrody do wyboru. Jeśli gra nie wczytała jeszcze nagród, bazowe XP z Questie ma osobną etykietę.
 
+Quest item reward data adapted from [Efficient Games](https://efficient.games), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The addon extracts guaranteed items, choices and stack sizes from the [Forever client observations](https://github.com/JIVESCORP/eg-link-output-wowf/tree/e71b7c8871241cdbdfca149fbffeb488b1cb8dfc/data/wowf) for use when the game omits reward items.
+
 Open **Collections → Recipes** or type `/fc recipes` to search Cooking by recipe, ingredient or item ID. **In this zone** uses known acquisition locations for your faction. The percentage counts learned recipe spells on the current character. Both the scroll and its ingredients can be in your bags before you learn a recipe.
 
 Open a recipe to see the cooked item’s icon and use effect above the ingredients. Healing, mana and any food bonuses use the description supplied by your game client.

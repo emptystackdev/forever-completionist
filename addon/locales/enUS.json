@@ -296,6 +296,7 @@
     "reward.money": "Money · %s",
     "reward.coins": "%dg %ds %dc",
     "reward.items": "You receive",
+    "reward.items_unknown": "Item rewards have not been verified for this quest.",
     "reward.choice": "Choose one",
     "reward.spell": "Spell · %s",
     "reward.rep": "Reputation · %s (%s)",

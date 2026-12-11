@@ -8,6 +8,7 @@
     "reward.money": "Pieniądze · %s",
     "reward.coins": "%d zł. %d sr. %d m.",
     "reward.items": "Otrzymasz",
+    "reward.items_unknown": "Brak potwierdzonych danych o przedmiotach za to zadanie.",
     "reward.choice": "Wybierz jedną nagrodę",
     "reward.spell": "Zaklęcie · %s",
     "reward.rep": "Reputacja · %s (%s)",

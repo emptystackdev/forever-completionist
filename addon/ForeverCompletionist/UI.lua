@@ -2437,13 +2437,15 @@ function UI.QuestDetails(q, previous, context, host, backLabel)
     card.refreshQuestRewards = function(confirmed, itemID)
         if itemID and not pendingItems[itemID] and not pendingItems.any then return end
         loaded = confirmed or loaded or KH.QuestRewards.Loaded(q.id)
-        local body
+        local body, previousItems = nil, pendingItems
         body, pendingItems = KH.QuestRewards.Text(q.id, loaded)
+        KH.QuestRewards.RequestItems(pendingItems, previousItems)
         if body ~= reward.body then
             reward.body = body
             drawCardContents(card, q.name, subtitle, sections, nil, presentation, pageTop)
         end
     end
+    KH.QuestRewards.RequestItems(pendingItems)
     if not loaded and C_QuestLog and C_QuestLog.RequestLoadQuestByID then
         C_QuestLog.RequestLoadQuestByID(q.id)
     end

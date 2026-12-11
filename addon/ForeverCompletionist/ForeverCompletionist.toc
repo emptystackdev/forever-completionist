@@ -12,6 +12,7 @@ Core.lua
 LocaleData.lua
 Locale.lua
 QuestieAdapter.lua
+QuestRewardData.lua
 QuestRewards.lua
 Skin.lua
 QuestLore.lua
