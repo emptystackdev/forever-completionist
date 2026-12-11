@@ -1,6 +1,6 @@
 # Forever Completionist
 
-## 0.23.0-beta.1
+## 0.23.0
 
 ### English
 
