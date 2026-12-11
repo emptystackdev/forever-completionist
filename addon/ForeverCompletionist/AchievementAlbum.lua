@@ -19,6 +19,8 @@ local LIST_TOP, PAGER_TOP = 48, 465
 local LIST_HEIGHT = PAGER_TOP - LIST_TOP - 6
 local ROW_PITCH = ROW_HEIGHT + ROW_GAP
 local PAGE_SIZE = math.floor((LIST_HEIGHT + ROW_GAP) / ROW_PITCH)
+local DUNGEON_PITCH = 51
+local DUNGEON_PAGE = math.floor((LIST_HEIGHT + ROW_GAP) / DUNGEON_PITCH)
 
 local function art(parent, key, width, height, x, y, layer)
     local region = parent:CreateTexture(nil, layer or "ARTWORK")
@@ -99,7 +101,8 @@ local function goals(frame)
             output[#output + 1] = {
                 id = entry.id or entry.book.item, name = entry.name, entry = entry, category = "item", view = collection,
                 total = known and 1, done = known and ((entry.status == "owned" or entry.status == "delivered") and 1 or 0),
-                detail = L((entry.recipe and "recipes.status." or entry.book and "books.status." or "pets.status.") .. entry.status),
+                detail = entry.key and L("keys.location." .. entry.location)
+                    or L((entry.recipe and "recipes.status." or entry.book and "books.status." or "pets.status.") .. entry.status),
                 icon = entry.icon or tile.albumIcon,
             }
         end
@@ -269,6 +272,54 @@ local function makeCard(body, frame, text, button)
     return row
 end
 
+local function dungeonRow(body, frame, text, index)
+    local row = CreateFrame("Button", nil, body)
+    row:SetSize(CARD_WIDTH, DUNGEON_PITCH - ROW_GAP)
+    row:SetPoint("TOPLEFT", 11, -LIST_TOP - (index - 1) * DUNGEON_PITCH)
+    Skin.ListRow(row)
+    local tile = CreateFrame("Frame", nil, row)
+    tile:SetSize(37, 37)
+    tile:SetPoint("LEFT", 8, 0)
+    Skin.Field(tile)
+    row.icon = tile:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(33, 33)
+    row.icon:SetPoint("CENTER")
+    row.name = text(row, "GameFontHighlight", 55, -4, CARD_WIDTH - 171, 15)
+    row.count = text(row, "GameFontDisableSmall", 56, -24, CARD_WIDTH - 171, 12)
+    row.percent = rowLabel(text, row, "GameFontNormal", CARD_WIDTH - 106, 69, 16)
+    row.percent:SetJustifyH("RIGHT")
+    row.check = row:CreateTexture(nil, "OVERLAY")
+    row.check:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+    row.check:SetSize(17, 17)
+    row.check:SetPoint("BOTTOMRIGHT", tile, 3, -1)
+    rowLabel(text, row, "GameFontDisableSmall", CARD_WIDTH - 22, 16, 16):SetText("›")
+    local rim = edge(row, "Interface\\Buttons\\WHITE8X8", 1)
+    rim:SetBackdropBorderColor(.85, .65, .29, .9)
+    rim:EnableMouse(false)
+    rim:Hide()
+    row:SetScript("OnEnter", function() rim:Show() end)
+    row:SetScript("OnLeave", function() rim:Hide() end)
+    row:SetScript("OnHide", function() rim:Hide() end)
+    row:SetScript("OnClick", function(self) openGoal(frame, self.goal) end)
+    return row
+end
+
+local function paintDungeon(row, goal)
+    row.goal = goal
+    row.name:SetText(goal.name)
+    local value = percent(goal)
+    row.count:SetText(value and L("dungeon.quest_count", goal.done, goal.total) or L("loading.unavailable"))
+    row.percent:SetText(value and (math.floor(value) .. "%") or "—")
+    row.check:SetShown(value == 100)
+    local dungeon = KH.DungeonRunStages[goal.id]
+    if not UI.SetDungeonPortrait(row.icon, dungeon and dungeon.portrait and dungeon.portrait.display) then
+        row.icon.portraitDisplay = nil
+        row.icon:SetTexture(ICON .. icons.dungeons)
+        row.icon:SetTexCoord(.07, .93, .07, .93)
+    end
+    row:Show()
+end
+
 function Album.Create(frame, text, button, collections)
     local a = CreateFrame("Frame", nil, frame)
     a:SetAllPoints()
@@ -367,6 +418,8 @@ function Album.Create(frame, text, button, collections)
     end, "standard", 12)
     a.empty = text(body, "GameFontDisableSmall", 19, -57, 583, 13)
     a.emptyDone = text(body, "GameFontDisableSmall", 19, -289, 583, 13)
+    a.dungeonRows = {}
+    for i = 1, DUNGEON_PAGE do a.dungeonRows[i] = dungeonRow(body, frame, text, i) end
     a.rows = {}
     for i = 1, PAGE_SIZE do a.rows[i] = makeCard(body, frame, text, button) end
     a.before = button(body, "‹", 13, -PAGER_TOP, 41, function() a.page = a.page - 1; Album.Render(frame) end, "standard", 17)
@@ -449,14 +502,17 @@ function Album.Render(frame)
     a.empty:Hide()
     a.emptyDone:Hide()
     for _, row in ipairs(a.rows) do row:Hide(); row.goal = nil end
+    for _, row in ipairs(a.dungeonRows) do row:Hide(); row.goal = nil end
     local y, pitch = LIST_TOP, ROW_PITCH
+    local chooseDefault = overview and a.initialExpansion
     local function display(index, goal)
         local row = a.rows[index]
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", 11, -y)
         row:SetHeight(math.min(ROW_HEIGHT, pitch - 1))
-        if a.initialExpansion then
-            a.expandedID, a.expandedCategory, a.initialExpansion = goal.id, goal.category, false
+        if chooseDefault then
+            a.expandedID, a.expandedCategory = goal.id, goal.category
+            chooseDefault = false
         end
         local expanded = a.expandedID == goal.id and a.expandedCategory == goal.category
         paint(frame, row, goal, expanded)
@@ -502,11 +558,13 @@ function Album.Render(frame)
                 rows[#rows + 1] = goal
             end
         end
-        local pages = math.max(1, math.ceil(#rows / PAGE_SIZE))
+        local dungeonList = a.category == "dungeons" and not a.collection
+        local pageSize = dungeonList and DUNGEON_PAGE or PAGE_SIZE
+        local pages = math.max(1, math.ceil(#rows / pageSize))
         a.page = math.max(1, math.min(a.page, pages))
-        local offset = (a.page - 1) * PAGE_SIZE
+        local offset = (a.page - 1) * pageSize
         a.heading:SetText(a.collection and frame.collections[a.collection].name:GetText() or L(categoryNames[a.category]))
-        local visible = math.min(PAGE_SIZE, #rows - offset)
+        local visible = math.min(pageSize, #rows - offset)
         for i = 1, visible do
             local goal = rows[offset + i]
             if goal.id == a.expandedID and goal.category == a.expandedCategory then
@@ -514,11 +572,14 @@ function Album.Render(frame)
                 break
             end
         end
-        for i = 1, visible do display(i, rows[offset + i]) end
+        for i = 1, visible do
+            if dungeonList then paintDungeon(a.dungeonRows[i], rows[offset + i])
+            else display(i, rows[offset + i]) end
+        end
         a.empty:SetText(L(a.category == "earned" and "album.no_earned" or not a.summary and "loading.waiting" or "quest.empty_category"))
         a.empty:SetShown(#rows == 0)
         a.before:SetShown(pages > 1); a.after:SetShown(pages > 1); a.pages:SetShown(pages > 1)
         a.before:SetEnabled(a.page > 1); a.after:SetEnabled(a.page < pages)
-        a.pages:SetText(L("pagination.range", offset + 1, math.min(offset + PAGE_SIZE, #rows), #rows))
+        a.pages:SetText(L("pagination.range", offset + 1, math.min(offset + pageSize, #rows), #rows))
     end
 end

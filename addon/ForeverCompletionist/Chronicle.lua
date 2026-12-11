@@ -19,6 +19,7 @@ local collections = {
     {view = "toys", title = "toys.tab", texture = "INV_Misc_Toy_02"},
     {view = "recipes", title = "recipes.cooking", texture = "INV_Misc_Food_15"},
     {view = "tabards", title = "tabards.tab", texture = "INV_Shirt_GuildTabard_01"},
+    {view = "keys", title = "keys.tab", texture = "INV_Misc_Key_14"},
 }
 
 -- Forever adds Blood and Thunder before Warlord's Command. The first three
@@ -434,12 +435,13 @@ function Chronicle.Create(label, button, rowIcon)
     shelf:SetSize(JOURNAL_WIDTH, 155)
     Skin.Divider(shelf, 0, 0, JOURNAL_WIDTH)
     text(shelf, "GameFontNormal", 0, -14, JOURNAL_WIDTH, 18):SetText(L("collections.tab"))
-    local tileWidth = (JOURNAL_WIDTH - 16) / 3
+    local columns = math.ceil(#collections / 2)
+    local tileWidth = (JOURNAL_WIDTH - (columns - 1) * 8) / columns
     frame.collections = {}
     for index, spec in ipairs(collections) do
         local view = spec.view
-        local x = ((index - 1) % 3) * (tileWidth + 8)
-        local y = -48 - math.floor((index - 1) / 3) * 55
+        local x = ((index - 1) % columns) * (tileWidth + 8)
+        local y = -48 - math.floor((index - 1) / columns) * 55
         local tile = button(shelf, "", x, y, tileWidth, function() UI.ShowCompact(view) end, "action")
         tile:SetHeight(50)
         Skin.CardAction(tile)

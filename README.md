@@ -2,19 +2,20 @@
 
 Formerly **Azeroth Quest Completionist**.
 
-Track quests, learn cooking recipes, collect books, companion pets, mounts, toys and tabards, and plan dungeon runs in **World of Warcraft: Forever**. Open the addon with **`/fc`**. The original **`/aqc`** command also works. The interface and dungeon guides are available in English and Polish.
+Track quests, learn cooking recipes, collect books, companion pets, mounts, toys, tabards and dungeon keys, and plan dungeon runs in **World of Warcraft: Forever**. Open the addon with **`/fc`**. The original **`/aqc`** command also works. The interface and dungeon guides are available in English and Polish.
 
 - Open **Collections → Recipes** to find cooking recipes by ingredient, see what this character knows, and mark local sources on the map. Each card shows the finished item’s icon and use effect above the ingredients.
 - See quests still needed for a zone’s completion with **To 100%**.
 - Open quest cards for objectives, pickup and turn-in locations, XP, money, guaranteed items and reward choices. Questie base XP is labelled separately when the game cannot report the current reward.
 - Open **Collections → Tabards** or `/fc tabards` to track wardrobe appearances, read acquisition instructions and try on a tabard. Switch between your faction and both factions.
+- Open **Collections → Keys** or `/fc keys` for each key’s source, purpose and last known location on this character. Visit the bank to update its contents. The preparation page links to the keys used in that dungeon.
 - Enable **Ultra Completionist** in **Settings** to count the first turn-in of reviewed repeatable quests.
 
 ![Big Bear Steak recipe showing its food bonus, ingredients and two vendors with map buttons](docs/images/cooking-recipe.png)
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.22.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.23.0-beta.1** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Upgrading from the old addon folder? See [moving or resetting settings](addon/ForeverCompletionist/README.md#moving-or-resetting-settings).
 

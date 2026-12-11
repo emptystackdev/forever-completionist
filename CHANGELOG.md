@@ -1,5 +1,19 @@
 # Forever Completionist
 
+## 0.23.0-beta.1 · Local preview
+
+### English
+
+- Collections tracks 10 dungeon keys and shortcut items per character. Each card explains how to get the item and what it opens. Dungeon preparation shows which keys to bring from the bank.
+- Quest, cooking recipe and key cards highlight the next action when there is one.
+- Dungeon rows in the Achievement Chronicle show the boss portrait where available, quest count and percentage. Click anywhere on a row to open the plan.
+
+### Polski
+
+- W Kolekcjach znajdziesz 10 kluczy i przedmiotów odblokowujących skróty. Postęp jest osobny dla każdej postaci. Karta pokazuje źródło i zastosowanie, a plan dungeonu przypomina o kluczu w banku.
+- Karty questów, przepisów i kluczy wyróżniają następny krok, gdy można wskazać konkretną czynność.
+- Lista dungeonów w Kronice pokazuje portrety dostępnych bossów, liczbę ukończonych zadań i procent. Kliknięcie wiersza otwiera plan.
+
 ## 0.22.0
 
 ### English

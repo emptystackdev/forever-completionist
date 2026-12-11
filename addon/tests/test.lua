@@ -142,6 +142,7 @@ function methods:SetWordWrap(value) self.wordWrap=value end
 function methods:SetSpacing(value) self.spacing=value end
 function methods:SetColorTexture(...) self.color={...} end
 function methods:SetBackdrop(data) self.backdrop = data end
+function methods:SetBackdropBorderColor(...) self.borderColor = {...} end
 function methods:SetGradient(direction, first, last) self.gradient={direction,first,last} end
 function methods:SetStatusBarColor(...) self.barColor={...} end
 function methods:GetStatusBarTexture()
@@ -727,6 +728,8 @@ assert(loadfile(ADDON_PATH.."MountData.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Mounts.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Toys.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Tabards.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."DungeonKeys.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."NextStep.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."QuestRewardData.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."QuestRewards.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."CookingData.lua"))("ForeverCompletionist",KH)
@@ -2815,7 +2818,7 @@ test("world map pins follow missing books, ignore disputed coordinates and respe
     local savedItems, savedCompleted = C_Item, C_QuestLog.IsQuestFlaggedCompleted
     local pickupCount = 0
     C_Item = {GetItemCount = function(id, includesBank)
-        eq(includesBank, true)
+        if id == 220346 then eq(includesBank, true) end
         return id == 220346 and pickupCount or 0
     end}
     C_QuestLog.IsQuestFlaggedCompleted = function() return false end
@@ -5103,6 +5106,151 @@ test("tabards track appearances, filter by faction and source, and open the dres
     rows = KH.Tabards.List(true, true, "#272449", false); eq(#rows, 0)
     card:Hide(); ui.ShowView("zone")
     C_TransmogCollection, UnitFactionGroup, DressUpItemLink = oldWardrobe, oldFaction, oldDress
+end)
+
+test("dungeon keys keep character history across bank visits and keyring moves", function()
+    local items, container, quests, settings = C_Item, C_Container, C_QuestLog, KH.settings
+    local carried, bank, ring, flags = {}, {}, {}, {}
+    local bankVisible = false
+    C_Item = {GetItemCount = function(id, includeBank)
+        return (carried[id] or 0) + (includeBank and bankVisible and bank[id] or 0)
+    end}
+    C_Container = {GetContainerNumSlots = function() return #ring end,
+        GetContainerItemID = function(_, slot) return ring[slot] end}
+    C_QuestLog = {IsQuestFlaggedCompleted = function(id) return flags[id] end}
+    KH.settings = {}
+    local function key(id)
+        return KH.DungeonKeys.List(nil, false, "#" .. id)[1]
+    end
+    eq(key(7146).location, "unseen")
+    ring[1] = 7146
+    KH.DungeonKeys.Scan()
+    eq(key(7146).location, "ring")
+    eq(#KH.DungeonKeys.List(nil, true, "#7146"), 0)
+    ring[1], carried[7146] = nil, 1
+    KH.DungeonKeys.Scan()
+    eq(key(7146).location, "bags")
+    flags[7046] = true
+    KH.DungeonKeys.Scan()
+    eq(key(17191).location, "unlocated")
+    bankVisible, bank[17191] = true, 1
+    KH.DungeonKeys.Scan("BANKFRAME_OPENED")
+    eq(key(17191).location, "bank")
+    eq(KH.NextStep.Key(key(17191)), KH.Locale.Text("next.bank", "Scepter of Celebras"))
+    bankVisible = false
+    KH.DungeonKeys.Scan("BANKFRAME_CLOSED")
+    local history = KH.settings
+    KH.settings = {}
+    flags[7046] = false
+    eq(key(17191).status, "missing")
+    KH.settings = history
+    eq(key(17191).location, "bank")
+    bankVisible, bank[17191], carried[17191] = true, nil, 1
+    KH.DungeonKeys.Scan("BANKFRAME_OPENED")
+    eq(key(17191).location, "bags")
+    carried[17191] = nil
+    KH.DungeonKeys.Scan()
+    eq(key(17191).status, "owned")
+    eq(key(17191).location, "unlocated")
+    eq(#KH.DungeonKeys.ForDungeon(2017), 2)
+    eq(KH.DungeonKeys.ForDungeon(2100)[1].id, 17191)
+    eq(#KH.DungeonKeys.List(nil, false, "Maraudon"), 1)
+    C_Item, C_Container, C_QuestLog, KH.settings = items, container, quests, settings
+    KH.DungeonKeys.Scan()
+end)
+
+test("next step uses quest state, unfinished objectives and the local recipe vendor", function()
+    local live, sources = KH.Adapter.LiveObjectives, KH.Cooking.Sources
+    local detail = {finish = {"NPC B"}, start = {"NPC A"}, goals = {"Fallback"}, prerequisites = {}}
+    eq(KH.NextStep.Quest({id=1, status="ready"}, detail), KH.Locale.Text("next.turn_in", "NPC B"))
+    eq(KH.NextStep.Quest({id=1, status="available"}, detail), KH.Locale.Text("next.pick_up", "NPC A"))
+    eq(KH.NextStep.Quest({id=1, status="done"}, detail), nil)
+    KH.Adapter.LiveObjectives = function() return {{text="Finished",done=true},{text="Collect 2 gems",done=false}} end
+    eq(KH.NextStep.Quest({id=1, status="active"}, detail), "Collect 2 gems")
+    KH.Cooking.Sources = function() return {
+        {kind="vendor",title="Elsewhere",points={{area=40}}},
+        {kind="vendor",title="Local",points={{area=33}}}} end
+    local recipe = {recipe={},status="missing"}
+    eq(KH.NextStep.Recipe(recipe,33), KH.Locale.Text("next.recipe.vendor", "Local — " .. KH.Adapter.ZoneName(33)))
+    recipe.status = "owned"
+    eq(KH.NextStep.Recipe(recipe,33),nil)
+    KH.Adapter.LiveObjectives, KH.Cooking.Sources = live, sources
+end)
+
+test("Chronicle dungeon rows fit the pager, open in the same window and retain the page", function()
+    local ui = KH.UI
+    local oldView, oldScan, oldLevel, oldFaction = KH.settings.chronicleView, KH.Adapter.Scan, UnitLevel, UnitFactionGroup
+    UnitLevel = function() return 55 end
+    UnitFactionGroup = function() return "Horde" end
+    KH.settings.chronicleView = "album"
+    ui.OpenChronicle()
+    local frame = ui.chronicle
+    KH.Chronicle.ShowDashboard(frame)
+    local zones = {}
+    for area, route in pairs(KH.DungeonRunStages) do
+        zones[#zones+1] = {zoneID=area,zoneName=route.name,category="dungeons",done=1,total=2}
+    end
+    local album = frame.album
+    album.summary = {zones=zones,loaded=true}
+    album.tabs.dungeons.scripts.OnClick()
+    eq(album.dungeonRows[1].percent:GetText(),"50%")
+    eq(album.dungeonRows[1].check:IsShown(),false)
+    local last = bounds(album.dungeonRows[#album.dungeonRows],frame)
+    assert(last.y + last.h < bounds(album.before,frame).y)
+    album.after.scripts.OnClick()
+    eq(album.page,2)
+    local row = album.dungeonRows[1]
+    local selected = row.goal.id
+    KH.Adapter.Scan = function(area)
+        eq(area,selected)
+        return {zoneID=area,zoneName=row.goal.name,rows={},done=1,total=2}
+    end
+    row.scripts.OnClick(row)
+    assert(frame.page:IsShown() and not album:IsShown())
+    eq(frame.page.dungeonRun.summary.zoneID,selected)
+    KH.Adapter.Scan = oldScan
+    frame.pageBack.scripts.OnClick(frame.pageBack)
+    eq(album.category,"dungeons")
+    eq(album.page,2)
+    eq(album:IsShown(),true)
+    album.tabs.world.scripts.OnClick()
+    eq(row:IsShown(),false)
+    frame:Hide()
+    KH.settings.chronicleView, UnitLevel, UnitFactionGroup = oldView, oldLevel, oldFaction
+end)
+
+test("keys shortcut, preparation link and live bank reminder use the same key card", function()
+    local ui = KH.UI
+    local items, settings = C_Item, KH.settings.dungeonKeys
+    local inBank = true
+    C_Item = {GetItemCount=function(id, includesBank)
+        if id ~= 17191 then return 0 end
+        return (includesBank or not inBank) and 1 or 0
+    end}
+    KH.settings.dungeonKeys = nil
+    KH.DungeonKeys.Scan("BANKFRAME_OPENED")
+    addonSlash("klucze")
+    eq(KH.settings.view,"keys")
+    local summary = {zoneID=2100,zoneName="Maraudon",rows={},total=0,done=0}
+    ui.OpenDungeonPlan(summary,nil,{phase="prepare"})
+    local card = ui.questCard
+    eq(card.sections[1].title:GetText(), KH.Locale.Text("keys.plan"))
+    local action = card.actions[1]
+    eq(action:GetText(), "Scepter of Celebras")
+    action.action()
+    eq(card.collection.entry.id,17191)
+    eq(card.sections.nextStep.body:GetText(),KH.Locale.Text("next.bank","Scepter of Celebras"))
+    inBank = false
+    KH.DungeonKeys.Scan()
+    ui.RefreshCollection("keys")
+    eq(card.collection.entry.location,"bags")
+    eq(card.sections.nextStep.frame:IsShown(),false)
+    card.previous()
+    eq(card.dungeonRun.phase,"prepare")
+    card:Hide()
+    C_Item, KH.settings.dungeonKeys = items, settings
+    KH.DungeonKeys.Scan("BANKFRAME_CLOSED")
+    ui.ShowView("zone")
 end)
 
 print(string.format("PASS: %d checks (Lua %s)",count,_VERSION))
