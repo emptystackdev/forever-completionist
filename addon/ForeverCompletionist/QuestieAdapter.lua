@@ -3,7 +3,7 @@ local L = KH.Locale.Text
 local A = {}
 KH.Adapter = A
 local db, zones, player, names, reputation, professions
-local index, reasons
+local index, reasons, questXP
 local reverseChains, chainCallbacks
 local turnedIn = {}
 local uiMaps = {}
@@ -144,6 +144,7 @@ function A.Ready()
         end
         reputation = call(QuestieLoader.ImportModule, QuestieLoader, "QuestieReputation")
         professions = call(QuestieLoader.ImportModule, QuestieLoader, "QuestieProfessions")
+        questXP = call(QuestieLoader.ImportModule, QuestieLoader, "QuestXP")
         -- Questie debounces skill events before updating its cached professions.
         if professions and type(professions.Update) == "function" and KH.QueueRefresh then
             call(hooksecurefunc, professions, "Update", KH.QueueRefresh)
@@ -959,6 +960,22 @@ function A.CompletionCondition(q)
         references = {query(q.id, "disabledByQuest")}
     end
     return label, extra, references
+end
+
+function A.BaseQuestXP(id)
+    local row = questXP and questXP.db and questXP.db[id]
+    return type(row) == "table" and type(row[2]) == "number" and row[2] > 0 and row[2] or nil
+end
+
+function A.QuestReputation(id)
+    local lines = {}
+    for _, pair in ipairs(reputation and call(reputation.GetReputationReward, id) or {}) do
+        if type(pair[2]) == "number" and pair[2] ~= 0 then
+            local name = call(reputation.GetFactionName, pair[1]) or (L("quest.faction_prefix") .. pair[1])
+            lines[#lines + 1] = L("reward.rep", name, string.format("%+d", pair[2]))
+        end
+    end
+    return lines
 end
 
 function A.Details(q)

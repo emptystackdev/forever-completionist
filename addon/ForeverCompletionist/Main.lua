@@ -153,7 +153,8 @@ local function init()
     s.scale = type(s.scale) == "number" and math.max(KH.UI.MIN_SCALE, math.min(KH.UI.MAX_SCALE, s.scale)) or 1
     s.expanded = s.expanded == true; s.locked = s.locked == true
     if s.view ~= "overall" and s.view ~= "quests" and s.view ~= "books"
-        and s.view ~= "companions" and s.view ~= "mounts" and s.view ~= "toys" and s.view ~= "recipes" and s.view ~= "dungeons" then
+        and s.view ~= "companions" and s.view ~= "mounts" and s.view ~= "toys" and s.view ~= "recipes"
+        and s.view ~= "tabards" and s.view ~= "dungeons" then
         s.view = "zone"
     end
     if s.view ~= "zone" then s.expanded = true end
@@ -259,6 +260,7 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
     elseif command == "mounts" or command == "wierzchowce" then KH.UI.ShowCompact("mounts")
     elseif command == "toys" or command == "zabawki" then KH.UI.ShowCompact("toys")
     elseif command == "recipes" or command == "przepisy" then KH.UI.ShowCompact("recipes")
+    elseif command == "tabards" or command == "tabardy" then KH.UI.ShowCompact("tabards")
     elseif command == "language" or command == "jezyk" then KH.UI.OpenLanguage()
     elseif command == "debug" then print(KH.displayName .. " · " .. (KH.lastError or L("command.no_errors")))
     elseif command == "help" or command == "pomoc" then
@@ -295,6 +297,21 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         if started and KH.UI.HasVisibleWindow() then KH.UI.RefreshCollection("companions") end
     elseif event == "NEW_MOUNT_ADDED" then
         if started and KH.UI.HasVisibleWindow() then KH.UI.RefreshCollection("mounts") end
+    elseif event == "QUEST_DATA_LOAD_RESULT" then
+        if started then
+            local id, success = ...
+            KH.UI.RefreshQuestRewards(id, success == true)
+        end
+    elseif event == "ITEM_DATA_LOAD_RESULT" then
+        local id, success = ...
+        local tracked = KH.Tabards.OnItemData(id, success)
+        if started and success then
+            KH.UI.RefreshQuestRewards(nil, false, id)
+            if tracked and KH.UI.HasVisibleWindow() then KH.UI.RefreshCollection("tabards") end
+        end
+    elseif event == "TRANSMOG_COLLECTION_UPDATED" or event == "TRANSMOG_COLLECTION_SOURCE_ADDED"
+        or event == "TRANSMOG_COLLECTION_SOURCE_REMOVED" then
+        if started and KH.UI.HasVisibleWindow() then KH.UI.RefreshCollection("tabards") end
     elseif event == "TOYS_UPDATED" then
         if started and KH.UI.HasVisibleWindow() then KH.UI.RefreshCollection("toys") end
     elseif event == "PLAYER_ENTERING_WORLD" then
@@ -343,6 +360,10 @@ eventFrame:RegisterEvent("PET_JOURNAL_LIST_UPDATE")
 eventFrame:RegisterEvent("NEW_PET_ADDED")
 eventFrame:RegisterEvent("NEW_MOUNT_ADDED")
 eventFrame:RegisterEvent("TOYS_UPDATED")
+for _, event in ipairs({"QUEST_DATA_LOAD_RESULT", "ITEM_DATA_LOAD_RESULT", "TRANSMOG_COLLECTION_UPDATED",
+    "TRANSMOG_COLLECTION_SOURCE_ADDED", "TRANSMOG_COLLECTION_SOURCE_REMOVED"}) do
+    pcall(eventFrame.RegisterEvent, eventFrame, event)
+end
 eventFrame:RegisterEvent("SPELLS_CHANGED")
 eventFrame:RegisterEvent("TRADE_SKILL_LIST_UPDATE")
 pcall(eventFrame.RegisterEvent, eventFrame, "NEW_RECIPE_LEARNED")

@@ -6,7 +6,8 @@ Track quests, learn cooking recipes, collect books, companion pets, mounts and t
 
 - Open **Collections → Recipes** to find cooking recipes by ingredient, see what this character knows, and mark local sources on the map. Each card shows the finished item’s icon and use effect above the ingredients.
 - See quests still needed for a zone’s completion with **To 100%**.
-- Open quest cards for objectives, pickup and turn-in locations, and related quests.
+- Open quest cards for objectives, pickup and turn-in locations, XP, money, guaranteed items and reward choices. Questie base XP is labelled separately when the game cannot report the current reward.
+- Open **Collections → Tabards** or `/fc tabards` to track wardrobe appearances, read acquisition instructions and try on a tabard. Switch between your faction and both factions.
 - Enable **Ultra Completionist** in **Settings** to count the first turn-in of reviewed repeatable quests.
 
 ![Big Bear Steak recipe showing its food bonus, ingredients and two vendors with map buttons](docs/images/cooking-recipe.png)

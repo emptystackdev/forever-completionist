@@ -28,7 +28,8 @@ local ADDON_ISSUE_URL = "https://github.com/emptystackdev/forever-completionist/
 local filters = {{"remaining", "quest.remaining"}, {"ready", "quest.ready_filter"}, {"done", "quest.done_filter"}, {"extra", "quest.outside_progress"}, {"all", "quest.all"}}
 local views = {{"zone", "zone.label"}, {"overall", "overview.tab"}, {"quests", "quest.tab"},
     {"collections", "collections.tab", "books"}, {"dungeons", "dungeon.list", "dungeon"}}
-local collectionViews = {{"books", "books.title"}, {"companions", "pets.tab"}, {"mounts", "mounts.tab"}, {"toys", "toys.tab"}, {"recipes", "recipes.tab"}}
+local collectionViews = {{"books", "books.title"}, {"companions", "pets.tab"}, {"mounts", "mounts.tab"},
+    {"toys", "toys.tab"}, {"recipes", "recipes.tab"}, {"tabards", "tabards.tab"}}
 local viewLabel, collectionView = {}, {}
 for _, view in ipairs(views) do viewLabel[view[1]] = view[2] end
 for _, view in ipairs(collectionViews) do
@@ -1916,6 +1917,7 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
     f.feedback:Hide()
     f.previous = previous
     f.quest = quest
+    f.refreshQuestRewards = nil
     f.report:SetShown(quest ~= nil)
     f.copy:SetText(presentation and presentation.copyLabel or L("copy.button"))
     f.afterDismiss = nil
@@ -2396,6 +2398,10 @@ function UI.QuestDetails(q, previous, context, host, backLabel)
         addLocation(sections, L("quest.start"), start ~= "" and start or L("quest.no_start"),
             detail.waypoints.start, host)
     end
+    local loaded = KH.QuestRewards.Loaded(q.id)
+    local initialText, pendingItems = KH.QuestRewards.Text(q.id, loaded)
+    local reward = {title = L("reward.title"), body = initialText}
+    sections[#sections + 1] = reward
     if translation then addSection(sections, L("quest.localized_text"), translation.description) end
     local navigation = {}
     if KH.QuestProgress.HasChain(adapter.ChainLinks(q.id), adapter.ReverseChainLinks(q.id)) or adapter.ChainIndexPending() then
@@ -2425,8 +2431,32 @@ function UI.QuestDetails(q, previous, context, host, backLabel)
     end
     if translation then addSection(sections, L("quest.translation_source"), translation.source) end
     if note and not entry and not chapter then addSection(sections, L("quest.note_source"), L("quest.forever_source")) end
-    showCard(q.name, table.concat(meta, "  ·  "), sections, previous, nil, q, nil, nil,
-        {host = host, backLabel = backLabel})
+    local subtitle = table.concat(meta, "  ·  ")
+    local presentation = {host = host, backLabel = backLabel}
+    local card, pageTop = showCard(q.name, subtitle, sections, previous, nil, q, nil, nil, presentation)
+    card.refreshQuestRewards = function(confirmed, itemID)
+        if itemID and not pendingItems[itemID] and not pendingItems.any then return end
+        loaded = confirmed or loaded or KH.QuestRewards.Loaded(q.id)
+        local body
+        body, pendingItems = KH.QuestRewards.Text(q.id, loaded)
+        if body ~= reward.body then
+            reward.body = body
+            drawCardContents(card, q.name, subtitle, sections, nil, presentation, pageTop)
+        end
+    end
+    if not loaded and C_QuestLog and C_QuestLog.RequestLoadQuestByID then
+        C_QuestLog.RequestLoadQuestByID(q.id)
+    end
+end
+
+function UI.RefreshQuestRewards(id, confirmed, itemID)
+    local function refresh(card)
+        if card and card:IsShown() and card.refreshQuestRewards and (not id or card.quest.id == id) then
+            card.refreshQuestRewards(confirmed, itemID)
+        end
+    end
+    refresh(UI.questCard)
+    if UI.ChronicleVisible() then refresh(UI.chronicle.page) end
 end
 
 function UI.OpenAttunement(route, highlighted, previous, host)
@@ -3672,7 +3702,17 @@ local function openCollectionEntry(collection, entry, previous, host)
     else
         local point = entry.point
         local actions = point and waypointActions({point}, point.title .. " · " .. bookLocation(point), true, host)
-        addSection(sections, L("pets.obtain"), collection.provider.SourceText(entry), actions)
+        local visual
+        if collection.view == "tabards" then
+            visual = {itemIcon = entry.icon or "Interface\\Icons\\INV_Shirt_GuildTabard_01"}
+            if DressUpItemLink then
+                actions = actions or {}
+                actions[#actions + 1] = {label = L("tabards.try_on"), run = function()
+                    DressUpItemLink("item:" .. entry.item)
+                end}
+            end
+        end
+        addSection(sections, L("pets.obtain"), collection.provider.SourceText(entry), actions, visual)
     end
     if entry.level then
         local requirement = entry.class and L("mounts.class_level", L("mounts.class." .. entry.class), entry.level)
@@ -3760,7 +3800,7 @@ local function createCollectionList(parent, view, locale, provider, paidPreferen
             reset()
         end)
     end
-    collection.missing = preferenceCheck(panel, L("pets.only_missing"), cooking and INSET or INSET + 209, -193, 149, function(checked)
+    collection.missing = preferenceCheck(panel, L("pets.only_missing"), paidPreference and INSET + 209 or INSET, -193, 149, function(checked)
         KronikaAzerothPreferences[missingPreference] = checked
         reset()
     end)
@@ -3803,6 +3843,7 @@ function UI.CreateCollectionLists(parent)
             "showPaidCompanions", "onlyMissingCompanions"),
         mounts = createCollectionList(parent, "mounts", "mounts", KH.Mounts, "showPaidMounts", "onlyMissingMounts"),
         toys = createCollectionList(parent, "toys", "toys", KH.Toys, "showPaidToys", "onlyMissingToys"),
+        tabards = createCollectionList(parent, "tabards", "tabards", KH.Tabards, nil, "onlyMissingTabards"),
         recipes = createCollectionList(parent, "recipes", "recipes", KH.Cooking, nil, "onlyMissingRecipes"),
     }
 end
@@ -3840,6 +3881,12 @@ function UI.RenderCollections()
             caption = "|cff73cf73" .. L("recipes.zone_done", caption) .. "|r"
         end
         collection.sourceCount:SetText(caption)
+    elseif collection.view == "tabards" then
+        collection.sourceCount:SetText(L("tabards.catalog", counts.total))
+        if not counts.ready then
+            collection.progress:SetText(L("tabards.partial", counts.owned, counts.target, counts.unresolved))
+            collection.bar:SetValue(counts.owned / math.max(1, counts.target))
+        end
     else
         collection.sourceCount:SetText(L("pets.unknown_count", counts.total, counts.unknownSource))
     end
