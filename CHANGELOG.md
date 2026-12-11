@@ -1,5 +1,17 @@
 # Forever Completionist
 
+## 0.22.0
+
+### English
+
+- Quest cards now show XP, coins, guaranteed items, choices, spells and reputation when available. Questie base XP is identified separately from the character’s live reward. Recorded Forever rewards also appear when browsing quests outside the log.
+- Added 15 tabard appearances to Collections and the Chronicle, with faction filters, wardrobe tracking, sources and dressing-room previews. Open the list with `/fc tabards`.
+
+### Polski
+
+- W szczegółach questa zobaczysz XP, monety, przedmioty gwarantowane i do wyboru, zaklęcia oraz reputację, jeśli są dostępne. Karta oznacza bazową wartość XP z Questie. Przy przeglądaniu zadań spoza dziennika korzysta również z nagród zapisanych w kliencie Forever.
+- Kolekcje i Kronika pokazują 15 tabardów. Możesz filtrować je według frakcji i odblokowania w garderobie, sprawdzić źródło i przymierzyć wygląd. Skrót do listy to `/fc tabardy`.
+
 ## 0.21.1
 
 ### English

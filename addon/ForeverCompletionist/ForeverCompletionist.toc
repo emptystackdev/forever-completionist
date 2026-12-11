@@ -1,9 +1,9 @@
 ## Interface: 16001
 ## Title: Forever Completionist
 ## Notes: Czytelny postep questow strefy w WoW: Forever. Wymaga Questie.
-## Notes-enUS: Track quests, cooking recipes, books, pets, mounts and toys, and plan dungeon runs in WoW: Forever.
+## Notes-enUS: Track quests, rewards, cooking recipes, books, pets, mounts, toys and tabards in WoW: Forever.
 ## Author: emptystackdev
-## Version: 0.21.1
+## Version: 0.22.0
 ## OptionalDeps: Questie, QuestieDB, TomTom, ForeverRosettaStone, ForeverDungeonJournal
 ## SavedVariables: KronikaAzerothPreferences
 ## SavedVariablesPerCharacter: KronikaHordySettings
@@ -12,6 +12,8 @@ Core.lua
 LocaleData.lua
 Locale.lua
 QuestieAdapter.lua
+QuestRewardData.lua
+QuestRewards.lua
 Skin.lua
 QuestLore.lua
 QuestNotes.lua
@@ -27,6 +29,7 @@ Companions.lua
 MountData.lua
 Mounts.lua
 Toys.lua
+Tabards.lua
 CookingData.lua
 Cooking.lua
 DungeonRunStages.lua

@@ -726,6 +726,9 @@ assert(loadfile(ADDON_PATH.."Companions.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."MountData.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Mounts.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Toys.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."Tabards.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."QuestRewardData.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."QuestRewards.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."CookingData.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Cooking.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."DungeonRunStages.lua"))("ForeverCompletionist",KH)
@@ -2428,7 +2431,8 @@ test("quest card shows the Polish entry, scales to fit and clears it for another
     assert(not card.copyText:find("Gobliński kurier",1,true))
     eq(card.sections[1].title.text,"Cel zadania")
     assert(not card.copyText:find("Polskie tłumaczenie",1,true))
-    assert(not card.sections[4].title.shown)
+    eq(card.sections[4].title.text, KH.Locale.Text("reward.title"))
+    assert(not card.sections[5].title.shown)
     local wrappedTitle, nextMeta = bounds(card.TitleText,card), bounds(card.meta,card)
     assert(nextMeta.y>meta.y and nextMeta.y>=wrappedTitle.y+wrappedTitle.h)
     eq(ui.textWindow.shown,false)
@@ -4967,6 +4971,138 @@ test("Legacy pins follow undiscovered exploration criteria and recycled rows", f
     eq(pin.destination, nil)
     hooksecurefunc, GetAchievementNumCriteria, GetAchievementCriteriaInfo = savedHook, savedNum, savedCriteria
     LegacyChallengeObjectives = nil
+end)
+
+test("quest rewards follow the opened quest, preserve choices and update on a late load", function()
+    local oldLocale = KH.Locale.Current()
+    KH.Locale.Set("enUS")
+    local saved = {}
+    local function stub(name, value)
+        saved[#saved + 1] = {name, _G[name]}
+        _G[name] = value
+    end
+    local current, loaded = 93663, false
+    local function verify(id) eq(id, current) end
+    stub("HaveQuestData", function(id) verify(id); return loaded end)
+    stub("GetQuestLogRewardXP", function(id) verify(id); return loaded and 1200 or 0 end)
+    stub("GetQuestLogRewardMoney", function(id) verify(id); return loaded and 10203 or 0 end)
+    stub("GetMoneyString", nil)
+    stub("GetNumQuestLogRewards", function(id) verify(id); return loaded and 1 or 0 end)
+    stub("GetNumQuestLogChoices", function(id) verify(id); return loaded and 2 or 0 end)
+    stub("GetQuestLogRewardInfo", function(i,id) verify(id); eq(i,1); return "Thread", 0, 3 end)
+    stub("GetQuestLogChoiceInfo", function(i,id) verify(id); return i == 1 and "Axe" or "Staff", 0, 1 end)
+    stub("C_QuestInfoSystem", {GetQuestRewardSpells = function(id) verify(id); return loaded and {99} or {} end})
+    stub("C_Spell", {GetSpellName = function() return "Campfire" end})
+    local oldBase, oldRep = KH.Adapter.BaseQuestXP, KH.Adapter.QuestReputation
+    KH.Adapter.BaseQuestXP = function(id) verify(id); return 1500 end
+    KH.Adapter.QuestReputation = function() return {"Reputation · Example (+25)"} end
+    local requested, oldRequest = nil, C_QuestLog.RequestLoadQuestByID
+    C_QuestLog.RequestLoadQuestByID = function(id) requested = id end
+    local ui = KH.UI
+    ui.QuestDetails({id=current, name="Test quest", status="available"})
+    eq(requested, current)
+    local card = ui.questCard
+    assert(card.copyText:find("1500 base XP", 1, true))
+    assert(not card.copyText:find("\n0 XP", 1, true))
+    loaded = true
+    event("QUEST_DATA_LOAD_RESULT", current+1, true)
+    assert(card.copyText:find("1500 base XP", 1, true))
+    event("QUEST_DATA_LOAD_RESULT", current, true)
+    for _, text in ipairs({"1200 XP","1g 2s 3c","You receive\n  3 × Thread","Choose one\n  Axe\n  Staff","Campfire","Example (+25)"}) do
+        assert(card.copyText:find(text, 1, true), text)
+    end
+    assert(not card.copyText:find("base XP", 1, true))
+    GetQuestLogRewardXP = function(id) verify(id); return 0 end
+    assert(KH.QuestRewards.Text(current, true):find("0 XP", 1, true))
+    card:Hide()
+    C_QuestLog.RequestLoadQuestByID = oldRequest
+    KH.Adapter.BaseQuestXP, KH.Adapter.QuestReputation = oldBase, oldRep
+    for _, pair in ipairs(saved) do _G[pair[1]] = pair[2] end
+    KH.Locale.Set(oldLocale)
+end)
+
+test("Westfall quest rewards survive empty log APIs, late item loads and changing cards", function()
+    local locale, oldItem, oldNames = KH.Locale.Current(), C_Item, KH.Adapter.ItemName
+    local oldFixed, oldChoices = GetNumQuestLogRewards, GetNumQuestLogChoices
+    local oldLoaded, oldOnQuest = HaveQuestData, C_QuestLog.IsOnQuest
+    KH.Locale.Set("enUS")
+    HaveQuestData = function() return true end
+    C_QuestLog.IsOnQuest = function() return false end
+    GetNumQuestLogRewards = function() return 0 end
+    GetNumQuestLogChoices = function() return 0 end
+    KH.Adapter.ItemName = function() return nil end
+    local names = {[1566] = "Edge of the People's Militia", [1480] = "Fist of the People's Militia",
+        [12296] = "Spark of the People's Militia"}
+    local requests = {}
+    C_Item = {GetItemNameByID = function(id) return names[id] end,
+        RequestLoadItemDataByID = function(id) requests[id] = (requests[id] or 0) + 1 end}
+
+    local ui = KH.UI
+    ui.QuestDetails({id = 14, name = "The People's Militia", status = "available"})
+    local card = ui.questCard
+    local choices = "Choose one\n  Edge of the People's Militia\n  Fist of the People's Militia\n  Spark of the People's Militia\n  "
+    assert(card.copyText:find(choices .. "#270006", 1, true))
+    eq(requests[270006], 1)
+    names[270006] = "Boots of the People's Militia"
+    event("ITEM_DATA_LOAD_RESULT", 270006, true)
+    assert(card.copyText:find(choices .. names[270006], 1, true))
+    assert(not card.copyText:find("You receive", 1, true))
+    ui.QuestDetails({id = 12, name = "The People's Militia", status = "done"})
+    event("ITEM_DATA_LOAD_RESULT", 270006, true)
+    assert(not card.copyText:find("Choose one", 1, true))
+    assert(not card.copyText:find("have not been verified", 1, true))
+
+    -- A quest with both reward groups keeps its original stack sizes.
+    local text = KH.QuestRewards.Text(103, true)
+    assert(text:find("You receive\n  #955\n  #1180", 1, true))
+    assert(text:find("Choose one\n  3 × #2455\n  3 × #118", 1, true))
+    assert(KH.QuestRewards.Text(9000000, true):find("have not been verified", 1, true))
+    card:Hide()
+    C_Item, KH.Adapter.ItemName = oldItem, oldNames
+    GetNumQuestLogRewards, GetNumQuestLogChoices = oldFixed, oldChoices
+    HaveQuestData, C_QuestLog.IsOnQuest = oldLoaded, oldOnQuest
+    KH.Locale.Set(locale)
+end)
+
+test("tabards track appearances, filter by faction and source, and open the dressing room", function()
+    local oldWardrobe, oldFaction, oldDress = C_TransmogCollection, UnitFactionGroup, DressUpItemLink
+    local side, owned, tried = "Alliance", {[23192]=true}, nil
+    UnitFactionGroup = function() return side end
+    C_TransmogCollection = {
+        GetItemInfo = function(id) return id, id+1 end,
+        GetAppearanceInfoBySource = function(source)
+            return {appearanceIsCollected = owned[source-1] == true, sourceIsCollected = false}
+        end,
+    }
+    DressUpItemLink = function(item) tried = item end
+    local rows, counts = KH.Tabards.List(true, false, "Herod", false)
+    eq(#rows, 1); eq(rows[1].id, 23192); eq(rows[1].status, "owned")
+    eq(counts.total, 9); eq(counts.owned, 1); eq(counts.ready, true)
+    rows, counts = KH.Tabards.List(true, true, "#23192", false)
+    eq(#rows, 0); eq(counts.target, 9)
+    rows, counts = KH.Tabards.List(true, true, "Darkspear Battle Tabard", true)
+    eq(#rows, 1); eq(counts.target, 15)
+    rows = KH.Tabards.List(true, false, "#272449", false); eq(#rows, 0)
+    side = "Horde"
+    rows = KH.Tabards.List(true, false, "#272449", false); eq(#rows, 1)
+    local ui = KH.UI
+    ui.ShowCompact("tabards")
+    ui.OpenCollectionEntry(ui.collections.tabards, rows[1])
+    local card = ui.questCard
+    local preview
+    for _, action in ipairs(card.actions) do
+        if action.shown and action.caption:GetText() == KH.Locale.Text("tabards.try_on") then preview = action end
+    end
+    assert(preview); preview.scripts.OnClick(preview); eq(tried, "item:272449")
+    owned[272449] = true
+    event("TRANSMOG_COLLECTION_SOURCE_ADDED", 272450)
+    eq(card.collection.entry.status, "owned")
+    C_TransmogCollection = nil
+    rows, counts = KH.Tabards.List(true, false, "#272449", false)
+    eq(counts.ready, false); eq(rows[1].status, "unknown")
+    rows = KH.Tabards.List(true, true, "#272449", false); eq(#rows, 0)
+    card:Hide(); ui.ShowView("zone")
+    C_TransmogCollection, UnitFactionGroup, DressUpItemLink = oldWardrobe, oldFaction, oldDress
 end)
 
 print(string.format("PASS: %d checks (Lua %s)",count,_VERSION))

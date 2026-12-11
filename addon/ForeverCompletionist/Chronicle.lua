@@ -18,6 +18,7 @@ local collections = {
     {view = "mounts", title = "mounts.tab", texture = "Ability_Mount_RidingHorse"},
     {view = "toys", title = "toys.tab", texture = "INV_Misc_Toy_02"},
     {view = "recipes", title = "recipes.cooking", texture = "INV_Misc_Food_15"},
+    {view = "tabards", title = "tabards.tab", texture = "INV_Shirt_GuildTabard_01"},
 }
 
 -- Forever adds Blood and Thunder before Warlord's Command. The first three
