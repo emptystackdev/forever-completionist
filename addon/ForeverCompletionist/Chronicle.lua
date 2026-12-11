@@ -4,12 +4,10 @@ local Chronicle = {}
 KH.Chronicle = Chronicle
 
 local WIDTH, HEIGHT = 904, 700
-local INSET, GUTTER = 28, 26
+local INSET = 28
 local INNER = WIDTH - 2 * INSET
 local HERO_TOP = -80
-local DASHBOARD_TOP = -143
 local PORTRAIT_WIDTH, PORTRAIT_HEIGHT = 276, 340
-local JOURNAL_WIDTH = INNER - PORTRAIT_WIDTH - GUTTER
 local RAID_MINIMUM_LEVEL = 55
 
 local collections = {
@@ -19,6 +17,7 @@ local collections = {
     {view = "toys", title = "toys.tab", texture = "INV_Misc_Toy_02"},
     {view = "recipes", title = "recipes.cooking", texture = "INV_Misc_Food_15"},
     {view = "tabards", title = "tabards.tab", texture = "INV_Shirt_GuildTabard_01"},
+    {view = "keys", title = "keys.tab", texture = "INV_Misc_Key_14"},
 }
 
 -- Forever adds Blood and Thunder before Warlord's Command. The first three
@@ -64,27 +63,9 @@ local function attunementState(route, snapshot)
     return nextQuest, false
 end
 
-local function progressBar(parent, x, y, width, height)
-    local bar = CreateFrame("StatusBar", nil, parent)
-    bar:SetPoint("TOPLEFT", x, y)
-    bar:SetSize(width, height)
-    Skin.Bar(bar)
-    bar:SetMinMaxValues(0, 1)
-    return bar
-end
-
 local function setProgress(bar, done, total)
     bar:SetValue(total and total > 0 and done / total or 0)
     Skin.Progress(bar, total and total > 0 and done == total)
-end
-
-local function illustration(region, path, size, x, y)
-    local texture = region:CreateTexture(nil, "ARTWORK")
-    texture:SetPoint("TOPLEFT", x, y)
-    texture:SetSize(size, size)
-    texture:SetTexture("Interface\\Icons\\" .. path)
-    texture:SetTexCoord(.07, .93, .07, .93)
-    return texture
 end
 
 local function renderMap(map, mapID)
@@ -151,7 +132,7 @@ function Chronicle.ResetPosition()
     if UI.chronicle then positionFrame(UI.chronicle) end
 end
 
-local function createPortrait(frame, parent, text)
+local function createPortrait(frame, parent)
     local stage = CreateFrame("Frame", nil, parent)
     stage:SetPoint("TOPLEFT", 1, -1)
     stage:SetSize(PORTRAIT_WIDTH - 2, PORTRAIT_HEIGHT)
@@ -230,11 +211,6 @@ local function createPortrait(frame, parent, text)
         if frame:IsShown() and frame.dashboard:IsShown() and model.loaded then model:RefreshUnit() end
     end)
 
-    frame.character = text(parent, "GameFontNormal", 16, -PORTRAIT_HEIGHT - 12, PORTRAIT_WIDTH - 32, 18)
-    frame.character:SetWordWrap(true)
-    frame.characterMeta = text(parent, "GameFontDisableSmall", 0, 0, PORTRAIT_WIDTH - 32, 12)
-    frame.characterMeta:ClearAllPoints()
-    frame.characterMeta:SetPoint("TOPLEFT", frame.character, "BOTTOMLEFT", 0, -4)
     frame.loadPortrait = function()
         if frame.dashboard:IsShown() and not model.loaded then loadModel() end
     end
@@ -255,8 +231,9 @@ function Chronicle.ShowDashboard(frame)
     frame.pageBack:Hide()
     frame.pageTrail:Hide()
     local character = KH.settings.chronicleView == "character"
-    Skin.HeaderHeight(frame, character and 134 or 54)
-    frame.TitleText:SetShown(character)
+    Skin.HeaderHeight(frame, 54)
+    frame.TitleText:Hide()
+    frame.dashboardHeader:Show()
     frame.dashboard:SetShown(character)
     frame.album:SetShown(not character)
     selectViewTab(frame, false)
@@ -266,6 +243,7 @@ end
 function Chronicle.ShowPage(frame, previous, backLabel, breadcrumb)
     frame.dashboard:Hide()
     frame.album:Hide()
+    frame.dashboardHeader:Hide()
     selectViewTab(frame, true)
     frame.TitleText:Show()
     Skin.HeaderHeight(frame, 62)
@@ -310,65 +288,40 @@ function Chronicle.Create(label, button, rowIcon)
     local dashboard = CreateFrame("Frame", nil, frame)
     dashboard:SetAllPoints()
     frame.dashboard = dashboard
-    local portrait = CreateFrame("Frame", nil, dashboard)
-    portrait:SetPoint("TOPLEFT", INSET, DASHBOARD_TOP)
-    portrait:SetSize(PORTRAIT_WIDTH, HEIGHT + DASHBOARD_TOP - INSET)
-    Skin.Page(portrait)
-    createPortrait(frame, portrait, text)
+    local album = KH.AchievementAlbum
+    frame.turnIns = {}
+    frame.dashboardHeader = album.CreateHeader(frame, text)
+    local portrait, body = album.CreatePanels(dashboard, PORTRAIT_WIDTH)
+    createPortrait(frame, portrait)
 
     local inner = PORTRAIT_WIDTH - 32
-    Skin.Divider(portrait, 16, -437, inner)
-    button(portrait, L("chronicle.all_progress"), 16, -458, 132,
-        function() UI.ShowCompact("overall") end, "standard", 12)
-    button(portrait, L("quest.tab"), 154, -458, inner - 138,
-        function() UI.ShowCompact("quests") end, "quiet", 12)
-
-    local barLeft, barWidth = 188, WIDTH - 188 - 60
-    frame.percent = text(dashboard, "GameFontNormal", INSET, -66, 154, 43)
-    text(dashboard, "GameFontNormal", barLeft, -55, 292, 16):SetText(L("chronicle.progress"))
-    frame.progressCaption = text(dashboard, "GameFontHighlightSmall", barLeft + 298, -58, barWidth - 298, 13)
-    frame.progressCaption:SetJustifyH("RIGHT")
-    frame.bar = progressBar(dashboard, barLeft, -79, barWidth, 10)
-    frame.marks, frame.turnIns = {}, {}
-    for goal = 5, 100, 5 do
-        local mark = frame.bar:CreateTexture(nil, "OVERLAY")
-        mark:SetPoint("BOTTOMRIGHT", frame.bar, "BOTTOMLEFT", barWidth * goal / 100, 0)
-        mark:SetSize(goal % 10 == 0 and 2 or 1, goal % 10 == 0 and 12 or 5)
-        local number
-        if goal % 10 == 0 then
-            number = text(dashboard, "GameFontDisableSmall", barLeft + barWidth * goal / 100 - 22, -93, 44, 11)
-            number:SetJustifyH("CENTER")
-            number:SetText(goal .. "%")
-        end
-        frame.marks[goal] = {tick = mark, label = number}
-    end
-    frame.milestone = text(dashboard, "GameFontHighlightSmall", barLeft, -115, barWidth - 220, 12)
-    frame.reward = text(dashboard, "GameFontNormal", barLeft + barWidth - 218, -112, 218, 14)
-    frame.reward:SetJustifyH("RIGHT")
-    frame.reward:Hide()
-    frame.glow = frame.bar:CreateTexture(nil, "OVERLAY", nil, 2)
-    frame.glow:SetAllPoints(frame.bar:GetStatusBarTexture())
-    frame.glow:Hide()
-
-    local journal = CreateFrame("Frame", nil, dashboard)
-    journal:SetPoint("TOPLEFT", portrait, "TOPRIGHT", GUTTER, 0)
-    journal:SetSize(JOURNAL_WIDTH, portrait:GetHeight())
-    local pin = rowIcon(journal, "pin", 16, 0)
+    local pin = rowIcon(portrait, "pin", 16, 0)
     pin:ClearAllPoints()
-    pin:SetPoint("TOPLEFT", 0, -2)
-    text(journal, "GameFontDisableSmall", 22, -1, JOURNAL_WIDTH - 22, 12):SetText(L("zone.current"))
-    frame.zone = text(journal, "GameFontNormal", 0, -21, JOURNAL_WIDTH, 27)
-    frame.zoneCount = text(journal, "GameFontHighlightSmall", 0, -63, JOURNAL_WIDTH, 12)
-    frame.zoneBar = progressBar(journal, 1, -87, JOURNAL_WIDTH - 2, 5)
+    pin:SetPoint("TOPLEFT", 15, -PORTRAIT_HEIGHT - 12)
+    text(portrait, "GameFontDisableSmall", 37, -PORTRAIT_HEIGHT - 13, inner - 21, 12):SetText(L("zone.current"))
+    frame.zone = text(portrait, "GameFontNormal", 16, -PORTRAIT_HEIGHT - 33, inner, 18)
+    frame.zone:SetWordWrap(true)
+    frame.zone:SetHeight(42)
+    frame.zone:SetJustifyV("TOP")
+    frame.zoneCount = text(portrait, "GameFontHighlightSmall", 16, -419, inner, 12)
+    frame.zoneBar = album.CreateBar(portrait, 17, -440, inner - 2, 6)
+    button(portrait, L("chronicle.all_progress"), 16, -463, 132,
+        function() UI.ShowCompact("overall") end, "standard", 12)
+    button(portrait, L("quest.tab"), 154, -463, inner - 138,
+        function() UI.ShowCompact("quests") end, "standard", 12)
 
-    text(journal, "GameFontNormal", 0, -105, JOURNAL_WIDTH - 140, 18):SetText(L("chronicle.zone_quests"))
-    frame.zoneAction = button(journal, L("chronicle.quest_list"), JOURNAL_WIDTH - 140, -101, 140,
+    local journal = CreateFrame("Frame", nil, body)
+    journal:SetPoint("TOPLEFT", 15, 0)
+    journal:SetSize(body:GetWidth() - 30, body:GetHeight())
+    local JOURNAL_WIDTH = journal:GetWidth()
+    text(journal, "GameFontNormal", 0, -12, JOURNAL_WIDTH - 150, 20):SetText(L("chronicle.zone_quests"))
+    frame.zoneAction = button(journal, L("chronicle.quest_list"), JOURNAL_WIDTH - 140, -12, 140,
         function()
             if frame.zoneID and not InCombatLockdown() then UI.OpenChronicleZone(frame, frame.zoneID) end
         end, "standard", 12)
 
     local tasks = CreateFrame("Frame", nil, journal)
-    tasks:SetPoint("TOPLEFT", 0, -140)
+    tasks:SetPoint("TOPLEFT", 0, -48)
     tasks:SetWidth(JOURNAL_WIDTH)
     frame.tasks, frame.highlights = tasks, {}
     for i = 1, KH.Core.ZONE_HIGHLIGHT_LIMIT do
@@ -417,9 +370,9 @@ function Chronicle.Create(label, button, rowIcon)
         if not frame.route or not frame.quest or InCombatLockdown() then return end
         UI.OpenAttunement(frame.route, frame.quest.id, function() Chronicle.ShowDashboard(frame) end, frame)
     end
-    frame.raid = button(links, "", 0, -43, JOURNAL_WIDTH, frame.openRaid, "action")
+    frame.raid = button(links, "", 0, -41, JOURNAL_WIDTH, frame.openRaid, "action")
     Skin.CardAction(frame.raid)
-    frame.raid:SetHeight(45)
+    frame.raid:SetHeight(43)
     rowIcon(frame.raid, "dungeon", 21, 10)
     text(frame.raid, "GameFontNormal", 41, -3, JOURNAL_WIDTH - 230, 14):SetText(L("chronicle.onyxia"))
     frame.raidQuest = text(frame.raid, "GameFontHighlightSmall", 41, -24, JOURNAL_WIDTH - 70, 11)
@@ -430,28 +383,31 @@ function Chronicle.Create(label, button, rowIcon)
     frame.raid:Hide()
 
     local shelf = CreateFrame("Frame", nil, journal)
-    shelf:SetPoint("TOPLEFT", links, "BOTTOMLEFT", 0, -16)
-    shelf:SetSize(JOURNAL_WIDTH, 155)
+    shelf:SetPoint("TOPLEFT", links, "BOTTOMLEFT", 0, -12)
+    local columns, pitch = 2, 45
+    local tileWidth = (JOURNAL_WIDTH - 12) / columns
+    shelf:SetSize(JOURNAL_WIDTH, 35 + math.ceil(#collections / columns) * pitch)
     Skin.Divider(shelf, 0, 0, JOURNAL_WIDTH)
-    text(shelf, "GameFontNormal", 0, -14, JOURNAL_WIDTH, 18):SetText(L("collections.tab"))
-    local tileWidth = (JOURNAL_WIDTH - 16) / 3
+    text(shelf, "GameFontNormal", 0, -9, JOURNAL_WIDTH, 17):SetText(L("collections.tab"))
     frame.collections = {}
     for index, spec in ipairs(collections) do
         local view = spec.view
-        local x = ((index - 1) % 3) * (tileWidth + 8)
-        local y = -48 - math.floor((index - 1) / 3) * 55
+        local x = ((index - 1) % columns) * (tileWidth + 12)
+        local y = -35 - math.floor((index - 1) / columns) * pitch
         local tile = button(shelf, "", x, y, tileWidth, function() UI.ShowCompact(view) end, "action")
-        tile:SetHeight(50)
+        tile:SetHeight(pitch - 4)
         Skin.CardAction(tile)
-        illustration(tile, spec.texture, 31, 8, -8)
-        tile.name = text(tile, "GameFontHighlightSmall", 47, -4, tileWidth - 52, 14)
+        local icon = album.CreateIcon(tile, 3, -1, 40)
+        icon:SetTexture("Interface\\Icons\\" .. spec.texture)
+        icon:SetTexCoord(.07, .93, .07, .93)
+        tile.name = text(tile, "GameFontHighlightSmall", 49, -5, tileWidth - 143, 14)
         tile.name:SetText(L(spec.title))
-        tile.count = text(tile, "GameFontDisableSmall", 46, -21, tileWidth - 54, 12)
+        tile.count = text(tile, "GameFontDisableSmall", tileWidth - 90, -7, 80, 12)
         tile.count:SetJustifyH("RIGHT")
-        tile.bar = progressBar(tile, 48, -39, tileWidth - 60, 3)
+        tile.bar = album.CreateBar(tile, 50, -27, tileWidth - 61, 5)
         frame.collections[view] = tile
     end
-    frame.album = KH.AchievementAlbum.Create(frame, text, button, collections)
+    frame.album = album.Create(frame, text, button, collections)
     frame.viewTabs = {}
     local function viewTab(key, title, x, width)
         local tab = button(frame.dragHandle, L(title), x, -3, width, function()
@@ -506,17 +462,11 @@ local function stopReward(frame)
     frame:SetScript("OnUpdate", nil)
     frame.glow:Hide()
     frame.reward:Hide()
-    frame.album.reward:Hide()
-    frame.album.glow:Hide()
 end
 
 local function showReward(frame, goal, gained)
     frame.reward:SetText(goal and L("chronicle.goal_reached", goal) or L("chronicle.quest_gain", gained))
     frame.reward:Show()
-    frame.album.reward:SetText(frame.reward:GetText())
-    frame.album.reward:Show()
-    frame.album.glow:SetColorTexture(1, .84, .45, .55)
-    frame.album.glow:Show()
     frame.glow:SetColorTexture(1, .84, .45, .55)
     frame.glow:Show()
     local elapsed = 0
@@ -525,10 +475,8 @@ local function showReward(frame, goal, gained)
         if elapsed < 1.2 then
             local alpha = .55 * (1 - elapsed / 1.2)
             frame.glow:SetColorTexture(1, .84, .45, alpha)
-            frame.album.glow:SetColorTexture(1, .84, .45, alpha)
         else
             frame.glow:Hide()
-            frame.album.glow:Hide()
         end
         if elapsed >= 4 then stopReward(frame) end
     end)
@@ -587,13 +535,6 @@ function Chronicle.Refresh(frame, player, zoneID, zoneName, zone, overall, snaps
     frame.progressCaption:SetText(percent and L("chronicle.quest_fraction", progress.done, progress.total)
         or UI.overallMessage or L(UI.overallLoading and "loading.calculating" or overall and not overall.percent
             and "progress.no_main" or "loading.waiting"))
-    setProgress(frame.bar, percent and progress.done, percent and progress.total)
-    for mark, region in pairs(frame.marks) do
-        local earned = percent and percent >= mark
-        if earned then region.tick:SetColorTexture(1, .85, .51)
-        else region.tick:SetColorTexture(.47, .36, .24) end
-        if region.label then Skin.Label(region.label, earned and "GameFontNormal" or "GameFontDisableSmall") end
-    end
     noteProgress(frame, percent and progress or nil)
     local goal
     if percent and percent < 100 then
@@ -603,7 +544,7 @@ function Chronicle.Refresh(frame, player, zoneID, zoneName, zone, overall, snaps
     else
         frame.milestone:SetText(percent == 100 and L("chronicle.complete") or "")
     end
-    KH.AchievementAlbum.SetQuestProgress(frame.album, progress, goal)
+    KH.AchievementAlbum.SetQuestProgress(frame.bar, percent, goal)
     frame.zoneAction:SetEnabled(zoneID ~= nil and UI.zoneReady)
     local loaded = zone and zone.loaded ~= false
     local counted = loaded and zone.total and zone.total > 0 and (zone.unknown or 0) == 0
@@ -635,7 +576,7 @@ function Chronicle.Refresh(frame, player, zoneID, zoneName, zone, overall, snaps
     local recommendRaid = quest ~= nil and not frame.attuned and UI.zoneReady
         and (questPriority[quest.status] or 0) >= questPriority.available
     frame.raid:SetShown(recommendRaid)
-    frame.links:SetHeight(recommendRaid and 88 or 33)
+    frame.links:SetHeight(recommendRaid and 84 or 33)
     frame.raidQuest:SetText(recommendRaid and quest.name or "")
     frame.album.summary, frame.album.snapshot = overall, snapshot
     KH.AchievementAlbum.Render(frame)

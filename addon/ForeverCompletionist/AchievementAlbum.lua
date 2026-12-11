@@ -13,12 +13,17 @@ local tabs = {
 local categoryNames = {}
 for _, tab in ipairs(tabs) do categoryNames[tab[1]] = tab[2] end
 local icons = {world = "INV_Misc_Map_01", dungeons = "INV_Misc_Key_10", other = "INV_Misc_Note_01"}
+local PAGE_WIDTH, PAGE_HEIGHT, PAGE_GAP = 864, 508, 12
 local CARD_WIDTH = 616
+-- The curved left cap takes up about 5% of the stretched category texture.
+local NAME_LEFT, COUNT_RIGHT = 46, 501
 local ROW_HEIGHT, ROW_GAP, DETAIL_HEIGHT = 32, 5, 92
 local LIST_TOP, PAGER_TOP = 48, 465
 local LIST_HEIGHT = PAGER_TOP - LIST_TOP - 6
 local ROW_PITCH = ROW_HEIGHT + ROW_GAP
 local PAGE_SIZE = math.floor((LIST_HEIGHT + ROW_GAP) / ROW_PITCH)
+local DUNGEON_PITCH = 51
+local DUNGEON_PAGE = math.floor((LIST_HEIGHT + ROW_GAP) / DUNGEON_PITCH)
 
 local function art(parent, key, width, height, x, y, layer)
     local region = parent:CreateTexture(nil, layer or "ARTWORK")
@@ -50,10 +55,11 @@ local function listStrip(parent, tint)
     return strip
 end
 
-local function rowLabel(text, parent, font, x, width, size)
+local function rowLabel(text, parent, font, x, width, size, align)
     local label = text(parent, font, x, 0, width, size)
     label:ClearAllPoints()
-    label:SetPoint("LEFT", parent, "LEFT", x, 0)
+    label:SetPoint(align or "LEFT", parent, "LEFT", x, 0)
+    label:SetJustifyH(align or "LEFT")
     label:SetJustifyV("MIDDLE")
     return label
 end
@@ -65,7 +71,18 @@ local function edge(parent, path, size)
     return border
 end
 
-local function bar(parent, x, y, w, h)
+function Album.CreateIcon(parent, x, y, size)
+    local inner = math.floor(size * .72)
+    local inset = math.floor((size - inner) / 2)
+    local icon = parent:CreateTexture(nil, "ARTWORK")
+    icon:SetPoint("TOPLEFT", x + inset, y - inset)
+    icon:SetSize(inner, inner)
+    local rim = art(parent, "IconFrame", size, size, x, y, "OVERLAY")
+    rim:SetTexCoord(0, .5625, 0, .5625)
+    return icon
+end
+
+function Album.CreateBar(parent, x, y, w, h)
     local meter = CreateFrame("StatusBar", nil, parent)
     meter:SetPoint("TOPLEFT", x, y)
     meter:SetSize(w, h)
@@ -99,7 +116,8 @@ local function goals(frame)
             output[#output + 1] = {
                 id = entry.id or entry.book.item, name = entry.name, entry = entry, category = "item", view = collection,
                 total = known and 1, done = known and ((entry.status == "owned" or entry.status == "delivered") and 1 or 0),
-                detail = L((entry.recipe and "recipes.status." or entry.book and "books.status." or "pets.status.") .. entry.status),
+                detail = entry.key and L("keys.location." .. entry.location)
+                    or L((entry.recipe and "recipes.status." or entry.book and "books.status." or "pets.status.") .. entry.status),
                 icon = entry.icon or tile.albumIcon,
             }
         end
@@ -207,6 +225,8 @@ local function paint(frame, row, goal, expanded)
     end
     local category = goal.detail or L(goal.category == "world" and "album.world_quests"
         or goal.category == "dungeons" and "album.dungeon_quests" or categoryNames[goal.category])
+    -- Individual collectibles only use 0 / 1 or 1 / 1. Give the rest to the title.
+    row.count:SetWidth(goal.entry and 40 or 92)
     row.count:SetText(value and L("chronicle.fraction", goal.done, goal.total) or "")
     row.percent:SetText(value and (math.floor(value) .. "%") or "—")
     row.check:SetShown(earned)
@@ -238,11 +258,10 @@ local function makeCard(body, frame, text, button)
     end, "action")
     row:SetHeight(ROW_HEIGHT)
     listStrip(row, .82)
-    row.name = rowLabel(text, row, "GameFontHighlight", 25, 382, 15)
-    row.count = rowLabel(text, row, "GameFontDisableSmall", 409, 92, 12)
-    row.count:SetJustifyH("RIGHT")
-    row.percent = rowLabel(text, row, "GameFontNormal", 508, 65, 15)
-    row.percent:SetJustifyH("RIGHT")
+    row.count = rowLabel(text, row, "GameFontDisableSmall", COUNT_RIGHT, 92, 12, "RIGHT")
+    row.name = rowLabel(text, row, "GameFontHighlight", NAME_LEFT, nil, 15)
+    row.name:SetPoint("RIGHT", row.count, "LEFT", -10, 0)
+    row.percent = rowLabel(text, row, "GameFontNormal", 573, 65, 15, "RIGHT")
     row.toggle = row:CreateTexture(nil, "ARTWORK")
     row.toggle:SetSize(20, 20)
     row.toggle:SetPoint("RIGHT", -8, 0)
@@ -256,63 +275,121 @@ local function makeCard(body, frame, text, button)
     panel:SetSize(CARD_WIDTH, DETAIL_HEIGHT)
     Skin.Page(panel)
     band(panel, "Parchment-Horizontal", .28)
-    row.icon = panel:CreateTexture(nil, "ARTWORK")
-    row.icon:SetPoint("TOPLEFT", 17, -15)
-    row.icon:SetSize(43, 43)
-    local rim = art(panel, "IconFrame", 60, 60, 9, -7, "OVERLAY")
-    rim:SetTexCoord(0, .5625, 0, .5625)
+    row.icon = Album.CreateIcon(panel, 9, -7, 60)
     row.detail = text(panel, "GameFontHighlightSmall", 75, -9, 524, 13)
-    row.bar = bar(panel, 75, -31, 522, 6)
+    row.bar = Album.CreateBar(panel, 75, -31, 522, 6)
     row.preview = text(panel, "GameFontHighlightSmall", 75, -45, 523, 12)
     row.action = button(panel, "", 74, -64, 158, function() openGoal(frame, row.goal) end, "standard", 12)
     row.action:SetHeight(23)
     return row
 end
 
-function Album.Create(frame, text, button, collections)
-    local a = CreateFrame("Frame", nil, frame)
-    a:SetAllPoints()
-    edge(a, ART .. "WoodBorder", 14)
-    a.category, a.page, a.collections, a.initialExpansion = "overview", 1, collections, true
-    for _, spec in ipairs(collections) do frame.collections[spec.view].albumIcon = ICON .. spec.texture end
+local function dungeonRow(body, frame, text, index)
+    local row = CreateFrame("Button", nil, body)
+    row:SetSize(CARD_WIDTH, DUNGEON_PITCH - ROW_GAP)
+    row:SetPoint("TOPLEFT", 11, -LIST_TOP - (index - 1) * DUNGEON_PITCH)
+    Skin.ListRow(row)
+    local tile = CreateFrame("Frame", nil, row)
+    tile:SetSize(37, 37)
+    tile:SetPoint("LEFT", 8, 0)
+    Skin.Field(tile)
+    row.icon = tile:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(33, 33)
+    row.icon:SetPoint("CENTER")
+    row.name = text(row, "GameFontHighlight", 55, -4, CARD_WIDTH - 171, 15)
+    row.count = text(row, "GameFontDisableSmall", 56, -24, CARD_WIDTH - 171, 12)
+    row.percent = rowLabel(text, row, "GameFontNormal", CARD_WIDTH - 37, 69, 16, "RIGHT")
+    row.check = row:CreateTexture(nil, "OVERLAY")
+    row.check:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+    row.check:SetSize(17, 17)
+    row.check:SetPoint("BOTTOMRIGHT", tile, 3, -1)
+    rowLabel(text, row, "GameFontDisableSmall", CARD_WIDTH - 22, 16, 16):SetText("›")
+    local rim = edge(row, "Interface\\Buttons\\WHITE8X8", 1)
+    rim:SetBackdropBorderColor(.85, .65, .29, .9)
+    rim:EnableMouse(false)
+    rim:Hide()
+    row:SetScript("OnEnter", function() rim:Show() end)
+    row:SetScript("OnLeave", function() rim:Hide() end)
+    row:SetScript("OnHide", function() rim:Hide() end)
+    row:SetScript("OnClick", function(self) openGoal(frame, self.goal) end)
+    return row
+end
 
-    local brand = text(a, "GameFontDisableSmall", 630, -20, 215, 13)
+local function paintDungeon(row, goal)
+    row.goal = goal
+    row.name:SetText(goal.name)
+    local value = percent(goal)
+    row.count:SetText(value and L("dungeon.quest_count", goal.done, goal.total) or L("loading.unavailable"))
+    row.percent:SetText(value and (math.floor(value) .. "%") or "—")
+    row.check:SetShown(value == 100)
+    local dungeon = KH.DungeonRunStages[goal.id]
+    if not UI.SetDungeonPortrait(row.icon, dungeon and dungeon.portrait and dungeon.portrait.display) then
+        row.icon.portraitDisplay = nil
+        row.icon:SetTexture(ICON .. icons.dungeons)
+        row.icon:SetTexCoord(.07, .93, .07, .93)
+    end
+    row:Show()
+end
+
+function Album.CreateHeader(frame, text)
+    local shared = CreateFrame("Frame", nil, frame)
+    shared:SetAllPoints()
+    edge(shared, ART .. "WoodBorder", 14)
+    local brand = text(shared, "GameFontDisableSmall", 630, -20, 215, 13)
     brand:SetJustifyH("RIGHT")
     brand:SetText(KH.displayName)
-    a.face = a:CreateTexture(nil, "ARTWORK")
-    a.face:SetPoint("TOPLEFT", 22, -6)
-    a.face:SetSize(40, 40)
-    a.face:SetTexture(ICON .. "INV_Misc_Book_09")
-    a.player = text(a, "GameFontHighlightSmall", 71, -8, 190, 13)
-    a.profile = text(a, "GameFontDisableSmall", 71, -28, 207, 10)
-    a:SetScript("OnShow", function()
-        if SetPortraitTexture then SetPortraitTexture(a.face, "player") end
+    local face = shared:CreateTexture(nil, "ARTWORK")
+    face:SetPoint("TOPLEFT", 22, -6)
+    face:SetSize(40, 40)
+    face:SetTexture(ICON .. "INV_Misc_Book_09")
+    frame.character = text(shared, "GameFontHighlightSmall", 71, -8, 190, 13)
+    frame.characterMeta = text(shared, "GameFontDisableSmall", 71, -28, 190, 10)
+    shared:SetScript("OnShow", function()
+        if SetPortraitTexture then SetPortraitTexture(face, "player") end
     end)
 
-    local header = CreateFrame("Frame", nil, a)
+    local header = CreateFrame("Frame", nil, shared)
     header:SetPoint("TOPLEFT", 20, -64)
-    header:SetSize(864, 76)
+    header:SetSize(PAGE_WIDTH, 76)
     Skin.Page(header)
     band(header, "Parchment-Horizontal", .24)
     badge(header, 10, -5, 52)
-    a.percent = text(header, "GameFontNormal", 62, -17, 81, 23)
-    a.percent:SetJustifyH("CENTER")
+    frame.percent = text(header, "GameFontNormal", 62, -17, 81, 23)
+    frame.percent:SetJustifyH("CENTER")
     text(header, "GameFontNormal", 154, -7, 275, 15):SetText(L("chronicle.progress"))
-    a.fraction = text(header, "GameFontHighlightSmall", 399, -10, 442, 12)
-    a.fraction:SetJustifyH("RIGHT")
-    a.bar = Skin.ChronicleMeter(header, 156, -34, 682, 13)
-    a.glow = a.bar:CreateTexture(nil, "OVERLAY")
-    a.glow:SetAllPoints(a.bar:GetStatusBarTexture())
-    a.glow:Hide()
-    a.milestone = text(header, "GameFontDisableSmall", 154, -52, 350, 12)
-    a.reward = text(header, "GameFontNormal", 508, -50, 333, 13)
-    a.reward:SetJustifyH("RIGHT")
-    a.reward:Hide()
+    frame.progressCaption = text(header, "GameFontHighlightSmall", 399, -10, 442, 12)
+    frame.progressCaption:SetJustifyH("RIGHT")
+    frame.bar = Skin.ChronicleMeter(header, 156, -34, 682, 13)
+    frame.glow = frame.bar:CreateTexture(nil, "OVERLAY")
+    frame.glow:SetAllPoints(frame.bar:GetStatusBarTexture())
+    frame.glow:Hide()
+    frame.milestone = text(header, "GameFontDisableSmall", 154, -52, 350, 12)
+    frame.reward = text(header, "GameFontNormal", 508, -50, 333, 13)
+    frame.reward:SetJustifyH("RIGHT")
+    frame.reward:Hide()
+    frame.progressHeader = header
+    return shared
+end
 
-    local menu = CreateFrame("Frame", nil, a)
-    menu:SetPoint("TOPLEFT", 20, -152)
-    menu:SetSize(214, 508)
-    Skin.Page(menu)
+function Album.CreatePanels(parent, leftWidth)
+    local left = CreateFrame("Frame", nil, parent)
+    left:SetPoint("TOPLEFT", 20, -152)
+    left:SetSize(leftWidth, PAGE_HEIGHT)
+    Skin.Page(left)
+    local right = CreateFrame("Frame", nil, parent)
+    right:SetPoint("TOPLEFT", left, "TOPRIGHT", PAGE_GAP, 0)
+    right:SetSize(PAGE_WIDTH - leftWidth - PAGE_GAP, PAGE_HEIGHT)
+    Skin.Page(right)
+    return left, right
+end
+
+function Album.Create(frame, text, button, collections)
+    local a = CreateFrame("Frame", nil, frame)
+    a:SetAllPoints()
+    a.category, a.page, a.collections, a.initialExpansion = "overview", 1, collections, true
+    for _, spec in ipairs(collections) do frame.collections[spec.view].albumIcon = ICON .. spec.texture end
+
+    local menu, body = Album.CreatePanels(a, 214)
     text(menu, "GameFontNormal", 13, -15, 185, 16):SetText(L("album.catalog"))
     a.tabs = {}
     local function selectCategory(key)
@@ -351,10 +428,6 @@ function Album.Create(frame, text, button, collections)
     a.guide = button(menu, "", 13, -448, 188, frame.openZoneGuide, "standard", 12)
     a.raid = button(menu, L("chronicle.onyxia"), 13, -479, 188, frame.openRaid, "standard", 12)
 
-    local body = CreateFrame("Frame", nil, a)
-    body:SetPoint("TOPLEFT", 246, -152)
-    body:SetSize(638, 508)
-    Skin.Page(body)
     a.heading = text(body, "GameFontNormal", 15, -12, 405, 20)
     a.back = button(body, L("panel.back"), 474, -12, 150, function()
         a.expandedID, a.expandedCategory = a.collection, "collections"
@@ -367,6 +440,8 @@ function Album.Create(frame, text, button, collections)
     end, "standard", 12)
     a.empty = text(body, "GameFontDisableSmall", 19, -57, 583, 13)
     a.emptyDone = text(body, "GameFontDisableSmall", 19, -289, 583, 13)
+    a.dungeonRows = {}
+    for i = 1, DUNGEON_PAGE do a.dungeonRows[i] = dungeonRow(body, frame, text, i) end
     a.rows = {}
     for i = 1, PAGE_SIZE do a.rows[i] = makeCard(body, frame, text, button) end
     a.before = button(body, "‹", 13, -PAGER_TOP, 41, function() a.page = a.page - 1; Album.Render(frame) end, "standard", 17)
@@ -409,9 +484,8 @@ local function trackCompletions(album, goals)
     album.latest = current and current.scope == last.scope and current.done == current.total and current or nil
 end
 
-function Album.SetQuestProgress(album, progress, nextMilestone)
-    local meter = album.bar
-    local fraction = progress and progress.percent and progress.percent / 100 or 0
+function Album.SetQuestProgress(meter, percent, nextMilestone)
+    local fraction = percent and percent / 100 or 0
     meter:SetValue(fraction)
     if fraction == 1 then meter:SetStatusBarColor(.34, .68, .43)
     else meter:SetStatusBarColor(.91, .61, .22) end
@@ -426,16 +500,11 @@ end
 function Album.Render(frame)
     local a = frame.album
     if not a or not frame:IsShown() or not a:IsShown() then return end
-    a.player:SetText(frame.character:GetText())
-    a.profile:SetText(frame.characterMeta:GetText())
     a.zone:SetText(frame.zone:GetText())
     a.zoneLink:SetEnabled(frame.zoneID ~= nil and UI.zoneReady)
     a.guide:SetEnabled(frame.zoneID ~= nil and UI.zoneReady)
     a.guide:SetText(frame.openGuide:GetText())
     a.raid:SetShown(frame.raid:IsShown())
-    a.percent:SetText(frame.percent:GetText())
-    a.fraction:SetText(frame.progressCaption:GetText())
-    a.milestone:SetText(frame.milestone:GetText())
 
     for key, tab in pairs(a.tabs) do
         local selected = a.category == key
@@ -449,14 +518,17 @@ function Album.Render(frame)
     a.empty:Hide()
     a.emptyDone:Hide()
     for _, row in ipairs(a.rows) do row:Hide(); row.goal = nil end
+    for _, row in ipairs(a.dungeonRows) do row:Hide(); row.goal = nil end
     local y, pitch = LIST_TOP, ROW_PITCH
+    local chooseDefault = overview and a.initialExpansion
     local function display(index, goal)
         local row = a.rows[index]
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", 11, -y)
         row:SetHeight(math.min(ROW_HEIGHT, pitch - 1))
-        if a.initialExpansion then
-            a.expandedID, a.expandedCategory, a.initialExpansion = goal.id, goal.category, false
+        if chooseDefault then
+            a.expandedID, a.expandedCategory = goal.id, goal.category
+            chooseDefault = false
         end
         local expanded = a.expandedID == goal.id and a.expandedCategory == goal.category
         paint(frame, row, goal, expanded)
@@ -502,11 +574,13 @@ function Album.Render(frame)
                 rows[#rows + 1] = goal
             end
         end
-        local pages = math.max(1, math.ceil(#rows / PAGE_SIZE))
+        local dungeonList = a.category == "dungeons" and not a.collection
+        local pageSize = dungeonList and DUNGEON_PAGE or PAGE_SIZE
+        local pages = math.max(1, math.ceil(#rows / pageSize))
         a.page = math.max(1, math.min(a.page, pages))
-        local offset = (a.page - 1) * PAGE_SIZE
+        local offset = (a.page - 1) * pageSize
         a.heading:SetText(a.collection and frame.collections[a.collection].name:GetText() or L(categoryNames[a.category]))
-        local visible = math.min(PAGE_SIZE, #rows - offset)
+        local visible = math.min(pageSize, #rows - offset)
         for i = 1, visible do
             local goal = rows[offset + i]
             if goal.id == a.expandedID and goal.category == a.expandedCategory then
@@ -514,11 +588,14 @@ function Album.Render(frame)
                 break
             end
         end
-        for i = 1, visible do display(i, rows[offset + i]) end
+        for i = 1, visible do
+            if dungeonList then paintDungeon(a.dungeonRows[i], rows[offset + i])
+            else display(i, rows[offset + i]) end
+        end
         a.empty:SetText(L(a.category == "earned" and "album.no_earned" or not a.summary and "loading.waiting" or "quest.empty_category"))
         a.empty:SetShown(#rows == 0)
         a.before:SetShown(pages > 1); a.after:SetShown(pages > 1); a.pages:SetShown(pages > 1)
         a.before:SetEnabled(a.page > 1); a.after:SetEnabled(a.page < pages)
-        a.pages:SetText(L("pagination.range", offset + 1, math.min(offset + PAGE_SIZE, #rows), #rows))
+        a.pages:SetText(L("pagination.range", offset + 1, math.min(offset + pageSize, #rows), #rows))
     end
 end

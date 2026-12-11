@@ -2,19 +2,20 @@
 
 Formerly **Azeroth Quest Completionist**.
 
-Track quests, learn cooking recipes, collect books, companion pets, mounts, toys and tabards, and plan dungeon runs in **World of Warcraft: Forever**. Open the addon with **`/fc`**. The original **`/aqc`** command also works. The interface and dungeon guides are available in English and Polish.
+Track quests, learn cooking recipes, collect books, companion pets, mounts, toys, tabards and dungeon keys, and plan dungeon runs in **World of Warcraft: Forever**. Open the addon with **`/fc`**. The original **`/aqc`** command also works. The interface and dungeon guides are available in English and Polish.
 
 - Open **Collections → Recipes** to find cooking recipes by ingredient, see what this character knows, and mark local sources on the map. Each card shows the finished item’s icon and use effect above the ingredients.
 - See quests still needed for a zone’s completion with **To 100%**.
 - Open quest cards for objectives, pickup and turn-in locations, XP, money, guaranteed items and reward choices. Questie base XP is labelled separately when the game cannot report the current reward.
 - Open **Collections → Tabards** or `/fc tabards` to track wardrobe appearances, read acquisition instructions and try on a tabard. Switch between your faction and both factions.
+- Open **Collections → Keys** or `/fc keys` for each key’s source, purpose and last known location on this character. Visit the bank to update its contents. The preparation page links to the keys used in that dungeon.
 - Enable **Ultra Completionist** in **Settings** to count the first turn-in of reviewed repeatable quests.
 
 ![Big Bear Steak recipe showing its food bonus, ingredients and two vendors with map buttons](docs/images/cooking-recipe.png)
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.22.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.23.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Upgrading from the old addon folder? See [moving or resetting settings](addon/ForeverCompletionist/README.md#moving-or-resetting-settings).
 
@@ -24,13 +25,33 @@ Drag the lower-right corner to resize the main window. The addon remembers the s
 
 ## Chronicle
 
-Left-click the book beside the minimap, select **Chronicle** in the header or enter `/fc chronicle`. The **Achievement Chronicle** lists near-complete goals and earned achievements, with progress for zones, dungeons and collections. Expand a row to inspect it. Switch to **Character sheet** for the character model, current zone and quest shortcuts. Read zone histories and quest cards in the same window, then use Back to return. The Chronicle and compact window can stay open together and can be moved independently. Right-click the minimap button to toggle the compact window, drag it to reposition it, or hide it in Settings.
+Left-click the book beside the minimap or type `/fc chronicle`. The **Achievement Chronicle** shows your next milestone, the zones closest to 100% and the goals you’ve already finished. Expand a row to see which quests are left. Click a dungeon row to open its plan.
+
+![Achievement Chronicle with six quests left in Elwynn Forest and four quests to the next character milestone](docs/images/achievement-chronicle.png)
+
+Switch to **Character sheet** to see your current zone’s progress under the character model, turn-ins and available quests on the right, and all seven collections below them. Both tabs use the same progress bar. You can read zone histories and quest cards here, then use **Back** to return.
+
+![Character sheet in Ironforge showing two quests ready to turn in and progress across seven collections](docs/images/character-sheet.png)
+
+Right-click the minimap book or type `/fc` to toggle the compact window. You can keep both windows open and move them independently. Drag the minimap book to reposition it or hide it in **Settings**.
+
+## Next step
+
+If you’ve finished one objective, the **Next step** on the quest card highlights the first one still open. When you’re ready to turn in, it shows the destination if known. Recipe cards can suggest a vendor or trainer in your zone.
+
+[Preview the quest card for The People's Militia](docs/images/quest-next-step.png)
 
 ## Dungeon plans
 
 Open **Dungeons** or use **`/fc dungeon`** to browse the 28 supported instances, with boss portraits and quest progress. Open a plan to find quests and an entrance map under **Before entry**, follow the route by stop or wing under **Inside**, and see grouped turn-ins under **After the run**.
 
 The compact tracker can open on entering a supported dungeon with outstanding objectives. It shows the next stop, important warnings, and objectives to collect along the way. Open it manually in the instance with **Show compact panel** or **`/fc dungeon step`**. The gear in the header contains the automatic tracker, Ultra Completionist, window scale, and language settings.
+
+### Keys and shortcuts
+
+Check **Before entry → Keys and shortcuts** before leaving town. In Maraudon, for example, the plan reminds you if your Scepter of Celebras was last seen in the bank. Open `/fc keys` to see the last known location of each key on this character.
+
+[Preview the key collection](docs/images/dungeon-keys.png) · [See the reminder in the Maraudon plan](docs/images/maraudon-keys.png)
 
 ## Legacy exploration
 

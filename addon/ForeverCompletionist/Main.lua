@@ -154,7 +154,7 @@ local function init()
     s.expanded = s.expanded == true; s.locked = s.locked == true
     if s.view ~= "overall" and s.view ~= "quests" and s.view ~= "books"
         and s.view ~= "companions" and s.view ~= "mounts" and s.view ~= "toys" and s.view ~= "recipes"
-        and s.view ~= "tabards" and s.view ~= "dungeons" then
+        and s.view ~= "tabards" and s.view ~= "keys" and s.view ~= "dungeons" then
         s.view = "zone"
     end
     if s.view ~= "zone" then s.expanded = true end
@@ -174,6 +174,7 @@ local function init()
             or type(p.x) ~= "number" or type(p.y) ~= "number" then s[key] = nil end
     end
     KH.settings = s; started = true
+    KH.DungeonKeys.Scan()
     KH.UI.Create()
     KH.UI.RefreshMinimapButton()
     KH.LegacyExploration.Attach()
@@ -261,6 +262,7 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
     elseif command == "toys" or command == "zabawki" then KH.UI.ShowCompact("toys")
     elseif command == "recipes" or command == "przepisy" then KH.UI.ShowCompact("recipes")
     elseif command == "tabards" or command == "tabardy" then KH.UI.ShowCompact("tabards")
+    elseif command == "keys" or command == "klucze" then KH.UI.ShowCompact("keys")
     elseif command == "language" or command == "jezyk" then KH.UI.OpenLanguage()
     elseif command == "debug" then print(KH.displayName .. " · " .. (KH.lastError or L("command.no_errors")))
     elseif command == "help" or command == "pomoc" then
@@ -317,6 +319,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "PLAYER_ENTERING_WORLD" then
         dungeonLocationDirty = true
         if started then
+            KH.DungeonKeys.Scan()
             refreshLibrary()
             if KH.UI.HasVisibleWindow() then
                 KH.UI.RenderCollections()
@@ -328,10 +331,14 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         dungeonLocationDirty = true
         if started and KH.settings.view == "recipes" and KH.UI.HasVisibleWindow() then KH.UI.RenderCollections() end
         KH.QueueRefresh()
-    elseif event == "BAG_UPDATE_DELAYED" or event == "BANKFRAME_OPENED" then
+    elseif event == "BAG_UPDATE_DELAYED" or event == "BANKFRAME_OPENED" or event == "BANKFRAME_CLOSED"
+        or event == "PLAYERBANKSLOTS_CHANGED" or event == "PLAYER_EQUIPMENT_CHANGED" then
         if started then
-            refreshLibrary()
-            if event == "BAG_UPDATE_DELAYED" and (KH.UI.DungeonRunVisible() or KH.UI.DungeonTrackerVisible()) then
+            local changed = KH.DungeonKeys.Scan(event)
+            if changed then KH.UI.RefreshCollection("keys") end
+            if event == "BAG_UPDATE_DELAYED" then KH.UI.RefreshRecipeStep() end
+            if event == "BAG_UPDATE_DELAYED" or event == "BANKFRAME_OPENED" then refreshLibrary() end
+            if (event == "BAG_UPDATE_DELAYED" or changed) and (KH.UI.DungeonRunVisible() or KH.UI.DungeonTrackerVisible()) then
                 KH.QueueRefresh()
             end
         end
@@ -342,6 +349,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "QUEST_TURNED_IN" then
         KH.Adapter.NoteTurnIn(...)
         KH.Books.NoteTurnIn(...)
+        if started and KH.DungeonKeys.Scan(event, ...) and KH.UI.HasVisibleWindow() then KH.UI.RefreshCollection("keys") end
         refreshLibrary()
         KH.QueueRefresh()
     elseif event == "PLAYER_REGEN_ENABLED" then
@@ -368,6 +376,9 @@ eventFrame:RegisterEvent("SPELLS_CHANGED")
 eventFrame:RegisterEvent("TRADE_SKILL_LIST_UPDATE")
 pcall(eventFrame.RegisterEvent, eventFrame, "NEW_RECIPE_LEARNED")
 eventFrame:RegisterEvent("BANKFRAME_OPENED")
+eventFrame:RegisterEvent("BANKFRAME_CLOSED")
+eventFrame:RegisterEvent("PLAYERBANKSLOTS_CHANGED")
+eventFrame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 eventFrame:RegisterEvent("QUEST_TURNED_IN")
 eventFrame:RegisterEvent("ENCOUNTER_END")
 eventFrame:RegisterEvent("BOSS_KILL")

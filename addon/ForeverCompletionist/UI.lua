@@ -29,7 +29,7 @@ local filters = {{"remaining", "quest.remaining"}, {"ready", "quest.ready_filter
 local views = {{"zone", "zone.label"}, {"overall", "overview.tab"}, {"quests", "quest.tab"},
     {"collections", "collections.tab", "books"}, {"dungeons", "dungeon.list", "dungeon"}}
 local collectionViews = {{"books", "books.title"}, {"companions", "pets.tab"}, {"mounts", "mounts.tab"},
-    {"toys", "toys.tab"}, {"recipes", "recipes.tab"}, {"tabards", "tabards.tab"}}
+    {"toys", "toys.tab"}, {"recipes", "recipes.tab"}, {"tabards", "tabards.tab"}, {"keys", "keys.tab"}}
 local viewLabel, collectionView = {}, {}
 for _, view in ipairs(views) do viewLabel[view[1]] = view[2] end
 for _, view in ipairs(collectionViews) do
@@ -392,6 +392,8 @@ local function setPortrait(texture, display)
     texture.portraitDisplay = display
     return true
 end
+
+UI.SetDungeonPortrait = setPortrait
 
 local DUNGEON_ROWS = 10
 
@@ -1187,6 +1189,11 @@ function UI.Update(summary, snapshot)
     UI.summary, UI.zoneError = summary, nil
     UI.Layout(); UI.Render(); UI.RenderOverall(snapshot)
     UI.RefreshDungeonRun(summary)
+    local function refreshStep(card)
+        if card and card:IsShown() and card.refreshQuestStep then card.refreshQuestStep(snapshot) end
+    end
+    refreshStep(UI.questCard)
+    if UI.ChronicleVisible() then refreshStep(UI.chronicle.page) end
     UI.RenderBookList()
 end
 
@@ -1917,7 +1924,7 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
     f.feedback:Hide()
     f.previous = previous
     f.quest = quest
-    f.refreshQuestRewards = nil
+    f.refreshQuestRewards, f.refreshQuestStep = nil, nil
     f.report:SetShown(quest ~= nil)
     f.copy:SetText(presentation and presentation.copyLabel or L("copy.button"))
     f.afterDismiss = nil
@@ -1938,6 +1945,14 @@ end
 local function drawCardContents(f, title, subtitle, sections, previewData, presentation, pageTop)
     local sidebar = presentation and presentation.sidebar
     local copy, y, actionIndex = {title, subtitle}, 15 + renderCollectionPreview(f, previewData), 0
+    local step = presentation and presentation.nextStep
+    if step then
+        local heading = L("next.title")
+        y = y + cardSection(f, "nextStep", {title = heading, body = step, visual = {icon = "pin"}}, y) + 10
+        copy[#copy + 1] = heading .. "\n" .. step
+    elseif f.sections.nextStep then
+        f.sections.nextStep.frame:Hide()
+    end
     for index, section in ipairs(sections) do
         local top = y
         y = y + cardSection(f, index, section, y) + (section.visual and 4 or 0)
@@ -2432,8 +2447,16 @@ function UI.QuestDetails(q, previous, context, host, backLabel)
     if translation then addSection(sections, L("quest.translation_source"), translation.source) end
     if note and not entry and not chapter then addSection(sections, L("quest.note_source"), L("quest.forever_source")) end
     local subtitle = table.concat(meta, "  ·  ")
-    local presentation = {host = host, backLabel = backLabel}
+    local presentation = {host = host, backLabel = backLabel, nextStep = KH.NextStep.Quest(q, detail)}
     local card, pageTop = showCard(q.name, subtitle, sections, previous, nil, q, nil, nil, presentation)
+    card.refreshQuestStep = function(snapshot)
+        local current = adapter.CardQuest(q.id, snapshot)
+        if current and (current.status ~= q.status or KH.NextStep.Quest(current, detail) ~= presentation.nextStep) then
+            local scroll = card.scroll:GetVerticalScroll()
+            UI.QuestDetails(current, previous, context, host, backLabel)
+            card.scroll:SetVerticalScroll(math.min(scroll, card.scroll:GetVerticalScrollRange()))
+        end
+    end
     card.refreshQuestRewards = function(confirmed, itemID)
         if itemID and not pendingItems[itemID] and not pendingItems.any then return end
         loaded = confirmed or loaded or KH.QuestRewards.Loaded(q.id)
@@ -2757,6 +2780,14 @@ local function dungeonPreparation(summary, reopen, host)
     local guide, adapter = KH.DungeonGuide, KH.Adapter
     local groups, note, steps, noteTitle, tips = guide.Checklist(summary)
     local sections = {}
+    local keyActions = {}
+    for _, entry in ipairs(KH.DungeonKeys.ForDungeon(summary.zoneID)) do
+        local key = entry
+        local description = key.location == "bank" and L("next.bank", key.name) or L("keys.location." .. key.location)
+        keyActions[#keyActions + 1] = {label = key.name, visual = {icon = key.status == "owned" and "done" or "available",
+            detail = description}, run = function() UI.OpenCollectionEntry(UI.collections.keys, key, reopen, host) end}
+    end
+    addSection(sections, L("keys.plan"), nil, keyActions)
     dungeonNotes(sections, steps, reopen, host)
     local entrance = waypointActions(adapter.DungeonEntrance(summary.zoneID, summary.zoneName),
         L("guide.plan_entrance_map"), nil, host)
@@ -3655,6 +3686,7 @@ function UI.RefreshLibrary(changed)
 end
 
 local function collectionMeta(entry, includeSource)
+    if entry.key then return L("keys.location." .. entry.location) .. "  ·  " .. entry.zone end
     if entry.recipe then
         local status = L("recipes.status." .. entry.status)
         return entry.recipe.skill and (status .. "  ·  " .. L("recipes.skill", entry.recipe.skill)) or status
@@ -3671,12 +3703,18 @@ end
 
 local function openCollectionEntry(collection, entry, previous, host)
     local sections = {}
-    local productIcon, productEffect
+    local productIcon, productEffect, nextStep
     if collection.view == "mounts" then
         local usability = KH.Mounts.UsabilityText(entry)
         if usability then addSection(sections, L("mounts.usability"), usability) end
     end
-    if entry.recipe then
+    if entry.key then
+        nextStep = KH.NextStep.Key(entry)
+        addSection(sections, L("keys.use"), L("keys.use." .. entry.id), nil,
+            {itemIcon = entry.icon or "Interface\\Icons\\INV_Misc_Key_14"})
+        addSection(sections, L("pets.obtain"), KH.DungeonKeys.SourceText(entry))
+    elseif entry.recipe then
+        nextStep = KH.NextStep.Recipe(entry, KH.Adapter.CurrentZone())
         productIcon, productEffect = KH.Cooking.Product(entry.recipe.output)
         addSection(sections, L("recipes.effect"), productEffect or L("recipes.loading_product"), nil, {itemIcon = productIcon or 134400})
         addSection(sections, L("recipes.ingredients"), KH.Cooking.Ingredients(entry))
@@ -3726,8 +3764,8 @@ local function openCollectionEntry(collection, entry, previous, host)
         addSection(sections, L(collection.locale .. ".item"), itemName and (itemName .. "  ·  #" .. entry.item) or "#" .. entry.item)
     end
     local subtitle = collectionMeta(entry, true) .. "  ·  #" .. entry.id
-    local preview = {entry = entry, collection = collection}
-    local presentation = host and {host = host, backLabel = L("album.back")}
+    local preview = {entry = entry, collection = collection, nextStep = nextStep}
+    local presentation = {host = host, backLabel = L("album.back"), nextStep = nextStep}
     local card, pageTop = showCard(entry.name, subtitle, sections, previous or function() UI.questCard:Hide() end,
         nil, nil, preview, nil, presentation)
     if entry.recipe and not (productIcon and productEffect) then
@@ -3771,6 +3809,10 @@ local function createCollectionList(parent, view, locale, provider, paidPreferen
     collection.scopeTabs = {}
     local cooking = view == "recipes"
     local scopeLabels = cooking and {"recipes.all", "recipes.zone"} or {"collections.scope.faction", "collections.scope.account"}
+    if view == "keys" then
+        scopeLabels = {}
+        label(panel, "GameFontNormal", INSET, -142, CONTENT_WIDTH):SetText(L("keys.plan"))
+    end
     for index, key in ipairs(scopeLabels) do
         local tab = button(panel, L(key), INSET, -139, CONTENT_WIDTH, function()
             if cooking then collection.zoneOnly = index == 2
@@ -3781,7 +3823,7 @@ local function createCollectionList(parent, view, locale, provider, paidPreferen
         selectionMarker(tab)
         collection.scopeTabs[index] = tab
     end
-    fitTabRow(collection.scopeTabs, INSET, -139, CONTENT_WIDTH, 12)
+    if #collection.scopeTabs > 0 then fitTabRow(collection.scopeTabs, INSET, -139, CONTENT_WIDTH, 12) end
     local bar = CreateFrame("StatusBar", nil, panel)
     collection.bar = bar
     bar:SetSize(CONTENT_WIDTH, 18)
@@ -3846,6 +3888,7 @@ function UI.CreateCollectionLists(parent)
         mounts = createCollectionList(parent, "mounts", "mounts", KH.Mounts, "showPaidMounts", "onlyMissingMounts"),
         toys = createCollectionList(parent, "toys", "toys", KH.Toys, "showPaidToys", "onlyMissingToys"),
         tabards = createCollectionList(parent, "tabards", "tabards", KH.Tabards, nil, "onlyMissingTabards"),
+        keys = createCollectionList(parent, "keys", "keys", KH.DungeonKeys, nil, "onlyMissingKeys"),
         recipes = createCollectionList(parent, "recipes", "recipes", KH.Cooking, nil, "onlyMissingRecipes"),
     }
 end
@@ -3883,6 +3926,8 @@ function UI.RenderCollections()
             caption = "|cff73cf73" .. L("recipes.zone_done", caption) .. "|r"
         end
         collection.sourceCount:SetText(caption)
+    elseif collection.view == "keys" then
+        collection.sourceCount:SetText(L("keys.catalog"))
     elseif collection.view == "tabards" then
         collection.sourceCount:SetText(L("tabards.catalog", counts.total))
         if not counts.ready then
@@ -3923,11 +3968,23 @@ local function refreshCollectionCard(card, view, host)
     local rows = preview.collection.provider.List(true, false, tostring(preview.entry.id),
         KronikaAzerothPreferences.collectionAccountWide == true)
     for _, entry in ipairs(rows) do
-        if entry.id == preview.entry.id and entry.status ~= preview.entry.status then
+        if entry.id == preview.entry.id and (entry.status ~= preview.entry.status or entry.location ~= preview.entry.location) then
             openCollectionEntry(preview.collection, entry, card.previous, host)
             break
         end
     end
+end
+
+function UI.RefreshRecipeStep()
+    local function refresh(card, host)
+        local preview = card and card.collection
+        if not (card and card:IsShown() and preview and preview.entry.recipe) then return end
+        if KH.NextStep.Recipe(preview.entry, KH.Adapter.CurrentZone()) ~= preview.nextStep then
+            openCollectionEntry(preview.collection, preview.entry, card.previous, host)
+        end
+    end
+    refresh(UI.questCard)
+    if UI.ChronicleVisible() then refresh(UI.chronicle.page, UI.chronicle) end
 end
 
 function UI.RefreshCollection(view)

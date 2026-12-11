@@ -1,6 +1,8 @@
 # Forever Completionist — postęp questów w WoW: Forever
 
-Wersja 0.22.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. W menu **Kolekcje** znajdziesz książki, pety, mounty, zabawki, przepisy kulinarne i tabardy. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja 0.23.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. W menu **Kolekcje** znajdziesz książki, pety, mounty, zabawki, przepisy kulinarne, tabardy i klucze. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+
+`/fc klucze` pokazuje klucze i skróty zdobyte przez tę postać. Odwiedź bank, aby odświeżyć położenie przedmiotów. W planie dungeonu otwórz **Przed wejściem → Klucze i skróty**.
 
 Po listę wyglądów i wskazówki zdobycia wejdź w **Kolekcje → Tabardy** albo wpisz `/fc tabardy`. W szczegółach questa znajdziesz XP, pieniądze, przedmioty gwarantowane i nagrody do wyboru. Jeśli gra nie wczytała jeszcze nagród, bazowe XP z Questie ma osobną etykietę.
 
