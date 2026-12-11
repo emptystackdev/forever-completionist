@@ -1,22 +1,24 @@
 # Forever Completionist
 
-## 0.23.0-beta.1 · Local preview
+## 0.23.0-beta.1
 
 ### English
 
-- Collections tracks 10 dungeon keys and shortcut items per character. Each card explains how to get the item and what it opens. Dungeon preparation shows which keys to bring from the bank.
-- Quest, cooking recipe and key cards highlight the next action when there is one.
-- The Character sheet and Achievement Chronicle now share the same portrait header, frame, quest progress bar and milestone feedback. The Character sheet shows zone progress below the model and collections in two columns.
-- Moved names clear of the decorative left edge on expandable Chronicle rows, including cooking recipes.
-- Dungeon rows in the Achievement Chronicle show the boss portrait where available, quest count and percentage. Click anywhere on a row to open the plan.
+- **Dungeon keys.** Open **Collections → Keys** or type `/fc keys` to track 10 keys and shortcut items on this character. Each card explains where to get the item and what it unlocks. Open your bank to refresh the recorded locations.
+- **Before entry.** Check **Keys and shortcuts** in a dungeon plan before you leave town. If your Scepter of Celebras was last seen in the bank, the Maraudon plan reminds you to bring it.
+- **Next step.** Quest cards highlight the first unfinished objective or where to turn in a completed quest. Recipe cards can point you to a local vendor or trainer. Key cards tell you where to start looking.
+- **Chronicle.** Both tabs now share the portrait, frame, quest progress bar and milestone marker. The Character sheet shows zone progress below your character and all seven collections in two columns.
+- **Dungeon list.** See quest counts, percentages and boss portraits where available. Click anywhere on a dungeon row in the Achievement Chronicle to open its plan.
+- **Readability.** Names on expandable rows now start inside the decorative border. Books, recipes and other collectibles get extra room for long titles.
 
 ### Polski
 
-- W Kolekcjach znajdziesz 10 kluczy i przedmiotów odblokowujących skróty. Postęp jest osobny dla każdej postaci. Karta pokazuje źródło i zastosowanie, a plan dungeonu przypomina o kluczu w banku.
-- Karty questów, przepisów i kluczy wyróżniają następny krok, gdy można wskazać konkretną czynność.
-- Karta postaci i Kronika osiągnięć mają wspólny nagłówek z portretem, ramę i pasek postępu ze znacznikiem kolejnego progu. Na karcie postaci postęp strefy widać pod modelem, a kolekcje w dwóch kolumnach.
-- Nazwy w rozwijanych wierszach Kroniki, w tym przepisy kulinarne, mają większy odstęp od ozdobnej krawędzi.
-- Lista dungeonów w Kronice pokazuje portrety dostępnych bossów, liczbę ukończonych zadań i procent. Kliknięcie wiersza otwiera plan.
+- **Klucze do dungeonów.** Wybierz **Kolekcje → Klucze** albo wpisz `/fc klucze`. Lista obejmuje 10 kluczy i przedmiotów odblokowujących skróty. Przy każdym sprawdzisz, jak go zdobyć i co otwiera. Postęp jest osobny dla każdej postaci. Otwórz bank, żeby odświeżyć zapisane lokalizacje.
+- **Przed wejściem.** Przed wyjściem z miasta zajrzyj do sekcji **Klucze i skróty** w planie dungeonu. Jeśli podczas ostatniej wizyty w banku było tam Berło Celebrasa, plan Maraudonu przypomni Ci, żeby je zabrać.
+- **Następny krok.** Karta questa wskazuje pierwszy niezrealizowany cel lub miejsce oddania zadania. Karta przepisu może wskazać lokalnego sprzedawcę lub trenera, a karta klucza podpowie, gdzie zacząć poszukiwania.
+- **Kronika.** Obie zakładki mają wspólny portret, ramę i pasek postępu ze znacznikiem kolejnego progu. Na karcie postaci pod modelem widać postęp strefy, a po prawej wszystkie siedem kolekcji w dwóch kolumnach.
+- **Lista dungeonów.** W Kronice osiągnięć widać liczbę ukończonych questów, procent i dostępne portrety bossów. Kliknięcie w dowolnym miejscu wiersza otwiera plan dungeonu.
+- **Czytelność.** Nazwy w rozwijanych wierszach zaczynają się za ozdobną krawędzią. Dłuższe tytuły książek, przepisów i pozostałych przedmiotów mają więcej miejsca.
 
 ## 0.22.0
 

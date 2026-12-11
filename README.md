@@ -25,13 +25,33 @@ Drag the lower-right corner to resize the main window. The addon remembers the s
 
 ## Chronicle
 
-Left-click the book beside the minimap, select **Chronicle** in the header or enter `/fc chronicle`. The **Achievement Chronicle** lists near-complete goals and earned achievements, with progress for zones, dungeons and collections. Expand a row to inspect it. Switch to **Character sheet** for the character model, current zone and quest shortcuts. Read zone histories and quest cards in the same window, then use Back to return. The Chronicle and compact window can stay open together and can be moved independently. Right-click the minimap button to toggle the compact window, drag it to reposition it, or hide it in Settings.
+Left-click the book beside the minimap or type `/fc chronicle`. The **Achievement Chronicle** shows your next milestone, the zones closest to 100% and the goals you’ve already finished. Expand a row to see which quests are left. Click a dungeon row to open its plan.
+
+![Achievement Chronicle with six quests left in Elwynn Forest and four quests to the next character milestone](docs/images/achievement-chronicle.png)
+
+Switch to **Character sheet** to see your current zone’s progress under the character model, turn-ins and available quests on the right, and all seven collections below them. Both tabs use the same progress bar. You can read zone histories and quest cards here, then use **Back** to return.
+
+![Character sheet in Ironforge showing two quests ready to turn in and progress across seven collections](docs/images/character-sheet.png)
+
+Right-click the minimap book or type `/fc` to toggle the compact window. You can keep both windows open and move them independently. Drag the minimap book to reposition it or hide it in **Settings**.
+
+## Next step
+
+If you’ve finished one objective, the **Next step** on the quest card highlights the first one still open. When you’re ready to turn in, it shows the destination if known. Recipe cards can suggest a vendor or trainer in your zone.
+
+[Preview the quest card for The People's Militia](docs/images/quest-next-step.png)
 
 ## Dungeon plans
 
 Open **Dungeons** or use **`/fc dungeon`** to browse the 28 supported instances, with boss portraits and quest progress. Open a plan to find quests and an entrance map under **Before entry**, follow the route by stop or wing under **Inside**, and see grouped turn-ins under **After the run**.
 
 The compact tracker can open on entering a supported dungeon with outstanding objectives. It shows the next stop, important warnings, and objectives to collect along the way. Open it manually in the instance with **Show compact panel** or **`/fc dungeon step`**. The gear in the header contains the automatic tracker, Ultra Completionist, window scale, and language settings.
+
+### Keys and shortcuts
+
+Check **Before entry → Keys and shortcuts** before leaving town. In Maraudon, for example, the plan reminds you if your Scepter of Celebras was last seen in the bank. Open `/fc keys` to see the last known location of each key on this character.
+
+[Preview the key collection](docs/images/dungeon-keys.png) · [See the reminder in the Maraudon plan](docs/images/maraudon-keys.png)
 
 ## Legacy exploration
 
