@@ -164,6 +164,7 @@ function methods:SetChecked(v) self.checked=v end
 function methods:GetChecked() return self.checked end
 function methods:SetShown(v) if v then self:Show() else self:Hide() end end
 function methods:IsShown() return self.shown end
+function methods:IsVisible() return self.shown and (not self.parent or self.parent:IsVisible()) end
 function methods:Show() self.shown=true end
 function methods:Hide()
     local shown=self.shown
@@ -4540,7 +4541,11 @@ test("Achievement album ranks goals, awards confirmed completions, pages and reo
     refresh(false)
     eq(frame.percent.text, "88%")
     local sharedMeter = frame.bar
-    assert(frame.progressHeader:IsShown() and sharedMeter.parent == frame.progressHeader)
+    assert(frame.progressHeader:IsVisible() and sharedMeter.parent == frame.progressHeader)
+    assert(frame.character:IsVisible() and frame.characterMeta:IsVisible() and not frame.TitleText:IsShown())
+    eq(frame.character.text, "Mira")
+    local albumLeft = bounds(album.zoneMap.parent, frame)
+    local albumRight = bounds(album.heading.parent, frame)
     eq(sharedMeter.value, .88)
     local function checkRowLabels(row)
         local middle = row:GetHeight() / 2
@@ -4548,6 +4553,11 @@ test("Achievement album ranks goals, awards confirmed completions, pages and reo
             local rect = bounds(label, row)
             eq(rect.y + rect.h / 2, middle)
         end
+        local name, count, percent = bounds(row.name, row), bounds(row.count, row), bounds(row.percent, row)
+        -- Leave the native strip's curved end and a text gutter clear, even without the check.
+        assert(name.x >= row:GetWidth() * .05 + 10)
+        assert(name.x + name.w + 8 <= count.x and count.x + count.w <= percent.x)
+        assert(percent.x + percent.w < bounds(row.toggle, row).x)
         eq(row.count.justifyH, "RIGHT")
         eq(row.percent.justifyH, "RIGHT")
     end
@@ -4610,11 +4620,14 @@ test("Achievement album ranks goals, awards confirmed completions, pages and reo
     assert(booksRow.panel:IsShown() and not album.collection)
     booksRow.action.scripts.OnClick()
     eq(album.collection, "books")
+    checkRowLabels(album.rows[1])
+    assert(bounds(album.rows[1].name, album.rows[1]).w >= 400)
     album.rows[1].scripts.OnClick(album.rows[1])
     assert(album.rows[1].panel:IsShown())
     album.rows[1].action.scripts.OnClick()
     assert(frame.page:IsShown() and not album:IsShown())
-    assert(not frame.progressHeader:IsShown())
+    assert(not frame.progressHeader:IsVisible() and not frame.character:IsVisible())
+    assert(frame.TitleText:IsVisible())
     assert(albumTab.selected:IsShown() and albumTab.enabled and characterTab.enabled)
     eq(frame.pageBack.text, "‹  Wróć do kolekcji")
     frame.pageBack.scripts.OnClick(frame.pageBack)
@@ -4624,7 +4637,15 @@ test("Achievement album ranks goals, awards confirmed completions, pages and reo
     characterTab.scripts.OnClick()
     eq(KH.settings.chronicleView, "character")
     assert(frame.dashboard:IsShown() and not album:IsShown())
-    assert(frame.progressHeader:IsShown() and frame.bar == sharedMeter)
+    assert(frame.progressHeader:IsVisible() and frame.bar == sharedMeter)
+    assert(frame.character:IsVisible() and frame.characterMeta:IsVisible() and not frame.TitleText:IsShown())
+    local left, right = bounds(frame.zone.parent, frame), bounds(frame.zoneAction.parent, frame)
+    eq(left.x, albumLeft.x)
+    eq(left.y, albumLeft.y)
+    eq(left.h, albumLeft.h)
+    eq(right.y, albumRight.y)
+    eq(right.h, albumRight.h)
+    eq(right.x + right.w + 15, albumRight.x + albumRight.w)
     eq(frame.bar.value, .88)
     local header = bounds(frame.progressHeader, frame)
     assert(header.y + header.h < bounds(frame.zone, frame).y)
@@ -4642,6 +4663,40 @@ test("Achievement album ranks goals, awards confirmed completions, pages and reo
     eq(KH.settings.chronicleView,"album")
     frame.CloseButton.scripts.OnClick()
     UnitLevel, KH.settings.chronicleView, UnitFactionGroup = originalLevel, originalView, originalFaction
+end)
+
+test("Chronicle recipe names fit inside the strip on every page, with or without a check", function()
+    local originalView, originalLevel, originalFaction = KH.settings.chronicleView, UnitLevel, UnitFactionGroup
+    UnitLevel = function() return 34 end
+    UnitFactionGroup = function() return "Horde" end
+    KH.settings.chronicleView = "album"
+    KH.UI.OpenChronicle()
+    local frame = KH.UI.chronicle
+    local album = frame.album
+    album.tabs.collections.scripts.OnClick()
+    local entries = KH.Cooking.List(nil, false, "")
+    for i, entry in ipairs(entries) do entry.status = i % 2 == 0 and "owned" or "missing" end
+    frame.collections.recipes.entries = entries
+    album.collection = "recipes"
+    KH.AchievementAlbum.Render(frame)
+    local checked, missing = 0, 0
+    for page = 1, math.ceil(#entries / #album.rows) do
+        if page > 1 then album.after.scripts.OnClick() end
+        for _, row in ipairs(album.rows) do
+            if row:IsVisible() then
+                local title, count = bounds(row.name, row), bounds(row.count, row)
+                assert(title.x >= 41 and title.x + title.w + 8 <= count.x)
+                assert(row.name:GetUnboundedStringWidth() <= title.w, row.name.text)
+                assert(row.count:GetUnboundedStringWidth() <= count.w)
+                if row.check:IsShown() then checked = checked + 1 else missing = missing + 1 end
+            end
+        end
+    end
+    assert(checked > 0 and missing > 0)
+    eq(checked + missing, #entries)
+    album.tabs.overview.scripts.OnClick()
+    frame.CloseButton.scripts.OnClick()
+    KH.settings.chronicleView, UnitLevel, UnitFactionGroup = originalView, originalLevel, originalFaction
 end)
 
 test("Chronicle recommends eligible attunement from level 55 and resolves parallel skull quests", function()
@@ -4665,6 +4720,22 @@ test("Chronicle recommends eligible attunement from level 55 and resolves parall
     KH.Refresh()
     eq(frame.raidQuest.text, "Blood and Thunder")
     assert(frame.raid:IsShown())
+    local full = {loaded=true, done=1, total=4, highlights={}}
+    for i = 1, 3 do full.highlights[i] = {id=i, name="Quest "..i, level=55, status="active"} end
+    KH.Chronicle.Refresh(frame, "Mira", 17, "The Temple of Atal'Hakkar", full, ui.overallSummary, {})
+    local panel = bounds(frame.zoneAction.parent, frame)
+    local raid = bounds(frame.raid, frame)
+    assert(frame.raid:IsVisible() and frame.highlights[3]:IsVisible())
+    assert(raid.y + raid.h < bounds(frame.collections.books, frame).y)
+    local zone = bounds(frame.zone, frame)
+    assert(zone.y + zone.h < bounds(frame.zoneCount, frame).y)
+    for _, tile in pairs(frame.collections) do
+        local r = bounds(tile, frame)
+        assert(r.x >= panel.x and r.x + r.w <= panel.x + panel.w)
+        assert(r.y + r.h + 12 <= panel.y + panel.h)
+        local title, count = bounds(tile.name, tile), bounds(tile.count, tile)
+        assert(title.x + title.w < count.x and title.y + title.h < bounds(tile.bar, tile).y)
+    end
     status[98325] = "blocked"
     KH.Refresh()
     assert(not frame.raid:IsShown())

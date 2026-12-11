@@ -6,14 +6,16 @@
 
 - Collections tracks 10 dungeon keys and shortcut items per character. Each card explains how to get the item and what it opens. Dungeon preparation shows which keys to bring from the bank.
 - Quest, cooking recipe and key cards highlight the next action when there is one.
-- The Character sheet and Achievement Chronicle share the same quest progress bar, milestone marker and completion glow.
+- The Character sheet and Achievement Chronicle now share the same portrait header, frame, quest progress bar and milestone feedback. The Character sheet shows zone progress below the model and collections in two columns.
+- Moved names clear of the decorative left edge on expandable Chronicle rows, including cooking recipes.
 - Dungeon rows in the Achievement Chronicle show the boss portrait where available, quest count and percentage. Click anywhere on a row to open the plan.
 
 ### Polski
 
 - W Kolekcjach znajdziesz 10 kluczy i przedmiotów odblokowujących skróty. Postęp jest osobny dla każdej postaci. Karta pokazuje źródło i zastosowanie, a plan dungeonu przypomina o kluczu w banku.
 - Karty questów, przepisów i kluczy wyróżniają następny krok, gdy można wskazać konkretną czynność.
-- Karta postaci i Kronika osiągnięć mają teraz wspólny pasek postępu z tarczą, znacznikiem kolejnego progu i podświetleniem po oddaniu zadania.
+- Karta postaci i Kronika osiągnięć mają wspólny nagłówek z portretem, ramę i pasek postępu ze znacznikiem kolejnego progu. Na karcie postaci postęp strefy widać pod modelem, a kolekcje w dwóch kolumnach.
+- Nazwy w rozwijanych wierszach Kroniki, w tym przepisy kulinarne, mają większy odstęp od ozdobnej krawędzi.
 - Lista dungeonów w Kronice pokazuje portrety dostępnych bossów, liczbę ukończonych zadań i procent. Kliknięcie wiersza otwiera plan.
 
 ## 0.22.0
