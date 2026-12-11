@@ -4472,7 +4472,7 @@ test("Chronicle lights earned milestones only for newly confirmed turn-ins", fun
     end
     local oldLevel = UnitLevel
     UnitLevel = function() return 34 end
-    local meter = frame.album.bar
+    local meter = frame.bar
     display(0, {}, false)
     eq(meter.value, 0)
     assert(not meter.tip:IsShown() and meter.nextMark:IsShown())
@@ -4488,7 +4488,7 @@ test("Chronicle lights earned milestones only for newly confirmed turn-ins", fun
     display(20, {"done", "ready"}, false)
     eq(frame.reward.text, "Zdobyty próg 10%!")
     eq(meter.nextMark.point[4], meter:GetWidth() * 15 / 100)
-    assert(frame.glow:IsShown() and frame.marks[10].tick.color[1] > frame.marks[20].tick.color[1])
+    assert(frame.glow:IsShown() and frame.reward:IsShown())
     frame.scripts.OnUpdate(frame, 4)
     display(20, {"done", "ready"}, false)
     assert(not frame.reward:IsShown() and not frame.glow:IsShown() and not frame.scripts.OnUpdate)
@@ -4538,7 +4538,10 @@ test("Achievement album ranks goals, awards confirmed completions, pages and reo
     end
     for _, tile in pairs(frame.collections) do tile.done, tile.total = nil, nil end
     refresh(false)
-    eq(album.percent.text, "88%")
+    eq(frame.percent.text, "88%")
+    local sharedMeter = frame.bar
+    assert(frame.progressHeader:IsShown() and sharedMeter.parent == frame.progressHeader)
+    eq(sharedMeter.value, .88)
     local function checkRowLabels(row)
         local middle = row:GetHeight() / 2
         for _, label in ipairs({row.name, row.count, row.percent}) do
@@ -4611,6 +4614,7 @@ test("Achievement album ranks goals, awards confirmed completions, pages and reo
     assert(album.rows[1].panel:IsShown())
     album.rows[1].action.scripts.OnClick()
     assert(frame.page:IsShown() and not album:IsShown())
+    assert(not frame.progressHeader:IsShown())
     assert(albumTab.selected:IsShown() and albumTab.enabled and characterTab.enabled)
     eq(frame.pageBack.text, "‹  Wróć do kolekcji")
     frame.pageBack.scripts.OnClick(frame.pageBack)
@@ -4620,6 +4624,10 @@ test("Achievement album ranks goals, awards confirmed completions, pages and reo
     characterTab.scripts.OnClick()
     eq(KH.settings.chronicleView, "character")
     assert(frame.dashboard:IsShown() and not album:IsShown())
+    assert(frame.progressHeader:IsShown() and frame.bar == sharedMeter)
+    eq(frame.bar.value, .88)
+    local header = bounds(frame.progressHeader, frame)
+    assert(header.y + header.h < bounds(frame.zone, frame).y)
     assert(characterTab.selected:IsShown() and not characterTab.enabled)
     assert(albumTab.enabled and not albumTab.selected:IsShown())
     KH.UI.OpenBook(book, nil, frame)

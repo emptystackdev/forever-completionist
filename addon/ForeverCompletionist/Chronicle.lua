@@ -7,7 +7,7 @@ local WIDTH, HEIGHT = 904, 700
 local INSET, GUTTER = 28, 26
 local INNER = WIDTH - 2 * INSET
 local HERO_TOP = -80
-local DASHBOARD_TOP = -143
+local DASHBOARD_TOP = -152
 local PORTRAIT_WIDTH, PORTRAIT_HEIGHT = 276, 340
 local JOURNAL_WIDTH = INNER - PORTRAIT_WIDTH - GUTTER
 local RAID_MINIMUM_LEVEL = 55
@@ -256,7 +256,8 @@ function Chronicle.ShowDashboard(frame)
     frame.pageBack:Hide()
     frame.pageTrail:Hide()
     local character = KH.settings.chronicleView == "character"
-    Skin.HeaderHeight(frame, character and 134 or 54)
+    Skin.HeaderHeight(frame, 54)
+    frame.progressHeader:Show()
     frame.TitleText:SetShown(character)
     frame.dashboard:SetShown(character)
     frame.album:SetShown(not character)
@@ -267,6 +268,7 @@ end
 function Chronicle.ShowPage(frame, previous, backLabel, breadcrumb)
     frame.dashboard:Hide()
     frame.album:Hide()
+    frame.progressHeader:Hide()
     selectViewTab(frame, true)
     frame.TitleText:Show()
     Skin.HeaderHeight(frame, 62)
@@ -324,32 +326,8 @@ function Chronicle.Create(label, button, rowIcon)
     button(portrait, L("quest.tab"), 154, -458, inner - 138,
         function() UI.ShowCompact("quests") end, "quiet", 12)
 
-    local barLeft, barWidth = 188, WIDTH - 188 - 60
-    frame.percent = text(dashboard, "GameFontNormal", INSET, -66, 154, 43)
-    text(dashboard, "GameFontNormal", barLeft, -55, 292, 16):SetText(L("chronicle.progress"))
-    frame.progressCaption = text(dashboard, "GameFontHighlightSmall", barLeft + 298, -58, barWidth - 298, 13)
-    frame.progressCaption:SetJustifyH("RIGHT")
-    frame.bar = progressBar(dashboard, barLeft, -79, barWidth, 10)
-    frame.marks, frame.turnIns = {}, {}
-    for goal = 5, 100, 5 do
-        local mark = frame.bar:CreateTexture(nil, "OVERLAY")
-        mark:SetPoint("BOTTOMRIGHT", frame.bar, "BOTTOMLEFT", barWidth * goal / 100, 0)
-        mark:SetSize(goal % 10 == 0 and 2 or 1, goal % 10 == 0 and 12 or 5)
-        local number
-        if goal % 10 == 0 then
-            number = text(dashboard, "GameFontDisableSmall", barLeft + barWidth * goal / 100 - 22, -93, 44, 11)
-            number:SetJustifyH("CENTER")
-            number:SetText(goal .. "%")
-        end
-        frame.marks[goal] = {tick = mark, label = number}
-    end
-    frame.milestone = text(dashboard, "GameFontHighlightSmall", barLeft, -115, barWidth - 220, 12)
-    frame.reward = text(dashboard, "GameFontNormal", barLeft + barWidth - 218, -112, 218, 14)
-    frame.reward:SetJustifyH("RIGHT")
-    frame.reward:Hide()
-    frame.glow = frame.bar:CreateTexture(nil, "OVERLAY", nil, 2)
-    frame.glow:SetAllPoints(frame.bar:GetStatusBarTexture())
-    frame.glow:Hide()
+    frame.turnIns = {}
+    frame.progressHeader = KH.AchievementAlbum.CreateProgressHeader(frame, text)
 
     local journal = CreateFrame("Frame", nil, dashboard)
     journal:SetPoint("TOPLEFT", portrait, "TOPRIGHT", GUTTER, 0)
@@ -508,17 +486,11 @@ local function stopReward(frame)
     frame:SetScript("OnUpdate", nil)
     frame.glow:Hide()
     frame.reward:Hide()
-    frame.album.reward:Hide()
-    frame.album.glow:Hide()
 end
 
 local function showReward(frame, goal, gained)
     frame.reward:SetText(goal and L("chronicle.goal_reached", goal) or L("chronicle.quest_gain", gained))
     frame.reward:Show()
-    frame.album.reward:SetText(frame.reward:GetText())
-    frame.album.reward:Show()
-    frame.album.glow:SetColorTexture(1, .84, .45, .55)
-    frame.album.glow:Show()
     frame.glow:SetColorTexture(1, .84, .45, .55)
     frame.glow:Show()
     local elapsed = 0
@@ -527,10 +499,8 @@ local function showReward(frame, goal, gained)
         if elapsed < 1.2 then
             local alpha = .55 * (1 - elapsed / 1.2)
             frame.glow:SetColorTexture(1, .84, .45, alpha)
-            frame.album.glow:SetColorTexture(1, .84, .45, alpha)
         else
             frame.glow:Hide()
-            frame.album.glow:Hide()
         end
         if elapsed >= 4 then stopReward(frame) end
     end)
@@ -589,13 +559,6 @@ function Chronicle.Refresh(frame, player, zoneID, zoneName, zone, overall, snaps
     frame.progressCaption:SetText(percent and L("chronicle.quest_fraction", progress.done, progress.total)
         or UI.overallMessage or L(UI.overallLoading and "loading.calculating" or overall and not overall.percent
             and "progress.no_main" or "loading.waiting"))
-    setProgress(frame.bar, percent and progress.done, percent and progress.total)
-    for mark, region in pairs(frame.marks) do
-        local earned = percent and percent >= mark
-        if earned then region.tick:SetColorTexture(1, .85, .51)
-        else region.tick:SetColorTexture(.47, .36, .24) end
-        if region.label then Skin.Label(region.label, earned and "GameFontNormal" or "GameFontDisableSmall") end
-    end
     noteProgress(frame, percent and progress or nil)
     local goal
     if percent and percent < 100 then
@@ -605,7 +568,7 @@ function Chronicle.Refresh(frame, player, zoneID, zoneName, zone, overall, snaps
     else
         frame.milestone:SetText(percent == 100 and L("chronicle.complete") or "")
     end
-    KH.AchievementAlbum.SetQuestProgress(frame.album, progress, goal)
+    KH.AchievementAlbum.SetQuestProgress(frame.bar, percent, goal)
     frame.zoneAction:SetEnabled(zoneID ~= nil and UI.zoneReady)
     local loaded = zone and zone.loaded ~= false
     local counted = loaded and zone.total and zone.total > 0 and (zone.unknown or 0) == 0

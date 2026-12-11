@@ -320,6 +320,29 @@ local function paintDungeon(row, goal)
     row:Show()
 end
 
+function Album.CreateProgressHeader(frame, text)
+    local header = CreateFrame("Frame", nil, frame)
+    header:SetPoint("TOPLEFT", 20, -64)
+    header:SetSize(864, 76)
+    Skin.Page(header)
+    band(header, "Parchment-Horizontal", .24)
+    badge(header, 10, -5, 52)
+    frame.percent = text(header, "GameFontNormal", 62, -17, 81, 23)
+    frame.percent:SetJustifyH("CENTER")
+    text(header, "GameFontNormal", 154, -7, 275, 15):SetText(L("chronicle.progress"))
+    frame.progressCaption = text(header, "GameFontHighlightSmall", 399, -10, 442, 12)
+    frame.progressCaption:SetJustifyH("RIGHT")
+    frame.bar = Skin.ChronicleMeter(header, 156, -34, 682, 13)
+    frame.glow = frame.bar:CreateTexture(nil, "OVERLAY")
+    frame.glow:SetAllPoints(frame.bar:GetStatusBarTexture())
+    frame.glow:Hide()
+    frame.milestone = text(header, "GameFontDisableSmall", 154, -52, 350, 12)
+    frame.reward = text(header, "GameFontNormal", 508, -50, 333, 13)
+    frame.reward:SetJustifyH("RIGHT")
+    frame.reward:Hide()
+    return header
+end
+
 function Album.Create(frame, text, button, collections)
     local a = CreateFrame("Frame", nil, frame)
     a:SetAllPoints()
@@ -339,26 +362,6 @@ function Album.Create(frame, text, button, collections)
     a:SetScript("OnShow", function()
         if SetPortraitTexture then SetPortraitTexture(a.face, "player") end
     end)
-
-    local header = CreateFrame("Frame", nil, a)
-    header:SetPoint("TOPLEFT", 20, -64)
-    header:SetSize(864, 76)
-    Skin.Page(header)
-    band(header, "Parchment-Horizontal", .24)
-    badge(header, 10, -5, 52)
-    a.percent = text(header, "GameFontNormal", 62, -17, 81, 23)
-    a.percent:SetJustifyH("CENTER")
-    text(header, "GameFontNormal", 154, -7, 275, 15):SetText(L("chronicle.progress"))
-    a.fraction = text(header, "GameFontHighlightSmall", 399, -10, 442, 12)
-    a.fraction:SetJustifyH("RIGHT")
-    a.bar = Skin.ChronicleMeter(header, 156, -34, 682, 13)
-    a.glow = a.bar:CreateTexture(nil, "OVERLAY")
-    a.glow:SetAllPoints(a.bar:GetStatusBarTexture())
-    a.glow:Hide()
-    a.milestone = text(header, "GameFontDisableSmall", 154, -52, 350, 12)
-    a.reward = text(header, "GameFontNormal", 508, -50, 333, 13)
-    a.reward:SetJustifyH("RIGHT")
-    a.reward:Hide()
 
     local menu = CreateFrame("Frame", nil, a)
     menu:SetPoint("TOPLEFT", 20, -152)
@@ -462,9 +465,8 @@ local function trackCompletions(album, goals)
     album.latest = current and current.scope == last.scope and current.done == current.total and current or nil
 end
 
-function Album.SetQuestProgress(album, progress, nextMilestone)
-    local meter = album.bar
-    local fraction = progress and progress.percent and progress.percent / 100 or 0
+function Album.SetQuestProgress(meter, percent, nextMilestone)
+    local fraction = percent and percent / 100 or 0
     meter:SetValue(fraction)
     if fraction == 1 then meter:SetStatusBarColor(.34, .68, .43)
     else meter:SetStatusBarColor(.91, .61, .22) end
@@ -486,9 +488,6 @@ function Album.Render(frame)
     a.guide:SetEnabled(frame.zoneID ~= nil and UI.zoneReady)
     a.guide:SetText(frame.openGuide:GetText())
     a.raid:SetShown(frame.raid:IsShown())
-    a.percent:SetText(frame.percent:GetText())
-    a.fraction:SetText(frame.progressCaption:GetText())
-    a.milestone:SetText(frame.milestone:GetText())
 
     for key, tab in pairs(a.tabs) do
         local selected = a.category == key
