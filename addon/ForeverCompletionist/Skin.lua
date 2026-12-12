@@ -84,6 +84,7 @@ local function blend(parent, layer, direction, first, last, sublevel)
 end
 
 local collectionIcons = {
+    exploration = "INV_Misc_Map_01",
     books = "INV_Misc_Book_09", companions = "INV_Box_PetCarrier_01", mounts = "Ability_Mount_RidingHorse",
     toys = "INV_Misc_Toy_02", recipes = "INV_Misc_Food_15", tabards = "INV_Shirt_GuildTabard_01", keys = "INV_Misc_Key_14",
 }
@@ -199,12 +200,12 @@ function Skin.PlayerPortrait(parent, x, y, size)
     return face
 end
 
-function Skin.DownArrow(parent)
+function Skin.DownArrow(parent, up)
     local marker = CreateFrame("Frame", nil, parent)
     marker:SetSize(7, 4)
     for i = 0, 3 do
         local line = square(marker, "OVERLAY", palette.gold)
-        line:SetPoint("TOP", 0, -i)
+        line:SetPoint("TOP", 0, up and i - 3 or -i)
         line:SetSize(7 - 2 * i, 1)
     end
     return marker
@@ -371,6 +372,22 @@ function Skin.CardPanel(panel)
     trim:SetPoint("BOTTOMLEFT")
     trim:SetWidth(3)
     return fill, trim, Skin.Band(panel, "Parchment-Horizontal", .28, nil, .40)
+end
+
+function Skin.AchievementFrame(frame)
+    -- Inset the bright edge so the wood corners stay visible on dark scenery.
+    Skin.JournalFrame(frame)
+    local function inset(texture, n)
+        texture:SetPoint("TOPLEFT", n, -n)
+        texture:SetPoint("BOTTOMRIGHT", -n, n)
+        return texture
+    end
+    square(frame, "BACKGROUND", palette.inset, 1, -6):SetAllPoints()
+    frame.rim = inset(blend(frame, "BACKGROUND", "VERTICAL", palette.amber, palette.gold, -5), 4)
+    inset(square(frame, "BACKGROUND", palette.inset, 1, -4), 6)
+    inset(square(frame, "BACKGROUND", palette.brass, 1, -3), 8)
+    local paper = inset(blend(frame, "BACKGROUND", "HORIZONTAL", palette.header, palette.ground, -2), 9)
+    Skin.Band(frame, "Parchment-Horizontal", .33, paper, .50)
 end
 
 function Skin.Bar(bar)

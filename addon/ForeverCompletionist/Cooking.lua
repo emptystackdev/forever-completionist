@@ -160,8 +160,8 @@ local function matches(entry, query)
     return false
 end
 
-function Cooking.List(_, onlyMissing, query, _, zoneOnly)
-    local area = zoneOnly and KH.Adapter.CurrentZone()
+function Cooking.List(_, onlyMissing, query, _, zoneOnly, selectedArea)
+    local area = zoneOnly and (selectedArea or KH.Adapter.CurrentZone())
     query = (strlower or string.lower)((query or ""):match("^%s*(.-)%s*$"))
     local rows, counts = {}, {total = 0, target = 0, owned = 0, ready = true, unknownSource = 0, area = area}
     for id, data in pairs(KH.CookingData) do

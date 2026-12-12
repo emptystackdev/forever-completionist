@@ -5,6 +5,7 @@ local pending, queued, started = false, false, false
 local overallQueued, overallRunning, overallDirty = false, false, false
 local overallSignature, lastOverallAt
 local dungeonZone, dungeonLocationDirty
+local alerts = KH.Celebrations
 
 local function refreshDungeonTracker(summary, snapshot)
     local ui = KH.UI
@@ -25,14 +26,14 @@ local function refreshDungeonTracker(summary, snapshot)
 end
 
 function KH.QueueOverallRefresh(force)
-    if not started or not KH.UI.HasVisibleWindow() then overallDirty = true; return end
+    if not started or not (KH.UI.HasVisibleWindow() or alerts.NeedsScan()) then overallDirty = true; return end
     if overallRunning then overallDirty = true; return end
     if overallQueued then return end
     overallQueued = true
     local delay = force and 0 or math.max(.8, lastOverallAt and 3 - (GetTime() - lastOverallAt) or 0)
     C_Timer.After(delay, function()
         overallQueued = false
-        if not KH.UI.HasVisibleWindow() then overallDirty = true; return end
+        if not (KH.UI.HasVisibleWindow() or alerts.NeedsScan()) then overallDirty = true; return end
         if InCombatLockdown() then overallDirty = true; pending = true; return end
         local ready, err = KH.Adapter.Ready()
         if not ready then KH.UI.UpdateOverall(nil, err); return end
@@ -50,7 +51,9 @@ function KH.QueueOverallRefresh(force)
             if summary and (summary.ultraCompletionist == true) ~= (KronikaAzerothPreferences.ultraCompletionist == true) then
                 KH.QueueOverallRefresh(true)
                 return
-            elseif summary then KH.UI.UpdateOverall(summary)
+            elseif summary then
+                alerts.Quests(summary)
+                KH.UI.UpdateOverall(summary)
             else
                 KH.lastError = tostring(message)
                 KH.UI.UpdateOverall(nil, L("loading.read_error_debug"))
@@ -115,7 +118,7 @@ function KH.QueueRefresh()
     C_Timer.After(.8, function()
         queued = false
         if KH.UI.HasVisibleWindow() or KH.UI.DungeonRunVisible() or KH.UI.DungeonTrackerVisible()
-            or dungeonLocationDirty then KH.Refresh() end
+            or dungeonLocationDirty or alerts.NeedsScan() then KH.Refresh() end
     end)
 end
 
@@ -132,6 +135,7 @@ local function refreshLibrary()
         end
     end
     if changed then
+        alerts.Collection("books")
         KH.Books.RefreshMap()
         KH.UI.RefreshLibrary(changed)
     end
@@ -154,7 +158,7 @@ local function init()
     s.expanded = s.expanded == true; s.locked = s.locked == true
     if s.view ~= "overall" and s.view ~= "quests" and s.view ~= "books"
         and s.view ~= "companions" and s.view ~= "mounts" and s.view ~= "toys" and s.view ~= "recipes"
-        and s.view ~= "tabards" and s.view ~= "keys" and s.view ~= "dungeons" then
+        and s.view ~= "tabards" and s.view ~= "keys" and s.view ~= "exploration" and s.view ~= "dungeons" then
         s.view = "zone"
     end
     if s.view ~= "zone" then s.expanded = true end
@@ -263,6 +267,11 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
     elseif command == "recipes" or command == "przepisy" then KH.UI.ShowCompact("recipes")
     elseif command == "tabards" or command == "tabardy" then KH.UI.ShowCompact("tabards")
     elseif command == "keys" or command == "klucze" then KH.UI.ShowCompact("keys")
+    elseif command == "explore" or command == "eksploracja" then KH.UI.ShowCompact("exploration")
+    elseif command == "preview" then alerts.Preview()
+    elseif command == "here" or command == "tutaj" then
+        KH.Refresh()
+        KH.UI.OpenZoneChecklist(KH.UI.summary)
     elseif command == "language" or command == "jezyk" then KH.UI.OpenLanguage()
     elseif command == "debug" then print(KH.displayName .. " · " .. (KH.lastError or L("command.no_errors")))
     elseif command == "help" or command == "pomoc" then
@@ -272,6 +281,33 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
     end
 end
 
+local dirty, refreshQueued = {}, false
+local function collectionChanged(view)
+    if not started then return end
+    -- Keep journal callbacks synchronous while browsing a collection.
+    -- Legacy emits bursts of unrelated criteria events, so coalesce those.
+    if view ~= "exploration" and not InCombatLockdown() and KH.UI.HasVisibleWindow() then
+        dirty[view] = nil
+        alerts.Collection(view)
+        KH.UI.RefreshCollection(view)
+        if not next(dirty) then return end
+    else
+        dirty[view] = true
+    end
+    if refreshQueued or InCombatLockdown() then return end
+    refreshQueued = true
+    C_Timer.After(.35, function()
+        refreshQueued = false
+        if InCombatLockdown() then return end
+        local batch = dirty
+        dirty = {}
+        for key in pairs(batch) do
+            alerts.Collection(key)
+            KH.UI.RefreshCollection(key)
+        end
+    end)
+end
+
 local cookingQueued = false
 local function refreshCooking()
     if not started or cookingQueued then return end
@@ -279,9 +315,11 @@ local function refreshCooking()
     C_Timer.After(.15, function()
         cookingQueued = false
         KH.Cooking.Scan()
-        if KH.UI.ChronicleVisible() or (KH.settings.view == "recipes" and KH.UI.HasVisibleWindow()) then
+        alerts.Collection("recipes")
+        if KH.UI.ChronicleVisible() or KH.UI.collectionMenu:IsShown()
+            or (KH.settings.view == "recipes" and KH.UI.HasVisibleWindow()) then
             KH.UI.RefreshCollection("recipes")
-        end
+        else KH.UI.RefreshChecklist() end
     end)
 end
 
@@ -294,11 +332,13 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         if started and event == "NEW_RECIPE_LEARNED" then KH.Cooking.NoteLearned(...) end
         refreshCooking()
     elseif event == "CRITERIA_UPDATE" then
+        KH.Explorer.Invalidate()
         KH.LegacyExploration.Refresh()
+        collectionChanged("exploration")
     elseif event == "PET_JOURNAL_LIST_UPDATE" or event == "NEW_PET_ADDED" then
-        if started and KH.UI.HasVisibleWindow() then KH.UI.RefreshCollection("companions") end
+        collectionChanged("companions")
     elseif event == "NEW_MOUNT_ADDED" then
-        if started and KH.UI.HasVisibleWindow() then KH.UI.RefreshCollection("mounts") end
+        collectionChanged("mounts")
     elseif event == "QUEST_DATA_LOAD_RESULT" then
         if started then
             local id, success = ...
@@ -309,20 +349,23 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         local tracked = KH.Tabards.OnItemData(id, success)
         if started and success then
             KH.UI.RefreshQuestRewards(nil, false, id)
-            if tracked and KH.UI.HasVisibleWindow() then KH.UI.RefreshCollection("tabards") end
+            if tracked then collectionChanged("tabards") end
         end
     elseif event == "TRANSMOG_COLLECTION_UPDATED" or event == "TRANSMOG_COLLECTION_SOURCE_ADDED"
         or event == "TRANSMOG_COLLECTION_SOURCE_REMOVED" then
-        if started and KH.UI.HasVisibleWindow() then KH.UI.RefreshCollection("tabards") end
+        collectionChanged("tabards")
     elseif event == "TOYS_UPDATED" then
-        if started and KH.UI.HasVisibleWindow() then KH.UI.RefreshCollection("toys") end
+        collectionChanged("toys")
     elseif event == "PLAYER_ENTERING_WORLD" then
         dungeonLocationDirty = true
         if started then
+            KH.Explorer.Invalidate()
             KH.DungeonKeys.Scan()
+            alerts.Prime()
             refreshLibrary()
             if KH.UI.HasVisibleWindow() then
                 KH.UI.RenderCollections()
+                KH.UI.RefreshCollectionMenu()
                 KH.Chronicle.RefreshCollections(KH.UI.chronicle)
             end
         end
@@ -335,7 +378,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         or event == "PLAYERBANKSLOTS_CHANGED" or event == "PLAYER_EQUIPMENT_CHANGED" then
         if started then
             local changed = KH.DungeonKeys.Scan(event)
-            if changed then KH.UI.RefreshCollection("keys") end
+            if changed then alerts.Collection("keys"); KH.UI.RefreshCollection("keys") end
             if event == "BAG_UPDATE_DELAYED" then KH.UI.RefreshRecipeStep() end
             if event == "BAG_UPDATE_DELAYED" or event == "BANKFRAME_OPENED" then refreshLibrary() end
             if (event == "BAG_UPDATE_DELAYED" or changed) and (KH.UI.DungeonRunVisible() or KH.UI.DungeonTrackerVisible()) then
@@ -347,12 +390,18 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         if (event == "BOSS_KILL" or select(5, ...) == 1)
             and KH.DungeonGuide.NoteBossDefeat(KH.Adapter.CurrentDungeon(), encounter) then KH.QueueRefresh() end
     elseif event == "QUEST_TURNED_IN" then
+        if started then alerts.NoteTurnIn(...) end
         KH.Adapter.NoteTurnIn(...)
         KH.Books.NoteTurnIn(...)
-        if started and KH.DungeonKeys.Scan(event, ...) and KH.UI.HasVisibleWindow() then KH.UI.RefreshCollection("keys") end
+        if started and KH.DungeonKeys.Scan(event, ...) then
+            alerts.Collection("keys")
+            KH.UI.RefreshCollection("keys")
+        end
         refreshLibrary()
         KH.QueueRefresh()
     elseif event == "PLAYER_REGEN_ENABLED" then
+        if next(dirty) then collectionChanged(next(dirty)) end
+        if started then alerts.Play() end
         if pending then pending = false; KH.QueueRefresh() end
         KH.Books.RefreshMap()
         KH.LegacyExploration.Attach()

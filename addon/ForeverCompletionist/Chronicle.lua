@@ -18,6 +18,7 @@ local collections = {
     {view = "recipes", title = "recipes.cooking"},
     {view = "tabards", title = "tabards.tab"},
     {view = "keys", title = "keys.tab"},
+    {view = "exploration", title = "explore.title"},
 }
 
 -- Forever adds Blood and Thunder before Warlord's Command. The first three
@@ -431,25 +432,7 @@ function Chronicle.RefreshCollections(frame, only)
         local view = spec.view
         if not only or only == view then
             local tile = frame.collections[view]
-            local done, total
-            local entries
-            if view == "books" then
-                if C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted then
-                    local rows, delivered, _, target = KH.Books.List("all")
-                    entries = rows
-                    done, total = delivered, target
-                    for _, row in ipairs(rows) do
-                        if row.status == "unknown" then done, total = nil, nil; break end
-                    end
-                end
-            else
-                local collection = UI.collections[view]
-                local prefs = KronikaAzerothPreferences
-                local rows, counts = collection.provider.List(prefs[collection.paidPreference] ~= false,
-                    false, "", prefs.collectionAccountWide == true)
-                entries = rows
-                if counts.ready then done, total = counts.owned, counts.target end
-            end
+            local entries, done, total = UI.CollectionSnapshot(view)
             tile.done, tile.total, tile.entries = done, total, entries
             tile.count:SetText(total and L("chronicle.fraction", done, total) or "—")
             setProgress(tile.bar, done, total)

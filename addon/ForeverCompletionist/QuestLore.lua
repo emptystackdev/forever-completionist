@@ -2435,6 +2435,9 @@ KH.QuestLore = {
         description = "Winna Hazzard podejrzewa, że wodę ze skażonej studni księżycowej Jadefire można wykorzystać dla Hordy. Najpierw potrzebuje próbki, na której będzie mogła sprawdzić swoje przypuszczenie.",
     },
     [4506] = { -- Corrupted Sabers
+        -- Questie triggerEnd is the return to Winna, not the carrier use point.
+        -- https://utils.im/en/wowforever/quests/4506
+        firstStop = {map = 1448, x = 32.3, y = 66.6, label = "quest.sabers_well", hint = "quest.sabers_step"},
         description = "Po kontakcie z wodą kotka Winny urosła i nabrała siły. Winna chce sprawdzić, jak zareaguje przy samej studni, oraz odzyskać ją po przemianie.",
     },
     [4521] = { -- Wild Guardians

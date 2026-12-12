@@ -29,7 +29,8 @@ local filters = {{"remaining", "quest.remaining"}, {"ready", "quest.ready_filter
 local views = {{"zone", "zone.label"}, {"overall", "overview.tab"}, {"quests", "quest.tab"},
     {"collections", "collections.tab", "books"}, {"dungeons", "dungeon.list", "dungeon"}}
 local collectionViews = {{"books", "books.title"}, {"companions", "pets.tab"}, {"mounts", "mounts.tab"},
-    {"toys", "toys.tab"}, {"recipes", "recipes.tab"}, {"tabards", "tabards.tab"}, {"keys", "keys.tab"}}
+    {"toys", "toys.tab"}, {"recipes", "recipes.tab"}, {"tabards", "tabards.tab"}, {"keys", "keys.tab"},
+    {"exploration", "explore.title"}}
 local viewLabel, collectionView = {}, {}
 for _, view in ipairs(views) do viewLabel[view[1]] = view[2] end
 for _, view in ipairs(collectionViews) do
@@ -244,6 +245,7 @@ local function preferenceCheck(parent, text, x, y, width, changed)
     end, "action", 11)
     caption:SetHeight(22)
     caption.caption:SetJustifyH("LEFT")
+    checkbox.captionButton = caption
     checkbox:SetScript("OnClick", function(self) changed(self:GetChecked() == true) end)
     return checkbox
 end
@@ -273,13 +275,17 @@ function UI.OverviewList()
 end
 
 function UI.ShowView(view)
+    UI.collectionMenu:Hide()
     if UI.settingsPanel then UI.settingsPanel:Hide() end
     UI.globalQuery = nil
     UI.globalSearch:ClearFocus()
     UI.globalSearch:SetText("")
     UI.globalSearchHint:Show()
     UI.clearGlobalSearch:Hide()
-    if view == "collections" then view = UI.lastCollectionView or "books" end
+    if view == "collections" then
+        local last = KH.settings.lastCollectionView
+        view = collectionView[last] and last or "books"
+    end
     KH.settings.view = viewLabel[view] and view or "zone"
     if KH.settings.view ~= "zone" then KH.settings.expanded = true end
     UI.HideTooltip()
@@ -937,6 +943,7 @@ function UI.Create()
     UI.settingsButton:SetScript("OnEnter", function(self) UI.ShowTooltip(self, L("settings.title"), {}) end)
     UI.settingsButton:SetScript("OnLeave", UI.HideTooltip)
     f:SetScript("OnHide", function()
+        if UI.collectionMenu then UI.collectionMenu:Hide() end
         if UI.settingsPanel then UI.settingsPanel:Hide() end
         if UI.completionMode then UI.completionMode:Hide() end
     end)
@@ -951,17 +958,7 @@ function UI.Create()
         selectionMarker(b); UI.viewTabs[i] = b
     end
     fitTabRow(UI.viewTabs, INSET - 12, -80, CONTENT_WIDTH + 24, 19)
-    UI.collectionNav = CreateFrame("Frame", nil, body)
-    UI.collectionNav:SetPoint("TOPLEFT", 0, -112)
-    UI.collectionNav:SetSize(WIDTH, 25)
-    UI.collectionTabs = {}
-    for i, spec in ipairs(collectionViews) do
-        local b = button(UI.collectionNav, L(spec[2]), INSET, 0, CONTENT_WIDTH,
-            function() UI.ShowView(spec[1]) end, "tab", 12)
-        selectionMarker(b)
-        UI.collectionTabs[i] = b
-    end
-    fitTabRow(UI.collectionTabs, INSET, 0, CONTENT_WIDTH, 16)
+    UI.CreateCollectionMenu(body)
     UI.zonePanel = CreateFrame("Frame", nil, body); UI.zonePanel:SetAllPoints()
     UI.overallPanel = CreateFrame("Frame", nil, body); UI.overallPanel:SetAllPoints()
     UI.questPanel = CreateFrame("Frame", nil, body); UI.questPanel:SetAllPoints()
@@ -996,7 +993,7 @@ function UI.Create()
     UI.zoneStats = counters(z, -174)
     UI.extras = label(z, "GameFontDisableSmall", INSET, -212, CONTENT_WIDTH - 105)
     UI.completion = button(z, L("completion.button"), INSET + CONTENT_WIDTH - 99, -206, 99,
-        function() UI.OpenCompletion() end, "primary")
+        function() UI.OpenZoneChecklist(UI.summary) end, "primary")
     UI.overallHeading = label(o, "GameFontNormal", INSET, -121, COLUMN_WIDTH)
     UI.overallHeading:SetText(L("overview.heading"))
     UI.overallScope = label(o, "GameFontDisableSmall", INSET + COLUMN_WIDTH + 24, -121, COLUMN_WIDTH)
@@ -1074,13 +1071,14 @@ function UI.Layout()
     local zone, overall, quests = view == "zone", view == "overall", view == "quests" or view == "search"
     local books = view == "books"
     local browsingCollection = collectionView[view] == true
-    if browsingCollection then UI.lastCollectionView = view end
-    UI.collectionNav:SetShown(browsingCollection)
-    for i, tab in ipairs(UI.collectionTabs) do
-        local selected = collectionViews[i][1] == view
-        tab:SetEnabled(not selected)
-        tab.selected:SetShown(selected)
+    if browsingCollection then
+        KH.settings.lastCollectionView = view
+        UI.collectionNav.title:SetText(L(viewLabel[view]))
+        UI.collectionNav.icon:SetTexture(Skin.CollectionIcon(view))
+    else
+        UI.collectionMenu:Hide()
     end
+    UI.collectionNav:SetShown(browsingCollection)
     UI.frame:SetHeight((KH.settings.expanded or UI.globalQuery) and FULL_HEIGHT or COMPACT_HEIGHT)
     UI.zonePanel:SetShown(zone); UI.overallPanel:SetShown(overall); UI.questPanel:SetShown(quests)
     UI.bookPanel:SetShown(books)
@@ -1134,6 +1132,7 @@ end
 
 function UI.OpenChronicle()
     if UI.ChronicleVisible() then return end
+    UI.collectionMenu:Hide()
     if not UI.chronicle then UI.chronicle = KH.Chronicle.Create(label, button, rowIcon) end
     if UI.questCard then UI.questCard:Hide() end
     if UI.picker then UI.picker:Hide() end
@@ -1202,6 +1201,7 @@ function UI.Update(summary, snapshot)
     UI.summary, UI.zoneError = summary, nil
     UI.Layout(); UI.Render(); UI.RenderOverall(snapshot)
     UI.RefreshDungeonRun(summary)
+    UI.RefreshChecklist(summary)
     local function refreshStep(card)
         if card and card:IsShown() and card.refreshQuestStep then card.refreshQuestStep(snapshot) end
     end
@@ -1484,20 +1484,31 @@ local function createQuestCard(host)
     f.feedback:SetWordWrap(false)
     f.footerRule = Skin.Divider(f, CARD_INSET, -CARD_HEIGHT + 39, CARD_WIDTH - 2 * CARD_INSET)
     local footer = -CARD_HEIGHT + 34
-    local copy = button(f, L("copy.button"), 0, footer, 162, function()
+    local copy = button(f, L("copy.button"), 0, footer, 168, function()
         copyWindow(L("copy.title"), f.copyText)
-    end, "quiet")
+    end, "standard")
     copy:ClearAllPoints()
     copy:SetPoint("BOTTOMRIGHT", -CARD_INSET, 8)
     f.copy = copy
-    f.back = button(f, L("panel.back"), CARD_INSET, footer, 88, function() if f.previous then f.previous() end end, "quiet")
-    f.report = button(f, L("report.quest_title"), CARD_INSET + 108, footer, 138, function()
+    f.back = button(f, L("panel.back"), CARD_INSET, footer, 96, function() if f.previous then f.previous() end end, "primary")
+    f.report = button(f, L("report.quest_title"), CARD_INSET, footer, 120, function()
         if f.quest then openQuestReport(f.quest) end
-    end, "quiet")
-    f.pageBefore = button(f, "‹", CARD_INSET, footer, 44,
+    end, "standard")
+    -- Back and paging coexist when the list is opened from the zone checklist.
+    -- Keep both controls anchored to the centre, independent of card width.
+    f.pageBefore = button(f, "‹", 0, footer, 44,
         function() if f.paging then f.paging(-1) end end, "primary", 22)
-    f.pageAfter = button(f, "›", CARD_INSET + 50, footer, 44,
+    f.pageAfter = button(f, "›", 0, footer, 44,
         function() if f.paging then f.paging(1) end end, "primary", 22)
+    f.pageNumber = label(f, "GameFontHighlightSmall", 0, footer, 72)
+    f.pageNumber:SetHeight(26)
+    f.pageNumber:SetJustifyH("CENTER")
+    f.pageNumber:SetJustifyV("MIDDLE")
+    f.pageNumber:SetWordWrap(false)
+    for i, control in ipairs({f.pageBefore, f.pageNumber, f.pageAfter}) do
+        control:ClearAllPoints()
+        control:SetPoint("BOTTOM", f, "BOTTOM", (i - 2) * 62, 8)
+    end
     return f
 end
 
@@ -1755,6 +1766,7 @@ end
 
 local function cardActionLayout(control, action)
     local visual = action.visual
+    if control.meter then control.meter:Hide() end
     if visual and not control.visualIcon then
         control.visualIcon = rowIcon(control, visual.icon, 20, 10)
         control.subline = label(control, "GameFontDisableSmall", 38, 0, CARD_TEXT_WIDTH - 82, true)
@@ -1782,10 +1794,23 @@ local function cardActionLayout(control, action)
     end
     control.visualIcon:Show()
     setCardIcon(control.visualIcon, visual.icon, visual.art)
+    if visual.texture then
+        control.visualIcon:SetTexture(visual.texture)
+        control.visualIcon:SetTexCoord(.07, .93, .07, .93)
+        control.visualIcon:SetVertexColor(1, 1, 1)
+    end
     control.focusLine:SetShown(visual.color ~= nil)
     if visual.color then control.focusLine:SetColorTexture(unpack(visual.color)) end
     local width = CARD_TEXT_WIDTH - (visual.marker and 100 or 64)
     control.caption:SetWidth(width)
+    if visual.percent then
+        control.subline:Hide()
+        control.caption:SetPoint("TOPLEFT", 38, -7)
+        control.meter = control.meter or Skin.ChronicleMeter(control, 39, -28, CARD_TEXT_WIDTH - 114, 6)
+        Skin.SetMeterProgress(control.meter, visual.percent)
+        control.meter:Show()
+        return 44
+    end
     if not visual.detail then
         control.subline:Hide()
         control.caption:SetPoint("LEFT", 38, 0)
@@ -1927,7 +1952,7 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
         UI.questCard = f
         f:SetFrameStrata("DIALOG")
     end
-    f.refreshLibrary, f.collection = nil, previewData
+    f.refreshLibrary, f.collection, f.refreshChecklist = nil, previewData, nil
     if UI.textWindow then UI.textWindow:Hide() end
     local sidebar = presentation and presentation.sidebar
     local extra = sidebar and CARD_SIDEBAR_WIDTH or 0
@@ -2001,11 +2026,20 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
     f.afterDismiss = nil
     f.chainRequest = nil
     f.dungeonRun = nil
-    f.back:SetShown(previous ~= nil and not host)
+    local showBack = previous ~= nil and not host
+    if showBack then f.back:SetText(L("panel.back")) end
+    f.back:SetShown(showBack)
+    if quest then
+        f.report:SetText(L("report.quest_title"))
+        f.report:ClearAllPoints()
+        f.report:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", CARD_INSET + (showBack and 106 or 0), 8)
+    end
     f.paging = page and page.change
     local hasPages = page ~= nil and page.total > 1
     f.pageBefore:SetShown(hasPages)
     f.pageAfter:SetShown(hasPages)
+    f.pageNumber:SetShown(hasPages)
+    if hasPages then f.pageNumber:SetText(page.index .. " / " .. page.total) end
     f.pageBefore:SetEnabled(hasPages and page.index > 1)
     f.pageAfter:SetEnabled(hasPages and page.index < page.total)
     f:Show()
@@ -2183,6 +2217,10 @@ function UI.RefreshSettings()
     f.ultra:SetChecked(KronikaAzerothPreferences.ultraCompletionist == true)
     f.dungeon:SetChecked(KH.settings.autoDungeonPlan)
     f.minimap:SetChecked(KH.settings.showMinimapButton ~= false)
+    f.alerts:SetChecked(KH.settings.alerts ~= false)
+    f.sound:SetChecked(KH.settings.alertSound ~= false)
+    f.sound:SetEnabled(KH.settings.alerts ~= false)
+    f.sound.captionButton:SetEnabled(KH.settings.alerts ~= false)
     f.scaleValue:SetText(string.format("%d%%", math.floor(KH.settings.scale * 100 + .5)))
     f.scaleDown:SetEnabled(KH.settings.scale > UI.MIN_SCALE)
     f.scaleUp:SetEnabled(KH.settings.scale < UI.MAX_SCALE)
@@ -2191,7 +2229,7 @@ end
 local function createSettingsPanel()
     local f = Skin.Frame("ForeverCompletionistSettings", UI.frame, 51)
     Skin.JournalFrame(f, true)
-    f:SetSize(354, 272)
+    f:SetSize(354, 332)
     f:SetPoint("TOPRIGHT", UI.settingsButton, "BOTTOMRIGHT", 0, -6)
     f:SetFrameStrata("DIALOG")
     f:SetClampedToScreen(true)
@@ -2221,6 +2259,13 @@ local function createSettingsPanel()
         KH.settings.showMinimapButton = enabled
         UI.RefreshMinimapButton()
     end)
+    f.alerts = preferenceCheck(f, L("celebrate.setting"), 24, -264, 280, function(enabled)
+        KH.Celebrations.Toggle(enabled)
+        UI.RefreshSettings()
+    end)
+    f.sound = preferenceCheck(f, L("celebrate.sound"), 24, -293, 280, function(enabled)
+        KH.settings.alertSound = enabled
+    end)
 
     local language = label(f, "GameFontHighlightSmall", 26, -203, 162)
     language:SetText(L("settings.language"))
@@ -2238,6 +2283,7 @@ local function createSettingsPanel()
 end
 
 function UI.ToggleSettings()
+    UI.collectionMenu:Hide()
     UI.HideTooltip()
     local f = UI.settingsPanel
     if f and f:IsShown() then f:Hide(); return end
@@ -2458,7 +2504,8 @@ function UI.QuestDetails(q, previous, context, host, backLabel)
     local stepsTitle = (q.status == "ready" or q.status == "done") and L("quest.objective") or L("quest.steps")
     local approach = lore and lore.approach
     local map = approach and adapter.UiMap(approach.area)
-    local actions = waypointActions(detail.waypoints.objectives, map and L("map.objective"), nil, host)
+    local label = lore and lore.firstStop and L(lore.firstStop.label) or map and L("map.objective")
+    local actions = waypointActions(detail.waypoints.objectives, label, nil, host)
     if map then
         local label = L(approach.label or "map.approach")
         local trail = waypointActions({
@@ -2646,7 +2693,7 @@ local function conditionText(q, snapshot)
     return label
 end
 
-function UI.OpenCompletion(summary, view, page)
+function UI.OpenCompletion(summary, view, page, previous)
     summary = summary or UI.summary
     if not summary then return end
     local adapter = KH.Adapter
@@ -2658,14 +2705,14 @@ function UI.OpenCompletion(summary, view, page)
     local sections = {}
     local counts = L(summary.ultraCompletionist and "mode.counts" or "completion.counts")
     addSection(sections, L("completion.progress"), string.format(counts, summary.done, summary.total, #gaps), {
-        {label = L("completion.missing_prefix") .. #gaps .. ")", run = function() UI.OpenCompletion(summary) end},
-        {label = L("completion.missed_prefix") .. #missed .. ")", run = function() UI.OpenCompletion(summary, "missed") end},
+        {label = L("completion.missing_prefix") .. #gaps .. ")", run = function() UI.OpenCompletion(summary, nil, 1, previous) end},
+        {label = L("completion.missed_prefix") .. #missed .. ")", run = function() UI.OpenCompletion(summary, "missed", 1, previous) end},
     })
     if not summary.loaded or summary.unknown > 0 then
         addSection(sections, L("completion.unverified"), L("completion.incomplete"))
     end
     local function reopen()
-        UI.OpenCompletion(adapter.Scan(summary.zoneID) or summary, view, page)
+        UI.OpenCompletion(adapter.Scan(summary.zoneID) or summary, view, page, previous)
     end
     local snapshot = adapter.Snapshot()
     local actions = {}
@@ -2678,9 +2725,9 @@ function UI.OpenCompletion(summary, view, page)
     local empty = view == "missed" and L("completion.no_missed")
         or L(summary.ultraCompletionist and "mode.no_remaining" or "completion.no_remaining")
     addSection(sections, title, #rows == 0 and empty or nil, actions)
-    showCard(title, summary.zoneName .. L("pagination.inline_prefix") .. page .. L("pagination.of") .. pages, sections, nil, {
+    showCard(title, summary.zoneName .. L("pagination.inline_prefix") .. page .. L("pagination.of") .. pages, sections, previous, {
         index = page, total = pages,
-        change = function(delta) UI.OpenCompletion(summary, view, page + delta) end,
+        change = function(delta) UI.OpenCompletion(summary, view, page + delta, previous) end,
     })
 end
 
@@ -3636,10 +3683,150 @@ local function collectionRow(panel, y, icon, open, onHover)
     return row
 end
 
+-- The picker and the Chronicle use whole collections, independent of the
+-- current page, search and missing-only filter. Respect account and paid scope.
+function UI.CollectionSnapshot(view)
+    if view == "books" then
+        if not (C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted) then return end
+        local rows, delivered, _, total = KH.Books.List("all")
+        for _, row in ipairs(rows) do
+            if row.status == "unknown" then return rows end
+        end
+        return rows, delivered, total
+    end
+    local collection = UI.collections[view]
+    local prefs = KronikaAzerothPreferences
+    local rows, counts = collection.provider.List(prefs[collection.paidPreference] ~= false,
+        false, "", prefs.collectionAccountWide == true)
+    if counts.ready then return rows, counts.owned, counts.target end
+    return rows
+end
+
+local function collectionHeader(done, total, detail, showPercent)
+    local nav = UI.collectionNav
+    local percent = total and total > 0 and 100 * done / total or nil
+    local text = total and L("chronicle.fraction", done, total) or "—"
+    if showPercent and percent then text = text .. "  ·  " .. math.floor(percent) .. "%" end
+    nav.count:SetText(text)
+    nav.detail = detail
+    Skin.SetMeterProgress(nav.bar, percent)
+end
+
+function UI.RefreshCollectionMenu(only)
+    local menu = UI.collectionMenu
+    if not menu or not menu:IsShown() then return end
+    for _, tile in ipairs(menu.tiles) do
+        if not only or only == tile.view then
+            local _, done, total = UI.CollectionSnapshot(tile.view)
+            tile.count:SetText(total and (done .. "/" .. total) or "—")
+            tile.nameLabel:SetText(L(viewLabel[tile.view]))
+            local countWidth = math.ceil(tile.count:GetUnboundedStringWidth()) + 2
+            tile.count:SetWidth(countWidth)
+            local space = tile:GetWidth() - 56 - countWidth
+            tile.nameLabel:SetWidth(space)
+            for size = 12, 10, -1 do
+                tile.nameLabel:SetFont(Skin.FontPath(), size, "")
+                if tile.nameLabel:GetUnboundedStringWidth() <= space then break end
+            end
+            local active = KH.settings.view == tile.view
+            tile.selected:SetShown(active)
+            tile.check:SetShown(active)
+            Skin.SetMeterProgress(tile.bar, total and total > 0 and 100 * done / total or nil)
+        end
+    end
+end
+
+function UI.CreateCollectionMenu(parent)
+    local nav = CreateFrame("Button", nil, parent)
+    UI.collectionNav = nav
+    nav:SetPoint("TOPLEFT", INSET, -112)
+    nav:SetSize(CONTENT_WIDTH, 50)
+    Skin.Button(nav, "standard")
+    Skin.Band(nav, "Parchment-Horizontal", .30, nil, .36)
+    nav.icon = Skin.FramedIcon(nav, 4, -2, 46)
+    nav.title = label(nav, "GameFontNormal", 55, -7, 155)
+    nav.title:SetFont(Skin.FontPath(), 15, "")
+    nav.title:SetWordWrap(false)
+    nav.count = label(nav, "GameFontHighlightSmall", 216, -10, CONTENT_WIDTH - 260)
+    nav.count:SetJustifyH("RIGHT")
+    nav.count:SetWordWrap(false)
+    nav.bar = Skin.ChronicleMeter(nav, 56, -32, CONTENT_WIDTH - 101, 6)
+    local arrow = CreateFrame("Frame", nil, nav)
+    arrow:SetPoint("RIGHT", -10, 0)
+    arrow:SetSize(23, 23)
+    Skin.Field(arrow)
+    nav.down, nav.up = Skin.DownArrow(arrow), Skin.DownArrow(arrow, true)
+    nav.down:SetPoint("CENTER"); nav.up:SetPoint("CENTER"); nav.up:Hide()
+
+    local menu = CreateFrame("Frame", "ForeverCompletionistCollectionMenu", nav)
+    UI.collectionMenu, menu.tiles = menu, {}
+    table.insert(UISpecialFrames, "ForeverCompletionistCollectionMenu")
+    menu:SetFrameStrata("HIGH")
+    menu:EnableMouse(true)
+    menu:SetPoint("TOPLEFT", nav, "BOTTOMLEFT", 0, -3)
+    local gap, inset, height = 4, 8, 44
+    local width = (CONTENT_WIDTH - 2 * inset - gap) / 2
+    menu:SetSize(CONTENT_WIDTH, 2 * inset + math.ceil(#collectionViews / 2) * (height + gap) - gap)
+    Skin.Field(menu)
+    Skin.JournalFrame(menu)
+    for i, spec in ipairs(collectionViews) do
+        local tile = CreateFrame("Button", nil, menu)
+        menu.tiles[i], tile.view = tile, spec[1]
+        tile:SetPoint("TOPLEFT", inset + (i - 1) % 2 * (width + gap), -inset - math.floor((i - 1) / 2) * (height + gap))
+        tile:SetSize(width, height)
+        Skin.Button(tile, "standard")
+        tile.selected = tile:CreateTexture(nil, "BACKGROUND", nil, 2)
+        tile.selected:SetColorTexture(1, .63, .18, .22)
+        tile.selected:SetAllPoints()
+        tile.icon = Skin.FramedIcon(tile, 2, -2, 40)
+        tile.icon:SetTexture(Skin.CollectionIcon(tile.view))
+        tile.check = CreateFrame("Frame", nil, tile)
+        tile.check:SetSize(15, 15)
+        tile.check:SetPoint("TOPLEFT", 27, -25)
+        Skin.Field(tile.check)
+        local tick = tile.check:CreateTexture(nil, "OVERLAY")
+        tick:SetAllPoints()
+        Skin.SetIcon(tick, "done", true)
+        tile.nameLabel = label(tile, "GameFontHighlight", 44, -7, width - 52)
+        tile.nameLabel:SetWordWrap(false)
+        tile.count = label(tile, "GameFontDisableSmall", 0, 0)
+        tile.count:ClearAllPoints()
+        tile.count:SetPoint("TOPRIGHT", -8, -8)
+        tile.count:SetFont(Skin.FontPath(), 11, "")
+        tile.count:SetWordWrap(false)
+        tile.bar = Skin.ChronicleMeter(tile, 45, -28, width - 54, 4)
+        tile:SetScript("OnClick", function(self)
+            if KH.settings.view == self.view then menu:Hide() else UI.ShowView(self.view) end
+        end)
+    end
+    menu:SetScript("OnEvent", function(self)
+        if self:IsShown() and not self:IsMouseOver() and not nav:IsMouseOver() then self:Hide() end
+    end)
+    menu:SetScript("OnHide", function(self)
+        nav.down:Show(); nav.up:Hide()
+        self:UnregisterEvent("GLOBAL_MOUSE_DOWN")
+    end)
+    menu:Hide()
+    nav:SetScript("OnClick", function()
+        UI.HideTooltip()
+        if menu:IsShown() then menu:Hide(); return end
+        local current = UI.collections[KH.settings.view]
+        local search = current and current.search or UI.bookSearch
+        search:ClearFocus()
+        nav.down:Hide(); nav.up:Show()
+        menu:RegisterEvent("GLOBAL_MOUSE_DOWN")
+        menu:Show()
+        UI.RefreshCollectionMenu()
+    end)
+    nav:SetScript("OnEnter", function(self)
+        if not menu:IsShown() then UI.ShowTooltip(self, L("collections.choose"), {self.detail}) end
+    end)
+    nav:SetScript("OnLeave", UI.HideTooltip)
+end
+
 function UI.CreateBookList()
     local panel = UI.bookPanel
     UI.bookFilter, UI.bookPage = "all", 1
-    UI.bookBar, UI.bookProgress = compactMeter(panel, -148)
 
     local heading = label(panel, "GameFontHighlightSmall", INSET, -181, 108)
     heading:SetText(L("books.pins_heading"))
@@ -3707,8 +3894,7 @@ function UI.RenderBookList()
     local query = UI.bookSearch:GetText() or ""
     local rows, delivered, held, total = KH.Books.List(UI.bookFilter, map, query)
     UI.bookSearchHint:SetShown(query == "")
-    UI.bookProgress:SetText(L("books.progress", delivered, total, held))
-    Skin.SetMeterProgress(UI.bookBar, total > 0 and 100 * delivered / total or nil)
+    collectionHeader(delivered, total, L("books.progress", delivered, total, held))
     for i, b in ipairs(UI.bookMapTabs) do
         local selected = bookMapModes[i][1] == KH.settings.bookMapMode
         b:SetEnabled(not selected); b.selected:SetShown(selected)
@@ -3743,6 +3929,8 @@ function UI.OpenBooks()
 end
 
 function UI.RefreshLibrary(changed)
+    UI.RefreshChecklist()
+    UI.RefreshCollectionMenu("books")
     KH.Chronicle.RefreshCollections(UI.chronicle, "books")
     UI.RenderBookList()
     local card = UI.questCard
@@ -3752,6 +3940,7 @@ function UI.RefreshLibrary(changed)
 end
 
 local function collectionMeta(entry, includeSource)
+    if entry.exploration then return KH.Explorer.SourceText(entry) end
     if entry.key then return L("keys.location." .. entry.location) .. "  ·  " .. entry.zone end
     if entry.recipe then
         local status = L("recipes.status." .. entry.status)
@@ -3767,7 +3956,8 @@ local function collectionMeta(entry, includeSource)
     return meta
 end
 
-local function openCollectionEntry(collection, entry, previous, host)
+local function openCollectionEntry(collection, entry, previous, host, selectedArea)
+    if entry.exploration then return UI.OpenExploration(entry, previous, host) end
     local sections = {}
     local productIcon, productEffect, nextStep
     if collection.view == "mounts" then
@@ -3780,12 +3970,12 @@ local function openCollectionEntry(collection, entry, previous, host)
             {itemIcon = Skin.CollectionIcon("keys", entry)})
         addSection(sections, L("pets.obtain"), KH.DungeonKeys.SourceText(entry))
     elseif entry.recipe then
-        nextStep = KH.NextStep.Recipe(entry, KH.Adapter.CurrentZone())
+        local area = selectedArea or KH.Adapter.CurrentZone()
+        nextStep = KH.NextStep.Recipe(entry, area)
         productIcon, productEffect = KH.Cooking.Product(entry.recipe.output)
         addSection(sections, L("recipes.effect"), productEffect or L("recipes.loading_product"), nil, {itemIcon = productIcon or 134400})
         addSection(sections, L("recipes.ingredients"), KH.Cooking.Ingredients(entry))
         addSection(sections, L("pets.obtain"), KH.Cooking.SourceText(entry))
-        local area = KH.Adapter.CurrentZone()
         local nearby, other = {}, {}
         for _, source in ipairs(KH.Cooking.Sources(entry)) do
             local kind = L("recipes.source." .. source.kind)
@@ -3830,7 +4020,7 @@ local function openCollectionEntry(collection, entry, previous, host)
         addSection(sections, L(collection.locale .. ".item"), itemName and (itemName .. "  ·  #" .. entry.item) or "#" .. entry.item)
     end
     local subtitle = collectionMeta(entry, true) .. "  ·  #" .. entry.id
-    local preview = {entry = entry, collection = collection, nextStep = nextStep}
+    local preview = {entry = entry, collection = collection, nextStep = nextStep, selectedArea = selectedArea}
     local presentation = {host = host, backLabel = L("album.back"), nextStep = nextStep}
     local card, pageTop = showCard(entry.name, subtitle, sections, previous or function() UI.questCard:Hide() end,
         nil, nil, preview, nil, presentation)
@@ -3863,6 +4053,98 @@ end
 
 UI.OpenCollectionEntry = openCollectionEntry
 
+function UI.OpenExploration(entry, previous, host)
+    local sections, missing, discovered, unmapped = {}, {}, {}, {}
+    for _, place in ipairs(entry.places) do
+        local p = place.point
+        if place.done then
+            discovered[#discovered + 1] = place.name
+        elseif p then
+            local label = ("%s  ·  %.1f, %.1f"):format(place.name, p.x, p.y)
+            missing[#missing + 1] = waypointActions({p}, label, false, host)[1]
+        else
+            unmapped[#unmapped + 1] = place.name
+        end
+    end
+    if entry.status == "unknown" then
+        addSection(sections, L("explore.title"), L("explore.waiting"))
+    elseif entry.status == "owned" then
+        addSection(sections, L("explore.complete"), entry.name, nil, {icon = "done"})
+    end
+    addSection(sections, L("explore.missing", #missing), nil, missing)
+    addSection(sections, L("explore.unmapped"), unmapped)
+    addSection(sections, L("explore.found", #discovered), discovered)
+    local preview = {entry = entry, collection = UI.collections.exploration}
+    showCard(entry.name, KH.Explorer.SourceText(entry), sections, previous or function() UI.questCard:Hide() end,
+        nil, nil, preview, nil, {host = host, backLabel = L("album.back")})
+end
+
+-- Keep the selected area when returning from a book, recipe or quest card.
+function UI.OpenZoneChecklist(summary, selected)
+    if not summary then return end
+    local area = summary.zoneID
+    local map = KH.Adapter.UiMap(area)
+    if KH.Adapter.IsDungeon(area) or not map then return UI.OpenCompletion(summary) end
+    local sections, main, localRows = {}, {}, {}
+    local function reopen(view)
+        UI.OpenZoneChecklist(KH.Adapter.Scan(area) or summary, view)
+    end
+    local function back() reopen() end
+    local function metric(label, icon, done, total, known, run, texture)
+        local valid = known and total > 0
+        local percent = valid and 100 * done / total or nil
+        return {label = label .. (valid and ("   ·   %d / %d"):format(done, total) or ""),
+            visual = {icon = icon, texture = texture, percent = percent,
+                marker = valid and (math.floor(percent) .. "% ›") or "— ›",
+                color = percent == 100 and {.34, .68, .43} or nil}, run = run}
+    end
+    main[1] = metric(L("explore.quests"), "quests", summary.done, summary.total,
+        summary.loaded and (summary.unknown or 0) == 0, function() UI.OpenCompletion(summary, nil, 1, back) end)
+    local zone = KH.Explorer.ForMap(map)
+    if zone then
+        main[#main + 1] = metric(L("explore.title"), "zone", zone.done, zone.total,
+            zone.status ~= "unknown", function() UI.OpenExploration(zone, back) end, zone.icon)
+    end
+    local group
+    for _, g in ipairs(KH.Explorer.LocalGroups(area)) do
+        local view = g.view
+        if selected == view then group = g end
+        localRows[#localRows + 1] = metric(g.title, view, g.done, g.total, g.unknown == 0,
+            function() reopen(view) end, Skin.CollectionIcon(view))
+    end
+    if group then
+        local actions = {}
+        local function returnToList() reopen(group.view) end
+        for _, entry in ipairs(group.rows) do
+            local row = entry
+            local detail = row.book and L("books.status." .. row.status) or collectionMeta(row)
+            actions[#actions + 1] = {label = row.name, visual = {icon = group.view,
+                texture = Skin.CollectionIcon(group.view, row), detail = detail}, run = function()
+                if row.book then UI.OpenBook(row.book, returnToList)
+                else UI.OpenCollectionEntry(UI.collections[group.view], row, returnToList, nil, area) end
+            end}
+        end
+        addSection(sections, group.title, #actions == 0 and L("explore.local_done")
+            or group.unknown > 0 and L("explore.unknown") or nil, actions)
+    else
+        addSection(sections, L("explore.progress"), nil, main)
+        addSection(sections, L("explore.local"), #localRows == 0 and L("explore.no_sources") or L("explore.scope"), localRows)
+    end
+    local card = showCard(summary.zoneName, L("completion.button"), sections, group and back or nil)
+    card.refreshChecklist = function(newSummary)
+        local offset = card.scroll:GetVerticalScroll()
+        UI.OpenZoneChecklist(newSummary and newSummary.zoneID == area and newSummary or summary, selected)
+        card.scroll:SetVerticalScroll(math.min(offset, card.scroll:GetVerticalScrollRange()))
+    end
+end
+
+function UI.RefreshChecklist(summary)
+    local card = UI.questCard
+    if card and card:IsShown() and card.refreshChecklist and not InCombatLockdown() then
+        card.refreshChecklist(summary)
+    end
+end
+
 function UI.OpenCompanion(entry)
     openCollectionEntry(UI.collections.companions, entry)
 end
@@ -3875,12 +4157,10 @@ local function createCollectionList(parent, view, locale, provider, paidPreferen
     collection.scopeTabs = {}
     local cooking = view == "recipes"
     local scopeLabels = cooking and {"recipes.all", "recipes.zone"} or {"collections.scope.faction", "collections.scope.account"}
-    if view == "keys" then
-        scopeLabels = {}
-        label(panel, "GameFontNormal", INSET, -142, CONTENT_WIDTH):SetText(L("keys.plan"))
-    end
+    local hasScope = view ~= "keys" and view ~= "exploration"
+    if not hasScope then scopeLabels = {} end
     for index, key in ipairs(scopeLabels) do
-        local tab = button(panel, L(key), INSET, -139, CONTENT_WIDTH, function()
+        local tab = button(panel, L(key), INSET, -165, CONTENT_WIDTH, function()
             if cooking then collection.zoneOnly = index == 2
             else KronikaAzerothPreferences.collectionAccountWide = index == 2 end
             for _, list in pairs(UI.collections) do list.page = 1 end
@@ -3889,8 +4169,7 @@ local function createCollectionList(parent, view, locale, provider, paidPreferen
         selectionMarker(tab)
         collection.scopeTabs[index] = tab
     end
-    if #collection.scopeTabs > 0 then fitTabRow(collection.scopeTabs, INSET, -139, CONTENT_WIDTH, 12) end
-    collection.bar, collection.progress = compactMeter(panel, -169)
+    if hasScope then fitTabRow(collection.scopeTabs, INSET, -165, CONTENT_WIDTH, 12) end
 
     local function reset()
         collection.page = 1
@@ -3902,11 +4181,11 @@ local function createCollectionList(parent, view, locale, provider, paidPreferen
             reset()
         end)
     end
-    collection.missing = preferenceCheck(panel, L("pets.only_missing"), paidPreference and INSET + 209 or INSET, -193, 149, function(checked)
+    collection.missing = preferenceCheck(panel, L("pets.only_missing"), paidPreference and INSET + 209 or INSET, hasScope and -193 or -171, 149, function(checked)
         KronikaAzerothPreferences[missingPreference] = checked
         reset()
     end)
-    collection.sourceCount = label(panel, "GameFontDisableSmall", INSET + 6, -223, CONTENT_WIDTH - 30)
+    collection.sourceCount = label(panel, "GameFontDisableSmall", INSET + 6, hasScope and -223 or -205, CONTENT_WIDTH - 30)
     if cooking then
         collection.completeIcon = panel:CreateTexture(nil, "ARTWORK")
         collection.completeIcon:SetSize(14, 14)
@@ -3925,6 +4204,7 @@ local function createCollectionList(parent, view, locale, provider, paidPreferen
             collection.search:ClearFocus()
             openCollectionEntry(collection, entry)
         end, function(entry)
+            if entry.exploration then return {collectionMeta(entry), L("explore.tip")} end
             return {collectionMeta(entry, true), provider.SourceText(entry)}
         end)
     end
@@ -3948,6 +4228,7 @@ function UI.CreateCollectionLists(parent)
         tabards = createCollectionList(parent, "tabards", "tabards", KH.Tabards, nil, "onlyMissingTabards"),
         keys = createCollectionList(parent, "keys", "keys", KH.DungeonKeys, nil, "onlyMissingKeys"),
         recipes = createCollectionList(parent, "recipes", "recipes", KH.Cooking, nil, "onlyMissingRecipes"),
+        exploration = createCollectionList(parent, "exploration", "explore", KH.Explorer, nil, "onlyMissingExploration"),
     }
 end
 
@@ -3968,13 +4249,13 @@ function UI.RenderCollections()
     if collection.showPaid then collection.showPaid:SetChecked(showPaid) end
     collection.missing:SetChecked(onlyMissing)
     collection.searchHint:SetShown(query == "")
-    collection.progress:SetText(counts.ready and L("pets.progress", counts.owned, counts.target)
-        or L("pets.reading_collection", counts.total))
-    Skin.SetMeterProgress(collection.bar, counts.ready and counts.target > 0 and 100 * counts.owned / counts.target or nil)
+    local detail = counts.ready and L("pets.progress", counts.owned, counts.target)
+        or L("pets.reading_collection", counts.total)
+    local partial = collection.view == "tabards" and not counts.ready
     if cooking then
         if counts.ready then
             local percent = counts.target > 0 and math.floor(100 * counts.owned / counts.target) or 0
-            collection.progress:SetText(L("recipes.progress", counts.owned, counts.target, percent))
+            detail = L("recipes.progress", counts.owned, counts.target, percent)
         end
         local caption = collection.zoneOnly and counts.area and KH.Adapter.ZoneName(counts.area) or L("recipes.cooking")
         local zoneComplete = collection.zoneOnly == true and counts.ready and counts.target > 0 and counts.owned == counts.target
@@ -3983,18 +4264,23 @@ function UI.RenderCollections()
             caption = "|cff73cf73" .. L("recipes.zone_done", caption) .. "|r"
         end
         collection.sourceCount:SetText(caption)
+    elseif collection.view == "exploration" then
+        detail = counts.ready and L("explore.fraction", counts.owned, counts.target,
+            math.floor(100 * counts.owned / math.max(1, counts.target))) or L("explore.waiting")
+        collection.sourceCount:SetText(L("explore.zones", counts.complete, counts.total))
     elseif collection.view == "keys" then
         collection.sourceCount:SetText(L("keys.catalog"))
     elseif collection.view == "tabards" then
         collection.sourceCount:SetText(L("tabards.catalog", counts.total))
-        if not counts.ready then
-            collection.progress:SetText(L("tabards.partial", counts.owned, counts.target, counts.unresolved))
-            Skin.SetMeterProgress(collection.bar, 100 * counts.owned / math.max(1, counts.target))
+        if partial then
+            detail = L("tabards.partial", counts.owned, counts.target, counts.unresolved)
+            collection.sourceCount:SetText(detail)
         end
     else
         collection.sourceCount:SetText(L("pets.unknown_count", counts.total, counts.unknownSource))
     end
 
+    collectionHeader(counts.owned, (counts.ready or partial) and counts.target or nil, detail, cooking or collection.view == "exploration")
     local pages = math.max(1, math.ceil(#rows / BOOK_ROWS))
     collection.page = math.max(1, math.min(collection.page, pages))
     local offset = (collection.page - 1) * BOOK_ROWS
@@ -4026,8 +4312,9 @@ local function refreshCollectionCard(card, view, host)
     local rows = preview.collection.provider.List(true, false, tostring(preview.entry.id),
         KronikaAzerothPreferences.collectionAccountWide == true)
     for _, entry in ipairs(rows) do
-        if entry.id == preview.entry.id and (entry.status ~= preview.entry.status or entry.location ~= preview.entry.location) then
-            openCollectionEntry(preview.collection, entry, card.previous, host)
+        if entry.id == preview.entry.id and (entry.status ~= preview.entry.status
+            or entry.location ~= preview.entry.location or (entry.exploration and entry ~= preview.entry)) then
+            openCollectionEntry(preview.collection, entry, card.previous, host, preview.selectedArea)
             break
         end
     end
@@ -4037,8 +4324,8 @@ function UI.RefreshRecipeStep()
     local function refresh(card, host)
         local preview = card and card.collection
         if not (card and card:IsShown() and preview and preview.entry.recipe) then return end
-        if KH.NextStep.Recipe(preview.entry, KH.Adapter.CurrentZone()) ~= preview.nextStep then
-            openCollectionEntry(preview.collection, preview.entry, card.previous, host)
+        if KH.NextStep.Recipe(preview.entry, preview.selectedArea or KH.Adapter.CurrentZone()) ~= preview.nextStep then
+            openCollectionEntry(preview.collection, preview.entry, card.previous, host, preview.selectedArea)
         end
     end
     refresh(UI.questCard)
@@ -4047,10 +4334,12 @@ end
 
 function UI.RefreshCollection(view)
     local host = UI.chronicle
+    UI.RefreshCollectionMenu(view)
     KH.Chronicle.RefreshCollections(host, view)
-    if KH.settings.view == view then UI.RenderCollections() end
+    if KH.settings.view == view and UI.frame and UI.frame:IsShown() then UI.RenderCollections() end
     refreshCollectionCard(UI.questCard, view)
     if host and host:IsShown() then refreshCollectionCard(host.page, view, host) end
+    UI.RefreshChecklist()
 end
 
 function UI.OpenWorldLore()
