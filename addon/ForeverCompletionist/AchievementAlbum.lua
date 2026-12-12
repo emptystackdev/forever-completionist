@@ -3,7 +3,6 @@ local L, Skin, UI = KH.Locale.Text, KH.Skin, KH.UI
 local Album = {}
 KH.AchievementAlbum = Album
 
-local ART = "Interface\\AchievementFrame\\UI-Achievement-"
 local ICON = "Interface\\Icons\\"
 local tabs = {
     {"overview", "album.overview", "overall"}, {"world", "album.zones", "zone"},
@@ -25,36 +24,6 @@ local PAGE_SIZE = math.floor((LIST_HEIGHT + ROW_GAP) / ROW_PITCH)
 local DUNGEON_PITCH = 51
 local DUNGEON_PAGE = math.floor((LIST_HEIGHT + ROW_GAP) / DUNGEON_PITCH)
 
-local function art(parent, key, width, height, x, y, layer)
-    local region = parent:CreateTexture(nil, layer or "ARTWORK")
-    region:SetTexture(ART .. key)
-    region:SetSize(width, height)
-    region:SetPoint("TOPLEFT", x, y)
-    return region
-end
-
-local function badge(parent, x, y, size)
-    local shield = art(parent, "Shields", size, size, x, y)
-    shield:SetTexCoord(0, .5, 0, .5)
-    return shield
-end
-
-local function band(parent, file, tint)
-    local texture = parent:CreateTexture(nil, "BACKGROUND", nil, 1)
-    texture:SetAllPoints()
-    texture:SetTexture(ART .. file)
-    texture:SetTexCoord(.03, .97, .08, .89)
-    texture:SetVertexColor(tint, tint, tint)
-    return texture
-end
-
-local function listStrip(parent, tint)
-    local strip = band(parent, "Category-Background", tint)
-    -- Trim the transparent vertical padding around the native category artwork.
-    strip:SetTexCoord(0, .664, .12, .88)
-    return strip
-end
-
 local function rowLabel(text, parent, font, x, width, size, align)
     local label = text(parent, font, x, 0, width, size)
     label:ClearAllPoints()
@@ -62,34 +31,6 @@ local function rowLabel(text, parent, font, x, width, size, align)
     label:SetJustifyH(align or "LEFT")
     label:SetJustifyV("MIDDLE")
     return label
-end
-
-local function edge(parent, path, size)
-    local border = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-    border:SetAllPoints()
-    border:SetBackdrop({edgeFile = path, edgeSize = size})
-    return border
-end
-
-function Album.CreateIcon(parent, x, y, size)
-    local inner = math.floor(size * .72)
-    local inset = math.floor((size - inner) / 2)
-    local icon = parent:CreateTexture(nil, "ARTWORK")
-    icon:SetPoint("TOPLEFT", x + inset, y - inset)
-    icon:SetSize(inner, inner)
-    local rim = art(parent, "IconFrame", size, size, x, y, "OVERLAY")
-    rim:SetTexCoord(0, .5625, 0, .5625)
-    return icon
-end
-
-function Album.CreateBar(parent, x, y, w, h)
-    local meter = CreateFrame("StatusBar", nil, parent)
-    meter:SetPoint("TOPLEFT", x, y)
-    meter:SetSize(w, h)
-    Skin.Bar(meter)
-    meter:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
-    meter:SetMinMaxValues(0, 1)
-    return meter
 end
 
 local function percent(goal)
@@ -118,7 +59,6 @@ local function goals(frame)
                 total = known and 1, done = known and ((entry.status == "owned" or entry.status == "delivered") and 1 or 0),
                 detail = entry.key and L("keys.location." .. entry.location)
                     or L((entry.recipe and "recipes.status." or entry.book and "books.status." or "pets.status.") .. entry.status),
-                icon = entry.icon or tile.albumIcon,
             }
         end
         local priorities = {held = 0, missing = 1, delivered = 2, owned = 2}
@@ -166,6 +106,7 @@ end
 
 local explorationByMap
 local function goalIcon(goal)
+    if goal.category == "item" then return Skin.CollectionIcon(goal.view, goal.entry) end
     if goal.icon then return goal.icon end
     if goal.category == "world" and GetAchievementInfo then
         if not explorationByMap then
@@ -257,7 +198,7 @@ local function makeCard(body, frame, text, button)
         Album.Render(frame)
     end, "action")
     row:SetHeight(ROW_HEIGHT)
-    listStrip(row, .82)
+    Skin.ListStrip(row, .82)
     row.count = rowLabel(text, row, "GameFontDisableSmall", COUNT_RIGHT, 92, 12, "RIGHT")
     row.name = rowLabel(text, row, "GameFontHighlight", NAME_LEFT, nil, 15)
     row.name:SetPoint("RIGHT", row.count, "LEFT", -10, 0)
@@ -274,10 +215,10 @@ local function makeCard(body, frame, text, button)
     panel:SetPoint("TOPLEFT", row, "BOTTOMLEFT", 0, 0)
     panel:SetSize(CARD_WIDTH, DETAIL_HEIGHT)
     Skin.Page(panel)
-    band(panel, "Parchment-Horizontal", .28)
-    row.icon = Album.CreateIcon(panel, 9, -7, 60)
+    Skin.Band(panel, "Parchment-Horizontal", .28)
+    row.icon = Skin.FramedIcon(panel, 9, -7, 60)
     row.detail = text(panel, "GameFontHighlightSmall", 75, -9, 524, 13)
-    row.bar = Album.CreateBar(panel, 75, -31, 522, 6)
+    row.bar = Skin.SmallMeter(panel, 75, -31, 522, 6)
     row.preview = text(panel, "GameFontHighlightSmall", 75, -45, 523, 12)
     row.action = button(panel, "", 74, -64, 158, function() openGoal(frame, row.goal) end, "standard", 12)
     row.action:SetHeight(23)
@@ -290,12 +231,9 @@ local function dungeonRow(body, frame, text, index)
     row:SetPoint("TOPLEFT", 11, -LIST_TOP - (index - 1) * DUNGEON_PITCH)
     Skin.ListRow(row)
     local tile = CreateFrame("Frame", nil, row)
-    tile:SetSize(37, 37)
-    tile:SetPoint("LEFT", 8, 0)
-    Skin.Field(tile)
-    row.icon = tile:CreateTexture(nil, "ARTWORK")
-    row.icon:SetSize(33, 33)
-    row.icon:SetPoint("CENTER")
+    tile:SetSize(44, 44)
+    tile:SetPoint("LEFT", 5, 0)
+    row.icon = Skin.FramedIcon(tile, 0, 0, 44)
     row.name = text(row, "GameFontHighlight", 55, -4, CARD_WIDTH - 171, 15)
     row.count = text(row, "GameFontDisableSmall", 56, -24, CARD_WIDTH - 171, 12)
     row.percent = rowLabel(text, row, "GameFontNormal", CARD_WIDTH - 37, 69, 16, "RIGHT")
@@ -304,9 +242,8 @@ local function dungeonRow(body, frame, text, index)
     row.check:SetSize(17, 17)
     row.check:SetPoint("BOTTOMRIGHT", tile, 3, -1)
     rowLabel(text, row, "GameFontDisableSmall", CARD_WIDTH - 22, 16, 16):SetText("›")
-    local rim = edge(row, "Interface\\Buttons\\WHITE8X8", 1)
+    local rim = Skin.Edge(row, "Interface\\Buttons\\WHITE8X8", 1)
     rim:SetBackdropBorderColor(.85, .65, .29, .9)
-    rim:EnableMouse(false)
     rim:Hide()
     row:SetScript("OnEnter", function() rim:Show() end)
     row:SetScript("OnLeave", function() rim:Hide() end)
@@ -334,26 +271,19 @@ end
 function Album.CreateHeader(frame, text)
     local shared = CreateFrame("Frame", nil, frame)
     shared:SetAllPoints()
-    edge(shared, ART .. "WoodBorder", 14)
+    Skin.JournalFrame(frame)
     local brand = text(shared, "GameFontDisableSmall", 630, -20, 215, 13)
     brand:SetJustifyH("RIGHT")
     brand:SetText(KH.displayName)
-    local face = shared:CreateTexture(nil, "ARTWORK")
-    face:SetPoint("TOPLEFT", 22, -6)
-    face:SetSize(40, 40)
-    face:SetTexture(ICON .. "INV_Misc_Book_09")
+    Skin.PlayerPortrait(shared, 22, -6, 40)
     frame.character = text(shared, "GameFontHighlightSmall", 71, -8, 190, 13)
     frame.characterMeta = text(shared, "GameFontDisableSmall", 71, -28, 190, 10)
-    shared:SetScript("OnShow", function()
-        if SetPortraitTexture then SetPortraitTexture(face, "player") end
-    end)
-
     local header = CreateFrame("Frame", nil, shared)
     header:SetPoint("TOPLEFT", 20, -64)
     header:SetSize(PAGE_WIDTH, 76)
     Skin.Page(header)
-    band(header, "Parchment-Horizontal", .24)
-    badge(header, 10, -5, 52)
+    Skin.Band(header, "Parchment-Horizontal", .24)
+    Skin.Badge(header, 10, -5, 52)
     frame.percent = text(header, "GameFontNormal", 62, -17, 81, 23)
     frame.percent:SetJustifyH("CENTER")
     text(header, "GameFontNormal", 154, -7, 275, 15):SetText(L("chronicle.progress"))
@@ -387,7 +317,7 @@ function Album.Create(frame, text, button, collections)
     local a = CreateFrame("Frame", nil, frame)
     a:SetAllPoints()
     a.category, a.page, a.collections, a.initialExpansion = "overview", 1, collections, true
-    for _, spec in ipairs(collections) do frame.collections[spec.view].albumIcon = ICON .. spec.texture end
+    for _, spec in ipairs(collections) do frame.collections[spec.view].albumIcon = Skin.CollectionIcon(spec.view) end
 
     local menu, body = Album.CreatePanels(a, 214)
     text(menu, "GameFontNormal", 13, -15, 185, 16):SetText(L("album.catalog"))
@@ -403,7 +333,7 @@ function Album.Create(frame, text, button, collections)
             selectCategory(key)
         end, "action")
         tab:SetHeight(36)
-        tab.band = listStrip(tab, .7)
+        tab.band = Skin.ListStrip(tab, .7)
         local icon = tab:CreateTexture(nil, "ARTWORK")
         icon:SetSize(18, 18)
         icon:SetPoint("LEFT", 10, 0)
@@ -482,19 +412,6 @@ local function trackCompletions(album, goals)
     local last = latest or album.latest
     local current = last and seen[last.id]
     album.latest = current and current.scope == last.scope and current.done == current.total and current or nil
-end
-
-function Album.SetQuestProgress(meter, percent, nextMilestone)
-    local fraction = percent and percent / 100 or 0
-    meter:SetValue(fraction)
-    if fraction == 1 then meter:SetStatusBarColor(.34, .68, .43)
-    else meter:SetStatusBarColor(.91, .61, .22) end
-    meter.tip:SetShown(fraction > 0 and fraction < 1)
-    meter.nextMark:SetShown(nextMilestone ~= nil)
-    if nextMilestone then
-        meter.nextMark:ClearAllPoints()
-        meter.nextMark:SetPoint("BOTTOM", meter, "TOPLEFT", meter:GetWidth() * nextMilestone / 100, 1)
-    end
 end
 
 function Album.Render(frame)

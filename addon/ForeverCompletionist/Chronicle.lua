@@ -11,13 +11,13 @@ local PORTRAIT_WIDTH, PORTRAIT_HEIGHT = 276, 340
 local RAID_MINIMUM_LEVEL = 55
 
 local collections = {
-    {view = "books", title = "books.title", texture = "INV_Misc_Book_09"},
-    {view = "companions", title = "pets.tab", texture = "INV_Box_PetCarrier_01"},
-    {view = "mounts", title = "mounts.tab", texture = "Ability_Mount_RidingHorse"},
-    {view = "toys", title = "toys.tab", texture = "INV_Misc_Toy_02"},
-    {view = "recipes", title = "recipes.cooking", texture = "INV_Misc_Food_15"},
-    {view = "tabards", title = "tabards.tab", texture = "INV_Shirt_GuildTabard_01"},
-    {view = "keys", title = "keys.tab", texture = "INV_Misc_Key_14"},
+    {view = "books", title = "books.title"},
+    {view = "companions", title = "pets.tab"},
+    {view = "mounts", title = "mounts.tab"},
+    {view = "toys", title = "toys.tab"},
+    {view = "recipes", title = "recipes.cooking"},
+    {view = "tabards", title = "tabards.tab"},
+    {view = "keys", title = "keys.tab"},
 }
 
 -- Forever adds Blood and Thunder before Warlord's Command. The first three
@@ -304,7 +304,7 @@ function Chronicle.Create(label, button, rowIcon)
     frame.zone:SetHeight(42)
     frame.zone:SetJustifyV("TOP")
     frame.zoneCount = text(portrait, "GameFontHighlightSmall", 16, -419, inner, 12)
-    frame.zoneBar = album.CreateBar(portrait, 17, -440, inner - 2, 6)
+    frame.zoneBar = Skin.SmallMeter(portrait, 17, -440, inner - 2, 6)
     button(portrait, L("chronicle.all_progress"), 16, -463, 132,
         function() UI.ShowCompact("overall") end, "standard", 12)
     button(portrait, L("quest.tab"), 154, -463, inner - 138,
@@ -397,14 +397,14 @@ function Chronicle.Create(label, button, rowIcon)
         local tile = button(shelf, "", x, y, tileWidth, function() UI.ShowCompact(view) end, "action")
         tile:SetHeight(pitch - 4)
         Skin.CardAction(tile)
-        local icon = album.CreateIcon(tile, 3, -1, 40)
-        icon:SetTexture("Interface\\Icons\\" .. spec.texture)
+        local icon = Skin.FramedIcon(tile, 3, -1, 40)
+        icon:SetTexture(Skin.CollectionIcon(spec.view))
         icon:SetTexCoord(.07, .93, .07, .93)
         tile.name = text(tile, "GameFontHighlightSmall", 49, -5, tileWidth - 143, 14)
         tile.name:SetText(L(spec.title))
         tile.count = text(tile, "GameFontDisableSmall", tileWidth - 90, -7, 80, 12)
         tile.count:SetJustifyH("RIGHT")
-        tile.bar = album.CreateBar(tile, 50, -27, tileWidth - 61, 5)
+        tile.bar = Skin.SmallMeter(tile, 50, -27, tileWidth - 61, 5)
         frame.collections[view] = tile
     end
     frame.album = album.Create(frame, text, button, collections)
@@ -536,15 +536,14 @@ function Chronicle.Refresh(frame, player, zoneID, zoneName, zone, overall, snaps
         or UI.overallMessage or L(UI.overallLoading and "loading.calculating" or overall and not overall.percent
             and "progress.no_main" or "loading.waiting"))
     noteProgress(frame, percent and progress or nil)
-    local goal
-    if percent and percent < 100 then
-        goal = math.min(100, (math.floor(percent / 5) + 1) * 5)
+    local goal = Skin.NextMilestone(percent)
+    if goal then
         local remaining = math.ceil(progress.total * goal / 100) - progress.done
         frame.milestone:SetText(L("chronicle.milestone", goal, remaining))
     else
         frame.milestone:SetText(percent == 100 and L("chronicle.complete") or "")
     end
-    KH.AchievementAlbum.SetQuestProgress(frame.bar, percent, goal)
+    Skin.SetMeterProgress(frame.bar, percent, goal)
     frame.zoneAction:SetEnabled(zoneID ~= nil and UI.zoneReady)
     local loaded = zone and zone.loaded ~= false
     local counted = loaded and zone.total and zone.total > 0 and (zone.unknown or 0) == 0

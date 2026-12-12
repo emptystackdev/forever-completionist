@@ -62,6 +62,7 @@ Skin.buttonThemes = {
     primary = {fill = {.289, .188, .088}, border = palette.amber, text = palette.ivory,
         highlight = palette.gold, disabled = palette.muted},
     action = {text = palette.ivory, highlight = palette.gold, disabled = palette.muted},
+    strip = {text = palette.ivory, highlight = palette.gold, disabled = palette.muted},
     quiet = {text = palette.muted, highlight = palette.gold, disabled = palette.brass},
     tab = {text = palette.muted, highlight = palette.gold, disabled = palette.gold},
 }
@@ -82,13 +83,160 @@ local function blend(parent, layer, direction, first, last, sublevel)
     return texture
 end
 
+local collectionIcons = {
+    books = "INV_Misc_Book_09", companions = "INV_Box_PetCarrier_01", mounts = "Ability_Mount_RidingHorse",
+    toys = "INV_Misc_Toy_02", recipes = "INV_Misc_Food_15", tabards = "INV_Shirt_GuildTabard_01", keys = "INV_Misc_Key_14",
+}
+
+-- Resolve artwork only for a visible row. Don't scan tooltips or wait for item data.
+function Skin.CollectionIcon(view, entry)
+    if entry then
+        local icon = entry.icon
+        local item = entry.recipe and entry.recipe.output or entry.book and entry.book.item or entry.item
+        if not icon and item then
+            local lookup = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+            local instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+            icon = lookup and lookup(item)
+            if not icon and instant then icon = select(5, instant(item)) end
+        end
+        if icon and icon ~= 0 and icon ~= "" then return icon end
+    end
+    return "Interface\\Icons\\" .. (collectionIcons[view] or "INV_Misc_QuestionMark")
+end
+
+local ART = "Interface\\AchievementFrame\\UI-Achievement-"
+
+local function art(parent, key, width, height, x, y, layer)
+    local region = parent:CreateTexture(nil, layer or "ARTWORK")
+    region:SetTexture(ART .. key)
+    region:SetSize(width, height)
+    region:SetPoint("TOPLEFT", x, y)
+    return region
+end
+
+function Skin.Badge(parent, x, y, size)
+    local shield = art(parent, "Shields", size, size, x, y)
+    shield:SetTexCoord(0, .5, 0, .5)
+    return shield
+end
+
+function Skin.Band(parent, file, tint, anchor, alpha)
+    local texture = parent:CreateTexture(nil, "BACKGROUND", nil, 1)
+    texture:SetAllPoints(anchor or parent)
+    texture:SetTexture(ART .. file)
+    texture:SetTexCoord(.03, .97, .08, .89)
+    texture:SetVertexColor(tint, tint, tint, alpha or 1)
+    return texture
+end
+
+function Skin.ListStrip(parent, tint)
+    local strip = Skin.Band(parent, "Category-Background", tint)
+    -- Trim the transparent vertical padding around the native category artwork.
+    strip:SetTexCoord(0, .664, .12, .88)
+    return strip
+end
+
+function Skin.Edge(parent, path, size)
+    local border = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    border:SetAllPoints()
+    border:SetBackdrop({edgeFile = path, edgeSize = size})
+    border:EnableMouse(false)
+    return border
+end
+
+function Skin.IconRim(parent, x, y, size)
+    local rim = art(parent, "IconFrame", size, size, x, y, "OVERLAY")
+    rim:SetTexCoord(0, .5625, 0, .5625)
+    return rim
+end
+
+function Skin.FramedIcon(parent, x, y, size)
+    local inner = math.floor(size * .72)
+    local inset = math.floor((size - inner) / 2)
+    local icon = parent:CreateTexture(nil, "ARTWORK")
+    icon:SetPoint("TOPLEFT", x + inset, y - inset)
+    icon:SetSize(inner, inner)
+    return icon, Skin.IconRim(parent, x, y, size)
+end
+
+function Skin.SmallMeter(parent, x, y, w, h)
+    local meter = CreateFrame("StatusBar", nil, parent)
+    meter:SetPoint("TOPLEFT", x, y)
+    meter:SetSize(w, h)
+    Skin.Bar(meter)
+    meter:SetMinMaxValues(0, 1)
+    return meter
+end
+
+function Skin.JournalFrame(frame, texturedHeader)
+    frame.wood = Skin.Edge(frame, ART .. "WoodBorder", 14)
+    if not texturedHeader then return end
+    Skin.Band(frame, "Parchment-Horizontal", .30, frame.headerFill, .48)
+end
+
+function Skin.PlayerPortrait(parent, x, y, size)
+    local face = parent:CreateTexture(nil, "ARTWORK")
+    face:SetPoint("TOPLEFT", x, y)
+    face:SetSize(size, size)
+    local function refresh()
+        if SetPortraitTexture and (not UnitExists or UnitExists("player")) then
+            SetPortraitTexture(face, "player")
+        elseif UnitClass then
+            local _, class = UnitClass("player")
+            if class then face:SetTexture("Interface\\Icons\\ClassIcon_" .. class) end
+        end
+    end
+    -- The compact window can already be visible before the player model is ready.
+    parent:RegisterEvent("PLAYER_ENTERING_WORLD")
+    parent:RegisterUnitEvent("UNIT_PORTRAIT_UPDATE", "player")
+    parent:HookScript("OnEvent", function(_, event, unit)
+        if event == "PLAYER_ENTERING_WORLD" or (event == "UNIT_PORTRAIT_UPDATE" and unit == "player") then
+            refresh()
+        end
+    end)
+    parent:HookScript("OnShow", refresh)
+    refresh()
+    return face
+end
+
+function Skin.DownArrow(parent)
+    local marker = CreateFrame("Frame", nil, parent)
+    marker:SetSize(7, 4)
+    for i = 0, 3 do
+        local line = square(marker, "OVERLAY", palette.gold)
+        line:SetPoint("TOP", 0, -i)
+        line:SetSize(7 - 2 * i, 1)
+    end
+    return marker
+end
+
+local function compactStrip(button, layer)
+    local strip = button:CreateTexture(nil, layer)
+    strip:SetAllPoints()
+    strip:SetTexture(ART .. "Category-Background")
+    -- Crop the transparent padding equally for the normal and hover states.
+    strip:SetTexCoord(.026, .638, .14, .77)
+    return strip
+end
+
 function Skin.Button(button, style)
     local theme = Skin.buttonThemes[style or "standard"]
+    if style == "strip" then
+        compactStrip(button, "BACKGROUND"):SetVertexColor(.82, .82, .82)
+        local hover = compactStrip(button, "HIGHLIGHT")
+        hover:SetVertexColor(1, .84, .56, .64)
+        button:SetHighlightTexture(hover)
+        return
+    end
     if theme and theme.fill then
-        square(button, "BACKGROUND", theme.border, 1, -2):SetAllPoints()
-        local fill = square(button, "BACKGROUND", theme.fill, 1, -1)
+        blend(button, "BACKGROUND", "VERTICAL", palette.brass, theme.border, -2):SetAllPoints()
+        local fill = blend(button, "BACKGROUND", "VERTICAL", palette.inset, theme.fill, -1)
         fill:SetPoint("TOPLEFT", 1, -1)
         fill:SetPoint("BOTTOMRIGHT", -1, 1)
+        local highlight = square(button, "BACKGROUND", palette.gold, .13)
+        highlight:SetPoint("TOPLEFT", 1, -1)
+        highlight:SetPoint("TOPRIGHT", -1, -1)
+        highlight:SetHeight(1)
     end
     local hover = square(button, "HIGHLIGHT", palette.gold, .12)
     hover:SetAllPoints()
@@ -104,7 +252,9 @@ end
 
 function Skin.ListRow(row)
     Skin.Button(row, "subtle")
-    square(row, "BACKGROUND", palette.row, .52):SetAllPoints()
+    -- Leave names on a dark field. The lit left edge anchors the status or item icon.
+    blend(row, "BACKGROUND", "HORIZONTAL", palette.row, palette.ground, -1):SetAllPoints()
+    Skin.Band(row, "Parchment-Horizontal", .22, nil, .36)
     local edge = square(row, "ARTWORK", palette.brass, .40)
     edge:SetPoint("BOTTOMLEFT", 0, 0)
     edge:SetPoint("BOTTOMRIGHT", 0, 0)
@@ -199,11 +349,18 @@ function Skin.Page(page)
 end
 
 function Skin.CardAction(row)
-    square(row, "BACKGROUND", palette.row, .65, -1):SetAllPoints()
+    blend(row, "BACKGROUND", "HORIZONTAL", palette.row, palette.ground, -1):SetAllPoints()
     local rule = square(row, "ARTWORK", palette.brass, .55)
     rule:SetPoint("BOTTOMLEFT")
     rule:SetPoint("BOTTOMRIGHT")
     rule:SetHeight(1)
+end
+
+function Skin.SectionAccent(frame)
+    local accent = blend(frame, "ARTWORK", "VERTICAL", palette.brass, palette.gold)
+    accent:SetPoint("TOPLEFT", -8, -1)
+    accent:SetSize(2, 13)
+    return accent
 end
 
 function Skin.CardPanel(panel)
@@ -213,11 +370,11 @@ function Skin.CardPanel(panel)
     trim:SetPoint("TOPLEFT")
     trim:SetPoint("BOTTOMLEFT")
     trim:SetWidth(3)
-    return fill, trim
+    return fill, trim, Skin.Band(panel, "Parchment-Horizontal", .28, nil, .40)
 end
 
 function Skin.Bar(bar)
-    bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
     local rim = square(bar, "BACKGROUND", palette.amber, 1, -2)
     rim:SetPoint("TOPLEFT", -1, 1)
     rim:SetPoint("BOTTOMRIGHT", 1, -1)
@@ -256,16 +413,27 @@ function Skin.ChronicleMeter(parent, x, y, width, height)
     tip:Hide()
     bar.tip = tip
 
-    local marker = CreateFrame("Frame", nil, bar)
-    marker:SetSize(7, 4)
-    for i = 0, 3 do
-        local line = square(marker, "OVERLAY", palette.gold)
-        line:SetPoint("TOP", 0, -i)
-        line:SetSize(7 - 2 * i, 1)
-    end
+    local marker = Skin.DownArrow(bar)
     marker:Hide()
     bar.nextMark = marker
     return bar
+end
+
+function Skin.NextMilestone(percent)
+    if percent and percent < 100 then return math.min(100, (math.floor(percent / 5) + 1) * 5) end
+end
+
+function Skin.SetMeterProgress(meter, percent, nextMilestone)
+    local fraction = percent and percent / 100 or 0
+    meter:SetValue(fraction)
+    if fraction == 1 then meter:SetStatusBarColor(.34, .68, .43)
+    else meter:SetStatusBarColor(.91, .61, .22) end
+    meter.tip:SetShown(fraction > 0 and fraction < 1)
+    meter.nextMark:SetShown(nextMilestone ~= nil)
+    if nextMilestone then
+        meter.nextMark:ClearAllPoints()
+        meter.nextMark:SetPoint("BOTTOM", meter, "TOPLEFT", meter:GetWidth() * nextMilestone / 100, 1)
+    end
 end
 
 function Skin.Divider(parent, x, y, width)

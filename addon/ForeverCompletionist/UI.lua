@@ -432,13 +432,10 @@ function UI.CreateDungeonList()
         row:SetPoint("TOPLEFT", INSET, -183 - (i - 1) * 49)
         Skin.ListRow(row)
         local tile = CreateFrame("Frame", nil, row)
-        tile:SetSize(34, 34)
-        tile:SetPoint("LEFT", 7, 0)
-        Skin.Field(tile)
-        row.icon = rowIcon(tile, "dungeon", 18, 8)
-        row.portrait = tile:CreateTexture(nil, "ARTWORK")
-        row.portrait:SetSize(30, 30)
-        row.portrait:SetPoint("CENTER")
+        tile:SetSize(42, 42)
+        tile:SetPoint("LEFT", 3, 0)
+        row.icon = rowIcon(tile, "dungeon", 18, 12)
+        row.portrait = Skin.FramedIcon(tile, 0, 0, 42)
         row.name = listLabel(row, 52, -5, width - 126)
         row.name:SetFont(Skin.FontPath(), 13, "")
         row.name:SetHeight(18)
@@ -839,6 +836,17 @@ local function createScaleGrip(frame)
     return grip
 end
 
+local function compactMeter(parent, top)
+    local bar = Skin.ChronicleMeter(parent, INSET, top - 1, CONTENT_WIDTH, 16)
+    Skin.SetMeterProgress(bar, nil)
+    local caption = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    applyAddonFont(caption)
+    caption:SetPoint("CENTER")
+    caption:SetShadowColor(0, 0, 0, 1)
+    caption:SetShadowOffset(1, -1)
+    return bar, caption
+end
+
 function UI.Create()
     if UI.frame then return UI.frame end
     UI.loading, UI.zoneReady = true, false
@@ -847,9 +855,16 @@ function UI.Create()
     UI.frame = f
     f:SetSize(WIDTH, COMPACT_HEIGHT); f:SetFrameStrata("MEDIUM"); f:SetClampedToScreen(true)
     f:SetMovable(true); f:EnableMouse(true)
+    Skin.JournalFrame(f, true)
+    UI.playerPortrait = Skin.PlayerPortrait(f, INSET, -15, 42)
+    local titleLeft = INSET + 53
+    f.TitleText:ClearAllPoints()
+    f.TitleText:SetPoint("TOPLEFT", titleLeft, -14)
+    f.TitleText:SetPoint("TOPRIGHT", -49, -14)
+    f.TitleText:SetFont(Skin.FontPath(), 19, "")
     f.TitleText:SetHeight(0)
     f.TitleText:SetText(KH.displayName)
-    UI.character = label(f, "GameFontDisableSmall", INSET, -50, CONTENT_WIDTH)
+    UI.character = label(f, "GameFontDisableSmall", titleLeft, -41, WIDTH - titleLeft - 49)
     UI.character:SetWordWrap(false); UI.character:SetHeight(14)
     UI.character:SetText(playerName())
     f:SetScale(KH.settings.scale)
@@ -956,14 +971,16 @@ function UI.Create()
     local z, o = UI.zonePanel, UI.overallPanel
     UI.zoneHeading = label(z, "GameFontNormal", INSET, -121, 68)
     UI.zoneHeading:SetText(L("zone.label"))
-    UI.zone = button(z, L("loading.data"), INSET + 76, -114, CONTENT_WIDTH - 76, function() UI.OpenZones() end)
+    UI.zone = button(z, L("loading.data"), INSET + 76, -114, CONTENT_WIDTH - 76,
+        function() UI.OpenZones() end, "strip", 12)
+    UI.zone.caption:ClearAllPoints()
+    UI.zone.caption:SetPoint("TOPLEFT", 24, 0)
+    UI.zone.caption:SetPoint("BOTTOMRIGHT", -24, 0)
+    UI.zone.arrow = Skin.DownArrow(UI.zone)
+    UI.zone.arrow:SetPoint("RIGHT", -14, 0)
     UI.zone:SetEnabled(false)
-    UI.bar = CreateFrame("StatusBar", nil, z)
-    UI.bar:SetSize(CONTENT_WIDTH, 18); UI.bar:SetPoint("TOPLEFT", INSET, -148)
-    Skin.Bar(UI.bar); UI.bar:SetMinMaxValues(0, 1); UI.bar:SetValue(0)
-    UI.progress = UI.bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    applyAddonFont(UI.progress)
-    UI.progress:SetPoint("CENTER")
+    UI.zone.arrow:Hide()
+    UI.bar, UI.progress = compactMeter(z, -148)
     UI.bar:EnableMouse(true)
     UI.bar:SetScript("OnEnter", function(self)
         UI.ShowTooltip(self, L("progress.zone_tooltip"), {
@@ -984,11 +1001,7 @@ function UI.Create()
     UI.overallHeading:SetText(L("overview.heading"))
     UI.overallScope = label(o, "GameFontDisableSmall", INSET + COLUMN_WIDTH + 24, -121, COLUMN_WIDTH)
     UI.overallScope:SetText(L("overview.all_database"))
-    UI.overallBar = CreateFrame("StatusBar", nil, o)
-    UI.overallBar:SetSize(CONTENT_WIDTH, 18); UI.overallBar:SetPoint("TOPLEFT", INSET, -148)
-    Skin.Bar(UI.overallBar); UI.overallBar:SetMinMaxValues(0, 1); UI.overallBar:SetValue(0)
-    UI.overallProgress = UI.overallBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    applyAddonFont(UI.overallProgress); UI.overallProgress:SetPoint("CENTER")
+    UI.overallBar, UI.overallProgress = compactMeter(o, -148)
     UI.overallBar:EnableMouse(true)
     UI.overallBar:SetScript("OnEnter", function(self)
         UI.ShowTooltip(self, L("overview.tooltip"), {
@@ -1141,8 +1154,7 @@ function UI.RenderOverall(snapshot)
     UI.RenderDungeons()
     renderCounters(UI.overallStats, s)
     local percent = knownPercent(s)
-    UI.overallBar:SetValue(percent and percent / 100 or 0)
-    Skin.Progress(UI.overallBar, percent == 100)
+    Skin.SetMeterProgress(UI.overallBar, percent, Skin.NextMilestone(percent))
     if UI.loading and not s then
         UI.overallProgress:SetText(L("loading.data"))
         UI.overallExtras:SetText(UI.loadingMessage)
@@ -1165,6 +1177,7 @@ end
 
 function UI.UpdateOverall(summary, message)
     UI.overallSummary, UI.overallMessage, UI.overallLoading = summary, message, false
+    if UI.picker and UI.picker:IsShown() then UI.RenderZones() end
     UI.RenderOverall()
 end
 
@@ -1206,25 +1219,25 @@ function UI.Render()
     UI.currentZone:SetText(UI.currentZoneName and UI.currentZoneName ~= "" and UI.currentZoneName or L("zone.current"))
     local s = UI.summary
     UI.zone:SetEnabled(UI.zoneReady and not UI.loading)
+    UI.zone.arrow:SetShown(UI.zoneReady and not UI.loading)
     UI.expand:SetEnabled(not UI.loading)
     UI.report:SetEnabled(s ~= nil and not UI.loading)
     renderCounters(UI.zoneStats, s)
     UI.listHeading:SetText(s and L("zone.quest_prefix") .. s.zoneName or L("zone.quest_list"))
     if UI.loading then
         UI.zone:SetText(L("loading.data"))
-        UI.progress:SetText(L("loading.data")); UI.bar:SetValue(0)
+        UI.progress:SetText(L("loading.data")); Skin.SetMeterProgress(UI.bar, nil)
         UI.extras:SetText(UI.loadingMessage)
     elseif s then
         UI.zone:SetText(s.zoneName .. (KH.settings.zoneID and "" or L("zone.current_suffix")))
         local progress = s.percent and string.format(L("progress.percent"), s.done, s.total, math.floor(s.percent))
             or L(#s.rows == 0 and "progress.no_character_quests" or "progress.no_main_database")
         UI.progress:SetText(progress)
-        UI.bar:SetValue(s.percent and s.percent / 100 or 0)
-        Skin.Progress(UI.bar, s.percent == 100)
+        Skin.SetMeterProgress(UI.bar, s.percent)
         UI.extras:SetText(extraCounts(s))
     else
         UI.zone:SetText(UI.zoneReady and L("zone.choose") or L("loading.unavailable"))
-        UI.progress:SetText(L("loading.no_data")); UI.bar:SetValue(0)
+        UI.progress:SetText(L("loading.no_data")); Skin.SetMeterProgress(UI.bar, nil)
         UI.extras:SetText(UI.zoneError or L("loading.waiting_zone"))
     end
     local rows = s and KH.Core.Filter(s, UI.filter, UI.searchText) or {}
@@ -1250,24 +1263,57 @@ function UI.OpenZones()
     if UI.settingsPanel then UI.settingsPanel:Hide() end
     if not UI.picker then
         local f = Skin.Frame("ForeverCompletionistZonePicker", UIParent)
+        Skin.JournalFrame(f, true)
         UI.picker = f
         table.insert(UISpecialFrames, "ForeverCompletionistZonePicker")
         f:SetSize(380, 514); f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:SetClampedToScreen(true)
         f.TitleText:SetText(L("zone.choose"))
-        f.follow = button(f, L("zone.follow_current"), INSET, -92, 380 - 2 * INSET, function()
+        local width = f:GetWidth() - 2 * INSET
+        f.follow = button(f, L("zone.follow_current"), INSET, -88, width, function()
             KH.settings.zoneID = nil; UI.page = 1; f:Hide(); UI.ShowView("zone"); KH.Refresh()
+        end, "strip", 12)
+        rowIcon(f.follow, "pin", 15, 12)
+        f.search = edit(f, INSET, -123, width, L("zone.search"), function(text)
+            f.query, f.page = text, 1
+            UI.RenderZones()
         end)
-        f.search = edit(f, INSET + 6, -126, 380 - 2 * INSET - 12, L("zone.search"), function(text) f.query = text; f.page = 1; UI.RenderZones() end)
+        f.search:SetTextInsets(24, 8, 0, 0)
+        rowIcon(f.search, "search", 14, 6)
+        f.searchHint = listLabel(f.search, 24, -4, width - 32, true)
+        f.searchHint:SetText(L("zone.search"))
+        f.empty = label(f, "GameFontDisableSmall", INSET, -172, width)
+        f.empty:SetJustifyH("CENTER")
+        f.empty:SetText(L("search.no_matches"))
         f.rows = {}
-        for i = 1, 10 do
-            f.rows[i] = button(f, "", INSET, -158 - (i - 1) * 27, 380 - 2 * INSET, function(self)
+        for i = 1, ROWS do
+            local row = button(f, "", INSET, -155 - (i - 1) * 28, width, function(self)
+                UI.HideTooltip()
                 f:Hide()
                 KH.settings.zoneID = self.zoneID; UI.page = 1; UI.ShowView("zone"); KH.Refresh()
+            end, "strip", 12)
+            row.icon = rowIcon(row, "zone", 15, 12)
+            row.caption:ClearAllPoints()
+            row.caption:SetPoint("LEFT", 34, 0)
+            row.caption:SetWidth(width - 92)
+            row.caption:SetJustifyH("LEFT")
+            row.percent = listLabel(row, width - 54, -5, 40, true)
+            row.percent:SetJustifyH("RIGHT")
+            row:SetScript("OnEnter", function(self)
+                if self.caption:GetUnboundedStringWidth() > self.caption:GetWidth() then
+                    UI.ShowTooltip(self, self:GetText(), {})
+                end
             end)
+            row:SetScript("OnLeave", UI.HideTooltip)
+            f.rows[i] = row
         end
-        f.prev = button(f, "<", INSET, -436, 35, function() f.page = math.max(1, f.page - 1); UI.RenderZones() end)
-        f.next = button(f, ">", 380 - INSET - 35, -436, 35, function() f.page = f.page + 1; UI.RenderZones() end)
-        f.count = label(f, "GameFontHighlightSmall", INSET + 48, -443, 210)
+        f.prev = button(f, "‹", INSET, -447, 35, function()
+            f.page = math.max(1, f.page - 1); UI.RenderZones()
+        end, "primary", 18)
+        f.next = button(f, "›", INSET + width - 35, -447, 35, function()
+            f.page = f.page + 1; UI.RenderZones()
+        end, "primary", 18)
+        f.count = label(f, "GameFontHighlightSmall", INSET + 40, -454, width - 80)
+        f.count:SetJustifyH("CENTER")
     end
     local f = UI.picker
     f.list = list
@@ -1276,14 +1322,33 @@ function UI.OpenZones()
 end
 
 function UI.RenderZones()
-    local f, list = UI.picker, {}
+    local f, list, zones = UI.picker, {}, {}
+    local query = (f.query or ""):lower()
+    f.searchHint:SetShown(query == "")
     for _, z in ipairs(f.list or {}) do
-        if not f.query or f.query == "" or string.find(string.lower(z.name), string.lower(f.query), 1, true) then table.insert(list, z) end
+        if query == "" or z.name:lower():find(query, 1, true) or tostring(z.id):find(query, 1, true) then
+            list[#list + 1] = z
+        end
     end
-    local pages = math.max(1, math.ceil(#list / 10)); f.page = math.min(f.page, pages)
+    for _, summary in ipairs(UI.overallSummary and UI.overallSummary.zones or {}) do
+        zones[summary.zoneID] = summary
+    end
+    local selected = KH.settings.zoneID or UI.currentZoneID
+    local pages = math.max(1, math.ceil(#list / ROWS))
+    f.page = math.min(f.page, pages)
+    f.empty:SetShown(#list == 0)
     for i, b in ipairs(f.rows) do
-        local z = list[(f.page - 1) * 10 + i]; b:SetShown(z ~= nil)
-        if z then b.zoneID = z.id; b:SetText(z.name) end
+        local z = list[(f.page - 1) * ROWS + i]
+        b:SetShown(z ~= nil)
+        if z then
+            local summary = zones[z.id]
+            local percent = knownPercent(summary)
+            local dungeon = summary and summary.category == "dungeons" or not summary and KH.Adapter.IsDungeon(z.id)
+            b.zoneID = z.id
+            b:SetText(z.name)
+            Skin.SetIcon(b.icon, z.id == selected and "pin" or dungeon and "dungeon" or "zone")
+            b.percent:SetText(percent and (math.floor(percent) .. "%") or "")
+        end
     end
     f.count:SetText(L("pagination.prefix") .. f.page .. " / " .. pages)
     f.prev:SetEnabled(f.page > 1); f.next:SetEnabled(f.page < pages)
@@ -1292,6 +1357,7 @@ end
 function UI.TextWindow(title, text, issueURL)
     if not UI.textWindow then
         local f = Skin.Frame("ForeverCompletionistText", UIParent)
+        Skin.JournalFrame(f, true)
         UI.textWindow = f
         table.insert(UISpecialFrames, "ForeverCompletionistText")
         f:SetSize(620, 530); f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:SetClampedToScreen(true)
@@ -1381,6 +1447,7 @@ local function createQuestCard(host)
         f.TitleText:SetJustifyH("LEFT")
     else
         f = Skin.Frame("ForeverCompletionistQuestCard", UIParent)
+        Skin.JournalFrame(f, true)
         table.insert(UISpecialFrames, "ForeverCompletionistQuestCard")
         f:SetMovable(true)
         local position = KH.settings.detailCardPosition
@@ -1587,6 +1654,7 @@ local function cardSection(card, index, section, y)
         local frame = CreateFrame("Frame", nil, card.content)
         block = {
             frame = frame,
+            accent = Skin.SectionAccent(frame),
             title = label(frame, "GameFontNormal", 0, 0, CARD_TEXT_WIDTH, true),
             body = label(frame, "GameFontHighlight", 0, 0, CARD_TEXT_WIDTH, true),
         }
@@ -1602,6 +1670,7 @@ local function cardSection(card, index, section, y)
     frame:SetWidth(CARD_TEXT_WIDTH)
     frame:Show()
     local x, top, hasPortrait = 0, 0, false
+    block.accent:SetShown(section.title ~= nil and not visual and not section.reading)
     if visual and visual.display then
         if not block.portrait then
             block.portrait = frame:CreateTexture(nil, "ARTWORK")
@@ -1613,7 +1682,7 @@ local function cardSection(card, index, section, y)
     if block.portrait then block.portrait:SetShown(hasPortrait) end
     if visual then
         if not block.fill then
-            block.fill, block.trim = Skin.CardPanel(frame)
+            block.fill, block.trim, block.paper = Skin.CardPanel(frame)
             block.icon = frame:CreateTexture(nil, "ARTWORK")
             block.icon:SetPoint("TOPLEFT", 12, -11)
             block.kicker = label(frame, "GameFontDisableSmall", 50, -9, CARD_TEXT_WIDTH - 70, true)
@@ -1627,6 +1696,9 @@ local function cardSection(card, index, section, y)
         local color = visual.color or {.74, .54, .29}
         block.trim:SetColorTexture(color[1], color[2], color[3])
         block.fill:SetColorTexture(color[1] * .24, color[2] * .24, color[3] * .24)
+        block.paper:Show()
+        if visual.itemIcon and not block.itemRim then block.itemRim = Skin.IconRim(frame, 4, -3, 64) end
+        if block.itemRim then block.itemRim:SetShown(visual.itemIcon ~= nil) end
         local iconSize = visual.itemIcon and 48 or 27
         block.icon:SetSize(iconSize, iconSize)
         if visual.itemIcon then
@@ -1649,6 +1721,8 @@ local function cardSection(card, index, section, y)
         x, top = visual.itemIcon and 72 or 50, visual.kicker and 24 or 11
     elseif block.fill then
         block.fill:Hide()
+        block.paper:Hide()
+        if block.itemRim then block.itemRim:Hide() end
         block.trim:Hide()
         block.icon:Hide()
         block.kicker:Hide()
@@ -1729,12 +1803,9 @@ end
 local function renderCardPortrait(card, portrait)
     if not card.cover then
         local tile = CreateFrame("Frame", nil, card)
-        tile:SetPoint("TOPLEFT", CARD_INSET, -13)
-        tile:SetSize(64, 64)
-        Skin.Field(tile)
-        tile.art = tile:CreateTexture(nil, "ARTWORK")
-        tile.art:SetSize(58, 58)
-        tile.art:SetPoint("CENTER")
+        tile:SetPoint("TOPLEFT", CARD_INSET - 3, -6)
+        tile:SetSize(76, 76)
+        tile.art = Skin.FramedIcon(tile, 0, 0, 76)
         card.cover = tile
     end
     if not setPortrait(card.cover.art, portrait and portrait.display) then setCardIcon(card.cover.art, "dungeon") end
@@ -2119,6 +2190,7 @@ end
 
 local function createSettingsPanel()
     local f = Skin.Frame("ForeverCompletionistSettings", UI.frame, 51)
+    Skin.JournalFrame(f, true)
     f:SetSize(354, 272)
     f:SetPoint("TOPRIGHT", UI.settingsButton, "BOTTOMRIGHT", 0, -6)
     f:SetFrameStrata("DIALOG")
@@ -2186,6 +2258,7 @@ function UI.OpenCompletionMode()
     local f = UI.completionMode
     if not f then
         f = Skin.Frame("ForeverCompletionistCompletionMode", UIParent, 56)
+        Skin.JournalFrame(f, true)
         UI.completionMode = f
         table.insert(UISpecialFrames, "ForeverCompletionistCompletionMode")
         f:SetSize(414, 214)
@@ -2415,7 +2488,8 @@ function UI.QuestDetails(q, previous, context, host, backLabel)
     end
     local loaded = KH.QuestRewards.Loaded(q.id)
     local initialText, pendingItems = KH.QuestRewards.Text(q.id, loaded)
-    local reward = {title = L("reward.title"), body = initialText}
+    local reward = {title = L("reward.title"), body = initialText,
+        visual = {itemIcon = "Interface\\Icons\\INV_Misc_Bag_10", color = {.80, .57, .22}}}
     sections[#sections + 1] = reward
     if translation then addSection(sections, L("quest.localized_text"), translation.description) end
     local navigation = {}
@@ -3243,12 +3317,9 @@ local function createDungeonTracker()
     frame.focus = focus
     Skin.CardPanel(focus)
     local portraitFrame = CreateFrame("Frame", nil, focus)
-    portraitFrame:SetPoint("TOPLEFT", 10, -8)
-    portraitFrame:SetSize(49, 49)
-    Skin.Field(portraitFrame)
-    frame.portrait = portraitFrame:CreateTexture(nil, "ARTWORK")
-    frame.portrait:SetPoint("CENTER")
-    frame.portrait:SetSize(45, 45)
+    portraitFrame:SetPoint("TOPLEFT", 6, -3)
+    portraitFrame:SetSize(59, 59)
+    frame.portrait = Skin.FramedIcon(portraitFrame, 0, 0, 59)
     frame.stepTitle = label(focus, "GameFontNormal", 70, -8, TRACKER_WIDTH - 108)
     frame.stepTitle:SetFont(Skin.FontPath(), 15, "")
     frame.stepTitle:SetWordWrap(false)
@@ -3546,9 +3617,11 @@ local function collectionRow(panel, y, icon, open, onHover)
     row:SetSize(CONTENT_WIDTH, 33)
     row:SetPoint("TOPLEFT", INSET, y)
     Skin.ListRow(row)
-    row.icon = rowIcon(row, icon, 18, 6)
-    row.name = listLabel(row, 29, -1, CONTENT_WIDTH - 51)
-    row.status = listLabel(row, 29, -17, CONTENT_WIDTH - 51, true)
+    row.itemIcon = Skin.FramedIcon(row, 2, 0, 33)
+    row.itemIcon:SetTexCoord(.07, .93, .07, .93)
+    row.icon = rowIcon(row, icon, 17, CONTENT_WIDTH - 40)
+    row.name = listLabel(row, 40, -1, CONTENT_WIDTH - 85)
+    row.status = listLabel(row, 40, -17, CONTENT_WIDTH - 85, true)
     local chevron = label(row, "GameFontNormalSmall", CONTENT_WIDTH - 16, -5, 12)
     chevron:SetFont(Skin.FontPath(), 17, ""); chevron:SetText("›")
     row:SetScript("OnEnter", function(self)
@@ -3566,14 +3639,7 @@ end
 function UI.CreateBookList()
     local panel = UI.bookPanel
     UI.bookFilter, UI.bookPage = "all", 1
-    UI.bookBar = CreateFrame("StatusBar", nil, panel)
-    UI.bookBar:SetSize(CONTENT_WIDTH, 18)
-    UI.bookBar:SetPoint("TOPLEFT", INSET, -148)
-    Skin.Bar(UI.bookBar)
-    UI.bookBar:SetMinMaxValues(0, 1)
-    UI.bookProgress = UI.bookBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    applyAddonFont(UI.bookProgress)
-    UI.bookProgress:SetPoint("CENTER")
+    UI.bookBar, UI.bookProgress = compactMeter(panel, -148)
 
     local heading = label(panel, "GameFontHighlightSmall", INSET, -181, 108)
     heading:SetText(L("books.pins_heading"))
@@ -3642,8 +3708,7 @@ function UI.RenderBookList()
     local rows, delivered, held, total = KH.Books.List(UI.bookFilter, map, query)
     UI.bookSearchHint:SetShown(query == "")
     UI.bookProgress:SetText(L("books.progress", delivered, total, held))
-    UI.bookBar:SetValue(total > 0 and delivered / total or 0)
-    Skin.Progress(UI.bookBar, total > 0 and delivered == total)
+    Skin.SetMeterProgress(UI.bookBar, total > 0 and 100 * delivered / total or nil)
     for i, b in ipairs(UI.bookMapTabs) do
         local selected = bookMapModes[i][1] == KH.settings.bookMapMode
         b:SetEnabled(not selected); b.selected:SetShown(selected)
@@ -3665,6 +3730,7 @@ function UI.RenderBookList()
         row.entry = entry
         row:SetShown(entry ~= nil)
         if entry then
+            row.itemIcon:SetTexture(Skin.CollectionIcon("books", entry))
             Skin.SetIcon(row.icon, entry.status == "delivered" and "done" or entry.status == "held" and "held" or "books")
             row.name:SetText(entry.name)
             row.status:SetText(entry.zone .. " · " .. L("books.status." .. entry.status))
@@ -3711,7 +3777,7 @@ local function openCollectionEntry(collection, entry, previous, host)
     if entry.key then
         nextStep = KH.NextStep.Key(entry)
         addSection(sections, L("keys.use"), L("keys.use." .. entry.id), nil,
-            {itemIcon = entry.icon or "Interface\\Icons\\INV_Misc_Key_14"})
+            {itemIcon = Skin.CollectionIcon("keys", entry)})
         addSection(sections, L("pets.obtain"), KH.DungeonKeys.SourceText(entry))
     elseif entry.recipe then
         nextStep = KH.NextStep.Recipe(entry, KH.Adapter.CurrentZone())
@@ -3744,7 +3810,7 @@ local function openCollectionEntry(collection, entry, previous, host)
         local actions = point and waypointActions({point}, point.title .. " · " .. bookLocation(point), true, host)
         local visual
         if collection.view == "tabards" then
-            visual = {itemIcon = entry.icon or "Interface\\Icons\\INV_Shirt_GuildTabard_01"}
+            visual = {itemIcon = Skin.CollectionIcon("tabards", entry)}
             if DressUpItemLink then
                 actions = actions or {}
                 actions[#actions + 1] = {label = L("tabards.try_on"), run = function()
@@ -3824,15 +3890,7 @@ local function createCollectionList(parent, view, locale, provider, paidPreferen
         collection.scopeTabs[index] = tab
     end
     if #collection.scopeTabs > 0 then fitTabRow(collection.scopeTabs, INSET, -139, CONTENT_WIDTH, 12) end
-    local bar = CreateFrame("StatusBar", nil, panel)
-    collection.bar = bar
-    bar:SetSize(CONTENT_WIDTH, 18)
-    bar:SetPoint("TOPLEFT", INSET, -169)
-    Skin.Bar(bar)
-    bar:SetMinMaxValues(0, 1)
-    collection.progress = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    applyAddonFont(collection.progress)
-    collection.progress:SetPoint("CENTER")
+    collection.bar, collection.progress = compactMeter(panel, -169)
 
     local function reset()
         collection.page = 1
@@ -3912,8 +3970,7 @@ function UI.RenderCollections()
     collection.searchHint:SetShown(query == "")
     collection.progress:SetText(counts.ready and L("pets.progress", counts.owned, counts.target)
         or L("pets.reading_collection", counts.total))
-    collection.bar:SetValue(counts.ready and counts.target > 0 and counts.owned / counts.target or 0)
-    Skin.Progress(collection.bar, counts.ready and counts.target > 0 and counts.owned == counts.target)
+    Skin.SetMeterProgress(collection.bar, counts.ready and counts.target > 0 and 100 * counts.owned / counts.target or nil)
     if cooking then
         if counts.ready then
             local percent = counts.target > 0 and math.floor(100 * counts.owned / counts.target) or 0
@@ -3932,7 +3989,7 @@ function UI.RenderCollections()
         collection.sourceCount:SetText(L("tabards.catalog", counts.total))
         if not counts.ready then
             collection.progress:SetText(L("tabards.partial", counts.owned, counts.target, counts.unresolved))
-            collection.bar:SetValue(counts.owned / math.max(1, counts.target))
+            Skin.SetMeterProgress(collection.bar, 100 * counts.owned / math.max(1, counts.target))
         end
     else
         collection.sourceCount:SetText(L("pets.unknown_count", counts.total, counts.unknownSource))
@@ -3954,6 +4011,7 @@ function UI.RenderCollections()
         row.entry = entry
         row:SetShown(entry ~= nil)
         if entry then
+            row.itemIcon:SetTexture(Skin.CollectionIcon(collection.view, entry))
             Skin.SetIcon(row.icon, entry.status == "owned" and "done"
                 or entry.status == "missing" and "available" or "blocked")
             row.name:SetText(entry.status == "owned" and "|cff73cf73" .. entry.name .. "|r" or entry.name)

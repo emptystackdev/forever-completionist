@@ -15,7 +15,7 @@ Track quests, learn cooking recipes, collect books, companion pets, mounts, toys
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.23.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.24.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Upgrading from the old addon folder? See [moving or resetting settings](addon/ForeverCompletionist/README.md#moving-or-resetting-settings).
 
@@ -35,17 +35,31 @@ Switch to **Character sheet** to see your current zone’s progress under the ch
 
 Right-click the minimap book or type `/fc` to toggle the compact window. You can keep both windows open and move them independently. Drag the minimap book to reposition it or hide it in **Settings**.
 
+### Compact window in 0.24.0
+
+Open **Zone** and click the zone name. Search by name or area ID, compare completion percentages and select a destination. The pin marks your selection. Choose **Follow current zone** to return to automatic tracking.
+
+![Preview of the Felwood quest list and the zone picker with Felwood selected](docs/images/compact-zone.png)
+
+The **Progress** tab marks the next 5% milestone. In **Collections**, look for the item icon on the left and the status on the right. Recipes show the finished food.
+
+[Compare zone progress](docs/images/compact-progress.png) · [Browse companion pets](docs/images/companion-pets.png) · [Find a cooking recipe](docs/images/cooking-list.png)
+
+*The Achievement Chronicle and Character sheet screenshots above are from the game. Compact window, card and tracker previews use the addon interface with sample data.*
+
 ## Next step
 
 If you’ve finished one objective, the **Next step** on the quest card highlights the first one still open. When you’re ready to turn in, it shows the destination if known. Recipe cards can suggest a vendor or trainer in your zone.
 
-[Preview the quest card for The People's Militia](docs/images/quest-next-step.png)
+[Preview the quest card for The People's Militia](docs/images/quest-next-step.png) · [See the reward choices](docs/images/quest-rewards.png)
 
 ## Dungeon plans
 
 Open **Dungeons** or use **`/fc dungeon`** to browse the 28 supported instances, with boss portraits and quest progress. Open a plan to find quests and an entrance map under **Before entry**, follow the route by stop or wing under **Inside**, and see grouped turn-ins under **After the run**.
 
 The compact tracker can open on entering a supported dungeon with outstanding objectives. It shows the next stop, important warnings, and objectives to collect along the way. Open it manually in the instance with **Show compact panel** or **`/fc dungeon step`**. The gear in the header contains the automatic tracker, Ultra Completionist, window scale, and language settings.
+
+[Preview the Alcaz Prison route](docs/images/alcaz-dungeon-plan.png) · [See the in-instance tracker](docs/images/dungeon-tracker.png)
 
 ### Keys and shortcuts
 
@@ -112,20 +126,19 @@ Edit translations in `addon/locales/` and regenerate `LocaleData.lua` with the b
 
 ## Release policy
 
-- During the beta, advance the suffix for every beta release in the current series, such as `0.13.0-beta.7` → `0.13.0-beta.8`.
-- Start a new minor beta series for a substantial feature update, such as `0.14.0-beta.1` → `0.15.0-beta.1`.
-- After `1.0.0`, use the patch number for fixes to quest data, wording and behaviour, the minor number for backwards-compatible features or larger content additions, and the major number for incompatible changes to the documented addon commands or saved data.
-- Use the same version in the addon TOC and the Git tag, with a `v` prefix on the tag.
+- Use `MAJOR.MINOR.PATCH` for both local test builds and published packages. For example, the addon version `0.24.0` produces `ForeverCompletionist-0.24.0.zip`.
+- Increment the patch number for fixes to quest data, wording and behaviour, the minor number for backwards-compatible features or larger content additions, and the major number for incompatible changes to documented commands or saved data.
+- Keep the addon TOC, changelog and documentation in sync. Prefix the matching Git tag with `v` when publishing.
 
-The first stable release is `1.0.0`. Verify a clean install and a beta upgrade that preserves character progress and preferences. Check zone completion, quest cards, dungeon guides and issue reporting in game, including both factions and both interface languages. Resolve known issues that block those workflows or corrupt progress before the stable release. [Semantic Versioning](https://semver.org/)
+Before publishing, verify a clean install and an upgrade that preserves character progress and preferences. Check zone completion, quest cards, dungeon guides and issue reporting in game, including both factions and both interface languages. Resolve known issues that block those workflows or corrupt progress.
 
 ## Publishing
 
 Pull requests and pushes to main run the Lua tests, verify the generated locale files and build an installable ZIP.
 
-1. Set the version in the addon TOC and merge into main. During the beta, use `0.13.0-beta.N`. Stable versions use `MAJOR.MINOR.PATCH`.
-2. Push a matching tag, such as `v0.13.0-beta.8`. The workflow uses the contents of that tag and checks that its commit is on main.
-3. Check GitHub Actions. A tag builds a GitHub Release with the ZIP and sends the same archive to CurseForge for WoW: Forever 1.60.1. A beta tag creates a GitHub prerelease and a CurseForge Beta file.
+1. Set the version in the addon TOC and merge into main.
+2. When ready to publish, push a matching tag such as `v0.24.0`. The workflow uses the contents of that tag and checks that its commit is on main.
+3. Check GitHub Actions. A tag builds a GitHub Release with the ZIP and sends the same archive to CurseForge for WoW: Forever 1.60.1.
 
 For a tag that already exists, run **Build and publish addon** from **main** and enter its tag. To supply custom notes, create the GitHub Release with those notes before dispatching the workflow for an existing tag.
 
