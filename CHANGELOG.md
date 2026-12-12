@@ -1,5 +1,31 @@
 # Forever Completionist
 
+## 0.25.0
+
+### English
+
+**Explore a zone, see what’s left and celebrate finishing it.** Open `/fc here` for the selected zone or `/fc explore` for your exploration progress. Your existing quest progress and completion rules stay the same.
+
+- **Zone checklist.** Select **What’s left?** to see separate progress bars for quests, exploration and collectibles with known local sources. Open a category for details. Pin another zone to plan a trip there. Recipe cards opened from the checklist prioritize vendors in that zone.
+- **Exploration.** Search 43 zones by zone name, place or map ID. Use **Only missing** to hide fully explored zones. Open a zone and click **Map** to pin a missing location with known coordinates. The Chronicle and Character sheet use the game’s Legacy criteria to count discoveries.
+- **Collections.** Click the collection name to see all eight collections with icons, counts and progress bars. Each character remembers the last one opened. Searches and the missing-only filter leave the tile totals unchanged.
+- **Completion alerts.** Finish the last counted quest in a zone or dungeon, explore a whole zone, complete a collection or reach a new 5% character quest milestone. A framed alert appears above your character for four seconds. Alerts earned in combat wait until combat ends. Use `/fc preview` outside combat to try one. In Settings you can mute the sound or disable alerts for this character.
+- **Corrupted Sabers (#4506).** The objective marker now points to the corrupted moonwell. A separate pin marks Winna Hazzard for the return trip. **Next step** explains when to use the carrier and what to do if the cat is already following you.
+- **Navigation.** Back, Report a bug and Copy text now have visible frames. Page controls sit in the center of the footer so they no longer cover Back on multi-page lists.
+- **Category names.** Winter Veil replaces Category -404. Camping follows the addon language even when Questie supplies a translated name.
+
+### Polski
+
+**Odkrywaj krainy i sprawdzaj, co zostało do 100%.** Wpisz `/fc tutaj`, żeby zobaczyć cele wybranej strefy, lub `/fc eksploracja`, żeby przejrzeć odkryte miejsca. Dotychczasowy postęp i zasady liczenia questów pozostają bez zmian.
+
+- **Co zostało?** Osobne paski pokazują postęp questów, eksploracji i kolekcji ze znanymi źródłami w strefie. Kliknij kategorię, żeby przejść do szczegółów. Możesz przypiąć inną strefę i zaplanować wyprawę. Karty przepisów otwarte z tej listy w pierwszej kolejności wskazują miejscowych sprzedawców.
+- **Eksploracja.** Przeszukaj 43 strefy po nazwie krainy, nazwie miejsca lub ID mapy. Filtr braków ukrywa w pełni odkryte strefy. Przy brakującym miejscu ze znanymi współrzędnymi kliknij **Mapa**, żeby ustawić pinezkę. Kronika i karta postaci zliczają odkrycia według kryteriów Legacy.
+- **Kolekcje.** Kliknij nazwę kolekcji, żeby rozwinąć osiem kafelków z ikonami, licznikami i paskami postępu. Addon zapamiętuje ostatni wybór osobno dla każdej postaci. Wyszukiwanie i filtr braków nie zmieniają liczników na kafelkach.
+- **Powiadomienia o osiągnięciach.** Zobaczysz je po oddaniu ostatniego liczonego questa strefy lub dungeonu, odkryciu całej krainy, skompletowaniu kolekcji oraz przy kolejnych progach co 5% ogólnego postępu questów postaci. Powiadomienie w złotej ramce pojawia się na cztery sekundy. Podczas walki poczeka na jej koniec. Poza walką przetestujesz je przez `/fc preview`. W ustawieniach postaci możesz wyciszyć dźwięk lub wyłączyć powiadomienia.
+- **Corrupted Sabers (#4506).** Pinezka celu prowadzi do skażonej studni księżycowej, a osobna pinezka oddania do Winny Hazzard. „Następny krok” wyjaśnia, kiedy użyć transportera i co zrobić, gdy kot już za Tobą idzie.
+- **Nawigacja.** „Wstecz”, „Zgłoś błąd” i „Treść do skopiowania” mają teraz wyraźne ramki. Strzałki i numer strony znajdują się na środku stopki, dzięki czemu nie zasłaniają „Wstecz”.
+- **Nazwy kategorii.** „Zimowa Uczta” zastępuje „Kategorię -404”. Nazwa „Obozowanie” lub „Camping” zależy od języka dodatku, również przy włączonym tłumaczeniu Questie.
+
 ## 0.24.0
 
 ### English

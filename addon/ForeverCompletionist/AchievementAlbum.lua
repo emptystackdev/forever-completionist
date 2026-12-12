@@ -56,8 +56,10 @@ local function goals(frame)
             local known = entry.status ~= "unknown" and entry.status ~= "unverified"
             output[#output + 1] = {
                 id = entry.id or entry.book.item, name = entry.name, entry = entry, category = "item", view = collection,
-                total = known and 1, done = known and ((entry.status == "owned" or entry.status == "delivered") and 1 or 0),
-                detail = entry.key and L("keys.location." .. entry.location)
+                total = known and (entry.total or 1),
+                done = known and (entry.done or ((entry.status == "owned" or entry.status == "delivered") and 1 or 0)),
+                detail = entry.exploration and KH.Explorer.SourceText(entry)
+                    or entry.key and L("keys.location." .. entry.location)
                     or L((entry.recipe and "recipes.status." or entry.book and "books.status." or "pets.status.") .. entry.status),
             }
         end
@@ -124,6 +126,14 @@ end
 
 local function previewText(frame, goal)
     if goal.entry then
+        if goal.entry.exploration then
+            local places = {}
+            for _, place in ipairs(goal.entry.places) do
+                if not place.done then places[#places + 1] = place.name end
+                if #places == 2 then break end
+            end
+            return table.concat(places, "  ·  ")
+        end
         if goal.entry.book then return goal.entry.zone or KH.Books.ZoneName(goal.entry.book.spots[1].map) end
         return UI.collections[goal.view].provider.SourceText(goal.entry)
     end
@@ -166,8 +176,8 @@ local function paint(frame, row, goal, expanded)
     end
     local category = goal.detail or L(goal.category == "world" and "album.world_quests"
         or goal.category == "dungeons" and "album.dungeon_quests" or categoryNames[goal.category])
-    -- Individual collectibles only use 0 / 1 or 1 / 1. Give the rest to the title.
-    row.count:SetWidth(goal.entry and 40 or 92)
+    -- Exploration rows count every place in the zone.
+    row.count:SetWidth(goal.entry and not goal.entry.exploration and 40 or 92)
     row.count:SetText(value and L("chronicle.fraction", goal.done, goal.total) or "")
     row.percent:SetText(value and (math.floor(value) .. "%") or "—")
     row.check:SetShown(earned)

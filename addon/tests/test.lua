@@ -117,6 +117,10 @@ function methods:RegisterEvent(name)
     if name == "QUEST_QUERY_COMPLETE" then error("Unknown event: " .. name) end
     self.events=self.events or {};self.events[name]=true
 end
+function methods:UnregisterEvent(event)
+    if self.events then self.events[event]=nil end
+end
+function methods:IsMouseOver() return self.hovered == true end
 function methods:RegisterUnitEvent(event, unit)
     self:RegisterEvent(event)
     self.unitFilters = self.unitFilters or {}
@@ -748,7 +752,9 @@ assert(loadfile(ADDON_PATH.."UI.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Chronicle.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."AchievementAlbum.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."ExplorationData.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."Explorer.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."LegacyExploration.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."Celebrations.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Main.lua"))("ForeverCompletionist",KH)
 test("slash commands register when obsolete quest event is rejected",function()
     eq(SLASH_FOREVERCOMPLETIONIST1,"/fc");eq(SLASH_FOREVERCOMPLETIONIST2,"/kh");eq(SLASH_FOREVERCOMPLETIONIST3,"/kronika")
@@ -1497,11 +1503,12 @@ test("pet slash command, saved purchase filter, pet cards, and journal events wo
     }
     addonSlash("pets")
     eq(KH.settings.view, "companions"); eq(pets.panel.shown, true)
-    eq(pets.progress.text, "Postęp kolekcji 0 / 79")
+    eq(ui.collectionNav.count.text, "0 / 79")
+    eq(ui.collectionNav.detail, "Postęp kolekcji 0 / 79")
     assert(pets.sourceCount.text:find("Katalog 117", 1, true))
     pets.showPaid:SetChecked(false)
     pets.showPaid.scripts.OnClick(pets.showPaid)
-    eq(pets.progress.text, "Postęp kolekcji 0 / 73")
+    eq(ui.collectionNav.count.text, "0 / 73")
     eq(KronikaAzerothPreferences.showPaidCompanions, false)
     pets.search:SetText("277508"); pets.search.scripts.OnTextChanged(pets.search, true)
     eq(pets.rows[1].entry.id, 5121)
@@ -1534,7 +1541,7 @@ test("pet slash command, saved purchase filter, pet cards, and journal events wo
     GetCursorPosition = priorCursor
     found = true
     event("PET_JOURNAL_LIST_UPDATE")
-    eq(pets.progress.text, "Postęp kolekcji 1 / 73")
+    eq(ui.collectionNav.count.text, "1 / 73")
     eq(pets.rows[1].icon.uv[1], 34 / 128)
     assert(ui.questCard.meta.text:find("Zebrany", 1, true))
     ui.OpenBook(KH.LibraryData.books[1])
@@ -1850,12 +1857,15 @@ test("current zone shortcut switches from another panel and restores automatic t
     KH.Refresh()
 end)
 
-test("header shortcut, collection tabs, and book controls fit without overlap", function()
+test("header shortcut, collection picker, and book controls fit without overlap", function()
     local ui = KH.UI
     local oldView = KH.settings.view
     ui.ShowView("books")
     local groups = {{ui.currentZone, ui.bugReport, ui.settingsButton}, ui.viewTabs,
-        ui.collectionTabs, ui.bookMapTabs, ui.bookTabs}
+        {ui.collectionNav}, ui.bookMapTabs, ui.bookTabs}
+    local nav = bounds(ui.collectionNav, ui.frame)
+    assert(nav.y > bounds(ui.viewTabs[1], ui.frame).y + ui.viewTabs[1].height)
+    assert(nav.y + nav.h < bounds(ui.bookMapTabs[1], ui.frame).y)
     local questSearch = bounds(ui.globalSearch, ui.frame)
     eq(ui.globalSearchHint:GetPoint(), "CENTER")
     eq(ui.globalSearchHint.justifyH, "CENTER")
@@ -1903,7 +1913,7 @@ test("full navigation and filter captions fit in English and Polish", function()
         local instance, login = freshSession({})
         login("PLAYER_LOGIN")
         local ui = instance.UI
-        for _, group in ipairs({ui.viewTabs, ui.collectionTabs, ui.overviewTabs, ui.tabs, ui.questTabs, ui.bookMapTabs, ui.bookTabs,
+        for _, group in ipairs({ui.viewTabs, ui.overviewTabs, ui.tabs, ui.questTabs, ui.bookMapTabs, ui.bookTabs,
             ui.collections.mounts.scopeTabs, ui.collections.companions.scopeTabs, ui.collections.toys.scopeTabs}) do
             local edge = 0
             for _, tab in ipairs(group) do
@@ -2203,7 +2213,7 @@ test("Cooking tracks learned spells per character, filters local sources, and ma
     eq(list.rows[1].entry.status, "missing")
     eq(#KH.Cooking.Sources(list.rows[1].entry), 1)
     list.scopeTabs[2].scripts.OnClick()
-    assert(list.progress:GetText():find("0 / 1", 1, true))
+    assert(ui.collectionNav.count:GetText():find("0 / 1", 1, true))
     list.rows[1].scripts.OnClick(list.rows[1])
     local spot
     KH.Compendium.OpenMap = function(points) spot = points[1]; return true end
@@ -2224,7 +2234,7 @@ test("Cooking tracks learned spells per character, filters local sources, and ma
     event("NEW_RECIPE_LEARNED", 7753)
     drain()
     eq(list.rows[1].entry.status, "owned")
-    assert(list.progress:GetText():find("100%", 1, true))
+    assert(ui.collectionNav.count:GetText():find("100%", 1, true))
     assert(list.sourceCount:GetText():find("|cff73cf73", 1, true))
     eq(list.completeIcon.shown, true)
     eq(#KH.Cooking.List(nil, true, "6289", false, true), 0)
@@ -2261,14 +2271,19 @@ test("collection tabs remember the last selected collection and refresh Toy Box 
     eq(KH.Toys.List(true, false, "276896", true)[1].faction, "Alliance")
     eq(#KH.Toys.List(true, false, "288185", true), 0)
     ui.ShowView("books")
-    eq(ui.collectionTabs[1].selected.shown, true)
-    ui.collectionTabs[4].scripts.OnClick(ui.collectionTabs[4])
+    ui.collectionNav.scripts.OnClick()
+    local tiles = ui.collectionMenu.tiles
+    eq(tiles[1].selected.shown, true)
+    tiles[4].scripts.OnClick(tiles[4])
+    eq(ui.collectionMenu.shown,false)
     eq(ui.viewTabs[4].selected.shown, true)
     ui.ShowView("zone")
     eq(ui.collectionNav.shown, false)
     ui.viewTabs[4].scripts.OnClick(ui.viewTabs[4])
     eq(KH.settings.view, "toys")
-    eq(ui.collectionTabs[4].selected.shown, true)
+    ui.collectionNav.scripts.OnClick()
+    eq(tiles[4].selected.shown, true)
+    ui.collectionNav.scripts.OnClick()
     local toys = ui.collections.toys
     toys.search:SetText("#279471")
     toys.search.scripts.OnTextChanged(toys.search, true)
@@ -2660,8 +2675,8 @@ test("books command opens list, then a localized book card with waypoint actions
     addonSlash("books")
     eq(KH.settings.view, "books")
     eq(ui.bookPanel.shown, true); eq(ui.viewTabs[4].selected.shown, true)
-    eq(ui.collectionTabs[1].caption.text, "Książki")
-    assert(ui.bookProgress.text:find("/ 40", 1, true))
+    eq(ui.collectionNav.title.text, "Książki")
+    assert(ui.collectionNav.count.text:find("/ 40", 1, true))
     ui.bookNext.scripts.OnClick()
     eq(ui.bookPage, 2)
     ui.bookTabs[2].scripts.OnClick()
@@ -2678,12 +2693,12 @@ test("books command opens list, then a localized book card with waypoint actions
     eq(ui.questCard.shown, false)
     eq(ui.bookFilter, "missing"); eq(ui.bookPage, 2)
     eq(ui.bookSearchHint.shown, true)
-    local progress = ui.bookProgress.text
+    local progress = ui.collectionNav.detail
     ui.bookSearch:SetText("Demons")
     ui.bookSearch.scripts.OnTextChanged(ui.bookSearch, true)
     eq(ui.bookPage, 1);eq(ui.bookSearchHint.shown, false)
     eq(ui.bookRows[1].entry.name, "Demons and You");eq(ui.bookRows[2].shown, false)
-    eq(ui.bookProgress.text, progress);eq(KH.settings.bookMapMode, "missing")
+    eq(ui.collectionNav.detail, progress);eq(KH.settings.bookMapMode, "missing")
     ui.bookRows[1].scripts.OnClick(ui.bookRows[1])
     eq(ui.questCard.TitleText.text, "Demons and You")
     ui.questCard.previous()
@@ -5351,11 +5366,11 @@ test("keys shortcut, preparation link and live bank reminder use the same key ca
     ui.ShowView("zone")
 end)
 
-test("compact frames and all nine meters use Chronicle artwork with a marker only for overall progress", function()
+test("compact frames and collection meters use Chronicle artwork with a marker only for overall progress", function()
     local ui, skin = KH.UI, KH.Skin
-    local meters = {ui.bar, ui.overallBar, ui.bookBar}
-    for _, list in pairs(ui.collections) do meters[#meters+1] = list.bar end
-    eq(#meters, 9)
+    local meters = {ui.bar, ui.overallBar, ui.collectionNav.bar}
+    for _, tile in ipairs(ui.collectionMenu.tiles) do meters[#meters+1] = tile.bar end
+    eq(#meters, 11)
     for _, frame in ipairs({ui.frame, ui.picker, ui.questCard, ui.textWindow}) do
         eq(frame.wood.backdrop.edgeFile, ui.chronicle.wood.backdrop.edgeFile)
     end
@@ -5379,7 +5394,7 @@ end)
 test("collection icons, both lines of text and status stay separate on every compact row", function()
     local lists = {KH.UI.bookRows}
     for _, list in pairs(KH.UI.collections) do lists[#lists+1] = list.rows end
-    eq(#lists, 7)
+    eq(#lists, 8)
     for _, rows in ipairs(lists) do
         eq(#rows, 12)
         for _, row in ipairs(rows) do
@@ -5514,6 +5529,410 @@ test("an already visible header replaces its login fallback when the player ente
     frame.scripts.OnShow(frame)
     eq(face:GetTexture(), "player3")
     SetPortraitTexture, UnitExists, UnitClass = oldPortrait, oldExists, oldClass
+end)
+
+test("Corrupted Sabers uses the carrier at the moonwell and returns to Winna only for the turn-in", function()
+    local addon, send = freshSession({})
+    send("PLAYER_LOGIN"); drain()
+    local oldNPC, oldMap, oldObjectives = qdb.QueryNPCSingle, addon.Adapter.UiMap, C_QuestLog.GetQuestObjectives
+    addon.Adapter.UiMap = function(area) if area == 361 then return 1448 end return oldMap(area) end
+    data[4506] = {name="Corrupted Sabers", zoneOrSort=361, startedBy={{999}}, finishedBy={{999}},
+        triggerEnd={"Return the corrupted cat to Winna Hazzard", {[361]={{34.3,52.3}}}}}
+    qdb.QueryNPCSingle = function(_,field)
+        if field=="name" then return "Winna Hazzard" elseif field=="spawns" then return {[361]={{34.2,52.3}}} end
+    end
+    C_QuestLog.GetQuestObjectives = function() return {{text="Return the corrupted cat to Winna Hazzard"}} end
+    local q = {id=4506,name="Corrupted Sabers",active=true,status="active",level=54,zoneOrSort=361}
+    local point
+    addon.Compendium.OpenMap = function(points) point = points[1]; return true end
+    for _, locale in ipairs({"plPL","enUS"}) do
+        addon.Locale.Set(locale)
+        local d = addon.Adapter.Details(q)
+        eq(#d.waypoints.objectives,1)
+        eq(d.waypoints.objectives[1].map,1448)
+        eq(d.waypoints.finish[1].x,34.2)
+        assert(addon.NextStep.Quest(q,d):find("Carrier",1,true))
+        addon.UI.QuestDetails(q)
+        local card = addon.UI.questCard
+        card.actions[1].action()
+        eq(point.x,32.3); eq(point.y,66.6)
+        card.actions[2].action()
+        eq(point.x,34.2); eq(point.y,52.3)
+        q.status = "ready"
+        addon.UI.QuestDetails(q)
+        eq(#addon.Adapter.Details(q).waypoints.objectives,0)
+        card.actions[1].action(); eq(point.x,34.2)
+        assert(not card.copyText:find("32.3",1,true))
+        q.status = "active"
+    end
+    data[4506], qdb.QueryNPCSingle, addon.Adapter.UiMap, C_QuestLog.GetQuestObjectives = nil, oldNPC, oldMap, oldObjectives
+end)
+
+test("Explorer reads live criteria, filters by place, never fakes a pin and refreshes an open card", function()
+    local oldLevel = UnitLevel
+    UnitLevel = function() return 34 end
+    local num, info, achieve, faction = GetAchievementNumCriteria, GetAchievementCriteriaInfo, GetAchievementInfo, UnitFactionGroup
+    local addon, send = freshSession({view="exploration"})
+    local discovered = false
+    UnitFactionGroup = function() return "Horde" end
+    GetAchievementInfo = function() return nil,nil,nil,nil,nil,nil,nil,nil,nil,123 end
+    GetAchievementNumCriteria = function(id) return id == 750 and 3 or 1 end
+    GetAchievementCriteriaInfo = function(id,i)
+        if id ~= 750 then return "Known",43,true,nil,nil,nil,nil,1 end
+        if i==1 then return "Test Bay",43,discovered,nil,nil,nil,nil,461 end
+        if i==2 then return "Known place",43,true,nil,nil,nil,nil,462 end
+        return "Mystery",43,discovered,nil,nil,nil,nil,999999
+    end
+    send("PLAYER_LOGIN"); send("PLAYER_ENTERING_WORLD"); drain()
+    local ui = addon.UI
+    eq(addon.settings.view,"exploration")
+    local rows, counts = addon.Explorer.List(nil,true,"test bay")
+    eq(#rows,1);eq(counts.total,43);eq(counts.complete,42);eq(counts.target,45);eq(counts.owned,43)
+    local zone=rows[1]
+    eq(zone.done,1);eq(zone.total,3);eq(zone.icon,123);eq(zone.map,1413)
+    eq(zone.places[3].point,nil)
+    local marker
+    addon.Compendium.OpenMap=function(points) marker=points[1];return true end
+    ui.OpenExploration(zone)
+    ui.questCard.actions[1].action()
+    eq(marker.map,1413); eq(marker.x,61.57); eq(marker.title,"Test Bay")
+    assert(ui.questCard.copyText:find("Mystery",1,true))
+    eq(addon.Celebrations.frame,nil)
+    discovered=true
+    send("CRITERIA_UPDATE");send("CRITERIA_UPDATE");drain()
+    eq(ui.questCard.collection.entry.done,3)
+    eq(#addon.Explorer.List(nil,true,""),0)
+    local toast=addon.Celebrations.frame
+    assert(toast:IsShown())
+    toast.scripts.OnUpdate(toast,4.1); assert(toast:IsShown())
+    toast.scripts.OnUpdate(toast,4.1); eq(toast:IsShown(),false)
+    ui.OpenChronicle()
+    local chron=ui.chronicle
+    eq(chron.collections.exploration.total,45)
+    eq(chron.collections.exploration.done,45)
+    ui.OpenCollectionEntry(ui.collections.exploration,addon.Explorer.ForMap(1413),function()end,chron)
+    eq(chron.page:IsShown(),true)
+    eq(chron.page.collection.entry.done,3)
+    GetAchievementNumCriteria = function() return 0 end
+    send("CRITERIA_UPDATE");drain()
+    eq(chron.page.collection.entry.status,"unknown")
+    eq(chron.collections.exploration.total,nil)
+    eq(toast:IsShown(),false)
+    GetAchievementNumCriteria, GetAchievementCriteriaInfo, GetAchievementInfo, UnitFactionGroup = num, info, achieve, faction
+    UnitLevel = oldLevel
+end)
+
+test("Zone checklist follows the selected area, filters local sources and retains the quest denominator", function()
+    local faction=UnitFactionGroup
+    UnitFactionGroup=function()return "Horde" end
+    local addon, send=freshSession({zoneID=14})
+    send("PLAYER_LOGIN"); drain()
+    local ui=addon.UI
+    local summary=ui.summary
+    local done,total=summary.done,summary.total
+    local selected
+    addon.Cooking.Sources=function(entry)
+        if entry.id == 3397 then return {
+            {kind="vendor",title="Remote vendor",points={{area=17,map=1413,x=20,y=20}}},
+            {kind="vendor",title="Selected vendor",points={{area=14,map=1411,x=40,y=50},{area=14,map=1411,x=45,y=54}}}} end
+        return {}
+    end
+    addon.Companions.List=function()
+        return {{name="Test pet", id=3, point={map=1411},status="missing",kind="vendor"},
+            {name="Elsewhere",id=4,point={map=1413},status="missing"},
+            {name="No location",id=5,status="unverified"}}, {ready=true,total=3,owned=0,target=2}
+    end
+    local groups=addon.Explorer.LocalGroups(14)
+    local found={}
+    for _, g in ipairs(groups) do found[g.view]=g end
+    eq(found.companions.total,1);eq(found.recipes.total,1)
+    eq(found.companions.rows[1].name,"Test pet")
+    ui.completion.scripts.OnClick()
+    local card=ui.questCard
+    eq(card.actions[1].meter.value,done/total)
+    assert(card.copyText:find("Durotar",1,true))
+    card.actions[1].action()
+    assert(card.previous);eq(card.actions[1].meter:IsShown(),false)
+    card.previous()
+    assert(card.refreshChecklist)
+    for _, control in ipairs(card.actions) do
+        if control.shown and control.text:find(found.companions.title,1,true) then selected = control end
+    end
+    assert(selected);selected.action()
+    assert(card.copyText:find("Test pet",1,true));assert(not card.copyText:find("Elsewhere",1,true))
+    card.previous()
+    addon.Adapter.CurrentZone=function() return 17 end
+    addon.settings.cookingScanned=true
+    ui.OpenZoneChecklist(summary, "recipes")
+    card.actions[1].action()
+    assert(card.collection.nextStep:find("Selected vendor",1,true))
+    ui.RefreshRecipeStep()
+    assert(card.collection.nextStep:find("Selected vendor",1,true))
+    assert(card.actions[1].text:find("Selected vendor",1,true))
+    card.previous()
+    assert(card.refreshChecklist)
+    eq(summary.done,done);eq(summary.total,total)
+    UnitFactionGroup=faction
+end)
+
+test("Celebrations require confirmed gains, respect filters, wait for combat and can be disabled", function()
+    local addon,send=freshSession({})
+    send("PLAYER_LOGIN");drain()
+    local a=addon.Celebrations
+    local zone={zoneID=17,zoneName="The Barrens",category="world",unknown=0,total=3,done=2}
+    local sample={done=49,total=100,unknown=0,loaded=true,rows={{id=2,group="main",progressStatus="done"}},zones={zone}}
+    a.Quests(sample)
+    zone.done=3;sample.done=50
+    a.Quests(sample)
+    eq(a.frame,nil)
+    sample.done=54;zone.done=2
+    a.Quests(sample)
+    inCombat=true
+    a.NoteTurnIn(2);sample.done=55;zone.done=3
+    a.Quests(sample);eq(a.frame,nil)
+    inCombat=false;send("PLAYER_REGEN_ENABLED")
+    local toast=a.frame
+    eq(toast.name.text,"The Barrens")
+    toast.scripts.OnUpdate(toast,4.1)
+    eq(toast.bar.value,.55)
+    toast.scripts.OnUpdate(toast,4.1);eq(toast:IsShown(),false)
+    a.NoteTurnIn(2);sample.ultraCompletionist=true;sample.done=60
+    a.Quests(sample);eq(toast:IsShown(),false)
+    a.Toggle(false); a.Preview();eq(toast:IsShown(),false)
+    a.Toggle(true);a.Preview();eq(toast:IsShown(),true)
+    a.Toggle(false);eq(toast:IsShown(),false)
+end)
+
+test("Pending turn-ins outside the quest index stop requesting background scans", function()
+    local addon,send=freshSession({visible=false})
+    send("PLAYER_LOGIN");drain()
+    local a=addon.Celebrations
+    a.Quests({loaded=true,done=1,total=2,unknown=1})
+    eq(a.NeedsScan(),false)
+    a.NoteTurnIn(999999)
+    eq(a.NeedsScan(),true)
+    clock=clock+16
+    eq(a.NeedsScan(),false)
+end)
+
+test("Seasonal category -404 has a localized name and ordinary categories use Questie Journey", function()
+    local orig = modules.JourneyPlaces
+    modules.JourneyPlaces = {GetZoneName = function(id)
+        if id == -666 then return "Obozowanie" end
+        if id == -82 then return "Shaman" end
+        return ""
+    end}
+    local addon,send=freshSession({})
+    send("PLAYER_LOGIN");drain()
+    modules.JourneyPlaces = orig
+    addon.Locale.Set("plPL")
+    eq(addon.Adapter.ZoneName(-404),"Zimowa Uczta")
+    eq(addon.Adapter.ZoneName(-666),"Obozowanie")
+    eq(addon.Adapter.ZoneName(-82),"Shaman")
+    eq(addon.Adapter.ZoneName(-99999),"Kategoria -99999")
+    addon.Locale.Set("enUS")
+    eq(addon.Adapter.ZoneName(-404),"Winter Veil")
+    eq(addon.Adapter.ZoneName(-666),"Camping")
+    eq(addon.Adapter.ZoneName(14),"Durotar")
+end)
+
+test("Camping in the Chronicle follows the addon language even if Questie supplies a different translation", function()
+    local oldZones, oldCategories = zoneDB.GetZonesWithQuests, zoneDB.GetRelevantZones
+    zoneDB.GetZonesWithQuests = function() return {[-666] = {[1] = true}} end
+    local external = "Obozowanie"
+    zoneDB.GetRelevantZones = function() return {[11] = {[-666] = external}} end
+    local addon, send = freshSession({})
+    send("PLAYER_LOGIN"); drain()
+    for _, locale in ipairs({"enUS", "plPL"}) do
+        external = locale == "enUS" and "Obozowanie" or "Camping"
+        addon.Locale.Set(locale)
+        local overall
+        addon.Adapter.ScanOverallAsync(function(s, err) assert(not err); overall = s end)
+        drain()
+        local camping
+        for _, zone in ipairs(overall.zones) do
+            if zone.zoneID == -666 then camping = zone end
+        end
+        eq(camping.zoneName, locale == "enUS" and "Camping" or "Obozowanie")
+        eq(camping.category, "other")
+        eq(camping.total, 1)
+    end
+    zoneDB.GetZonesWithQuests, zoneDB.GetRelevantZones = oldZones, oldCategories
+end)
+
+test("Footer keeps Back, page controls, report and copy separate on a six-page checklist", function()
+    local addon,send=freshSession({})
+    send("PLAYER_LOGIN");drain()
+    local ui=addon.UI
+    local entries={}
+    for id=1,54 do entries[id]=quest(9100+id,false,"AVAILABLE",{name="Quest "..id,zoneOrSort=14}) end
+    local s=addon.Core.Summarize(entries)
+    s.zoneID,s.zoneName,s.loaded=14,"Durotar",true
+    for _,locale in ipairs({"plPL","enUS"}) do
+        addon.Locale.Set(locale)
+        local returned=false
+        ui.OpenCompletion(s,nil,1,function() returned=true end)
+        local card=ui.questCard
+        local left,right=card.pageBefore,card.pageAfter
+        eq(card.back.shown,true);eq(card.report.shown,false)
+        eq(card.pageNumber.text,"1 / 6");eq(card.pageNumber.shown,true)
+        local function x(w)
+            eq(w.point[1],"BOTTOM")
+            return card.width/2+w.point[4]-w.width/2
+        end
+        assert(card.back.point[2]+card.back.width<x(left))
+        assert(x(left)+left.width<x(card.pageNumber))
+        assert(x(card.pageNumber)+card.pageNumber.width<x(right))
+        assert(x(right)+right.width<card.width+card.copy.point[2]-card.copy.width)
+        right.scripts.OnClick()
+        eq(card.pageNumber.text,"2 / 6")
+        card.back.scripts.OnClick()
+        eq(returned,true)
+        ui.QuestDetails(s.rows[1],function() end)
+        eq(card.report.shown,true);eq(card.pageNumber.shown,false)
+        eq(card.back.text,addon.Locale.Text("panel.back"))
+        eq(card.report.text,addon.Locale.Text("report.quest_title"))
+        eq(card.copy.text,addon.Locale.Text("copy.button"))
+        eq(left.shown,false);eq(right.shown,false)
+        assert(card.back.point[2]+card.back.width<card.report.point[4])
+        assert(card.report.point[4]+card.report.width<card.width+card.copy.point[2]-card.copy.width)
+    end
+end)
+
+test("Completion alert has its own frame and an inset meter", function()
+    local addon,send=freshSession({})
+    send("PLAYER_LOGIN");drain()
+    addon.Celebrations.Preview()
+    local f=addon.Celebrations.frame
+    assert(f.wood.backdrop.edgeFile:find("WoodBorder",1,true))
+    assert(f.rim and f.rim.points.TOPLEFT and f.rim.points.BOTTOMRIGHT)
+    assert(f.bar.point[2]+f.bar.width<f.width-10)
+    assert(f.name.point[2]+f.name.width<f.width-10)
+    f.scripts.OnUpdate(f,4.1);eq(f:IsShown(),false)
+end)
+
+test("Completion preview retains the original top offset on wide and standard displays", function()
+    local addon, send = freshSession({})
+    send("PLAYER_LOGIN"); drain()
+    local width, height = UIParent:GetWidth(), UIParent:GetHeight()
+    for _, size in ipairs({{1024, 680}, {1920, 1080}, {3440, 1440}}) do
+        UIParent:SetSize(size[1], size[2])
+        addon.Celebrations.Preview()
+        local f = addon.Celebrations.frame
+        local rect = bounds(f, UIParent)
+        eq(rect.x + rect.w / 2, size[1] / 2)
+        eq(rect.y, 158)
+        assert(rect.y + rect.h < size[2] / 2)
+        f.scripts.OnUpdate(f, 4.1)
+    end
+    UIParent:SetSize(width, height)
+end)
+
+test("collection picker fits both languages, remembers a character's choice and dismisses cleanly", function()
+    local oldFaction = UnitFactionGroup
+    UnitFactionGroup = function() return "Horde" end
+    local prefs, settings = KronikaAzerothPreferences, KronikaHordySettings
+    for _, locale in ipairs({"plPL", "enUS"}) do
+        KronikaAzerothPreferences = {locale = locale, ultraCompletionist = false}
+        local addon, send = freshSession({view = "zone", lastCollectionView = "keys", visible = true})
+        send("PLAYER_LOGIN"); drain()
+        local ui = addon.UI
+        ui.ShowView("collections")
+        eq(addon.settings.view, "keys")
+        local nav, menu = ui.collectionNav, ui.collectionMenu
+        local search = ui.collections.keys.search
+        search:SetText("17191")
+        search.scripts.OnTextChanged(search, true)
+        search:SetFocus()
+        nav.scripts.OnClick()
+        eq(search.focus, false)
+        eq(nav.up.shown, true)
+        eq(#menu.tiles, 8)
+        eq(menu.tiles[8].nameLabel.text, locale == "plPL" and "Eksploracja" or "Exploration")
+        assert(menu.tiles[7].count.text:find("/10$", 1))
+        local popup = bounds(menu, ui.frame)
+        for i, tile in ipairs(menu.tiles) do
+            local rect = bounds(tile, ui.frame)
+            eq(tile.check.shown, i == 7)
+            assert(rect.x > popup.x and rect.x + rect.w < popup.x + popup.w)
+            assert(rect.y > popup.y and rect.y + rect.h < popup.y + popup.h)
+            if i % 2 == 0 then
+                local left = bounds(menu.tiles[i-1], ui.frame)
+                eq(left.y, rect.y)
+                assert(left.x + left.w < rect.x)
+            end
+            if i > 2 then
+                local above = bounds(menu.tiles[i-2], ui.frame)
+                eq(above.x, rect.x)
+                assert(above.y + above.h < rect.y)
+            end
+            local name, countLabel = bounds(tile.nameLabel, tile), bounds(tile.count, tile)
+            assert(name.x + name.w < countLabel.x and tile.nameLabel:GetUnboundedStringWidth() <= name.w)
+        end
+        menu.hovered = true
+        menu.scripts.OnEvent(menu, "GLOBAL_MOUSE_DOWN")
+        eq(menu.shown, true)
+        menu.hovered = false
+        menu.scripts.OnEvent(menu, "GLOBAL_MOUSE_DOWN")
+        eq(menu.shown, false)
+        eq(menu.events.GLOBAL_MOUSE_DOWN, nil)
+        eq(nav.down.shown, true)
+        nav.scripts.OnClick()
+        menu.tiles[8].scripts.OnClick(menu.tiles[8])
+        eq(addon.settings.view, "exploration")
+        eq(menu.shown, false)
+        nav.scripts.OnClick()
+        menu.tiles[7].scripts.OnClick(menu.tiles[7])
+        eq(search:GetText(), "17191")
+        nav.scripts.OnClick()
+        ui.ShowView("zone")
+        eq(menu.shown, false)
+        ui.ShowView("collections")
+        eq(addon.settings.view, "keys")
+        eq(search:GetText(), "17191")
+    end
+    UnitFactionGroup = oldFaction
+    KronikaAzerothPreferences, KronikaHordySettings = prefs, settings
+end)
+
+test("collection menu uses unfiltered totals and refreshes the changed tile only while open", function()
+    local oldFaction = UnitFactionGroup
+    UnitFactionGroup = function() return "Alliance" end
+    local prefs, settings = KronikaAzerothPreferences, KronikaHordySettings
+    KronikaAzerothPreferences = {locale = "enUS", ultraCompletionist = false}
+    local addon, send = freshSession({view = "zone", lastCollectionView = "invalid", visible = true})
+    send("PLAYER_LOGIN"); drain()
+    local ui = addon.UI
+    ui.ShowView("collections")
+    eq(addon.settings.view, "books")
+    ui.ShowView("keys")
+    local nav, menu = ui.collectionNav, ui.collectionMenu
+    local pets, owned, calls = ui.collections.companions, 4, 0
+    KronikaAzerothPreferences[pets.paidPreference] = false
+    KronikaAzerothPreferences[pets.missingPreference] = true
+    KronikaAzerothPreferences.collectionAccountWide = true
+    pets.provider.List = function(paid, missing, query, account)
+        calls = calls + 1
+        eq(paid, false); eq(missing, false); eq(query, ""); eq(account, true)
+        return {}, {ready = owned ~= nil, owned = owned, target = 79}
+    end
+    local current = nav.count.text
+    nav.scripts.OnClick()
+    eq(menu.tiles[2].count.text, "4/79")
+    ui.RefreshCollection("keys")
+    eq(calls, 1)
+    owned = 5
+    ui.RefreshCollection("companions")
+    eq(menu.tiles[2].count.text, "5/79")
+    eq(nav.count.text, current)
+    owned = nil
+    ui.RefreshCollection("companions")
+    eq(menu.tiles[2].count.text, "—")
+    menu:Hide()
+    ui.RefreshCollection("companions")
+    eq(calls, 3)
+    UnitFactionGroup = oldFaction
+    KronikaAzerothPreferences, KronikaHordySettings = prefs, settings
 end)
 
 print(string.format("PASS: %d checks (Lua %s)",count,_VERSION))

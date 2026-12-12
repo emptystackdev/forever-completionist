@@ -2,20 +2,28 @@
 
 Formerly **Azeroth Quest Completionist**.
 
-Track quests, learn cooking recipes, collect books, companion pets, mounts, toys, tabards and dungeon keys, and plan dungeon runs in **World of Warcraft: Forever**. Open the addon with **`/fc`**. The original **`/aqc`** command also works. The interface and dungeon guides are available in English and Polish.
+Find the last quest, undiscovered place or collectible in a zone in **World of Warcraft: Forever**. Open **`/fc`** for the compact window or **`/fc chronicle`** for the Chronicle. The original **`/aqc`** command also works. The interface and dungeon guides are available in English and Polish.
+
+## What’s new in 0.25.0
+
+Open **What’s left?** with **`/fc here`**. In the example below, the player has turned in 10 of 27 Felwood quests and explored 7 of 12 places. Both counts are independent. In **Collections**, click the collection name to see all eight lists. A short alert celebrates a completed goal.
+
+![Collections menu, Felwood checklist and a fully explored Durotar alert](docs/images/collections-checklist.png)
+
+### More ways to track progress
 
 - Open **Collections → Recipes** to find cooking recipes by ingredient, see what this character knows, and mark local sources on the map. Each card shows the finished item’s icon and use effect above the ingredients.
-- See quests still needed for a zone’s completion with **To 100%**.
+- Select **Zone quests** in the checklist to see which quests still count toward 100%.
 - Open quest cards for objectives, pickup and turn-in locations, XP, money, guaranteed items and reward choices. Questie base XP is labelled separately when the game cannot report the current reward.
 - Open **Collections → Tabards** or `/fc tabards` to track wardrobe appearances, read acquisition instructions and try on a tabard. Switch between your faction and both factions.
 - Open **Collections → Keys** or `/fc keys` for each key’s source, purpose and last known location on this character. Visit the bank to update its contents. The preparation page links to the keys used in that dungeon.
 - Enable **Ultra Completionist** in **Settings** to count the first turn-in of reviewed repeatable quests.
 
-![Big Bear Steak recipe showing its food bonus, ingredients and two vendors with map buttons](docs/images/cooking-recipe.png)
+![Corrupted Sabers with separate pins for the moonwell and Winna Hazzard](docs/images/corrupted-sabers.png)
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.24.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.25.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Upgrading from the old addon folder? See [moving or resetting settings](addon/ForeverCompletionist/README.md#moving-or-resetting-settings).
 
@@ -27,25 +35,25 @@ Drag the lower-right corner to resize the main window. The addon remembers the s
 
 Left-click the book beside the minimap or type `/fc chronicle`. The **Achievement Chronicle** shows your next milestone, the zones closest to 100% and the goals you’ve already finished. Expand a row to see which quests are left. Click a dungeon row to open its plan.
 
-![Achievement Chronicle with six quests left in Elwynn Forest and four quests to the next character milestone](docs/images/achievement-chronicle.png)
+![Ten completed zones and one quest left in Durotar. Seven more quests will bring Ireneusz to 50% overall.](docs/images/achievement-chronicle.png)
 
-Switch to **Character sheet** to see your current zone’s progress under the character model, turn-ins and available quests on the right, and all seven collections below them. Both tabs use the same progress bar. You can read zone histories and quest cards here, then use **Back** to return.
+Switch to **Character sheet** to see your current zone’s progress under the character model, turn-ins and available quests on the right, and all eight collections below them. Both tabs use the same progress bar. You can read zone histories and quest cards here, then use **Back** to return.
 
-![Character sheet in Ironforge showing two quests ready to turn in and progress across seven collections](docs/images/character-sheet.png)
+![Ireneusz in Felwood with two quests ready to turn in and eight collections, including 421 of 549 places explored](docs/images/character-sheet.png)
 
 Right-click the minimap book or type `/fc` to toggle the compact window. You can keep both windows open and move them independently. Drag the minimap book to reposition it or hide it in **Settings**.
 
-### Compact window in 0.24.0
+### Compact window
 
 Open **Zone** and click the zone name. Search by name or area ID, compare completion percentages and select a destination. The pin marks your selection. Choose **Follow current zone** to return to automatic tracking.
 
 ![Preview of the Felwood quest list and the zone picker with Felwood selected](docs/images/compact-zone.png)
 
-The **Progress** tab marks the next 5% milestone. In **Collections**, look for the item icon on the left and the status on the right. Recipes show the finished food.
+The **Progress** tab marks the next 5% milestone. In **Collections**, click the current collection name to see all eight collections and their progress. Pick a tile to switch lists. Each character remembers the last collection you opened. Recipes show the finished food.
 
 [Compare zone progress](docs/images/compact-progress.png) · [Browse companion pets](docs/images/companion-pets.png) · [Find a cooking recipe](docs/images/cooking-list.png)
 
-*The Achievement Chronicle and Character sheet screenshots above are from the game. Compact window, card and tracker previews use the addon interface with sample data.*
+*The Achievement Chronicle and Character sheet screenshots are from the game. Other previews show the addon interface with sample data.*
 
 ## Next step
 
@@ -68,6 +76,14 @@ Check **Before entry → Keys and shortcuts** before leaving town. In Maraudon, 
 [Preview the key collection](docs/images/dungeon-keys.png) · [See the reminder in the Maraudon plan](docs/images/maraudon-keys.png)
 
 ## Legacy exploration
+
+Open **Collections → Exploration** or type `/fc explore`. Search 43 zones by zone name, place name or map ID. Open a zone to see what you have found and pin missing places with known coordinates. The Chronicle counts individual places, and the compact list also shows how many zones are fully explored. Progress comes from the game's Legacy criteria. If those criteria are unavailable, the addon waits for data.
+
+Click **What’s left?** or use `/fc here` to check quests, exploration and collectibles with known sources in the selected zone. Each category has its own progress bar. If you have pinned another zone, the checklist and recipe directions follow that selection. Dungeon pages retain the quest checklist.
+
+![Exploration list and Felwood with five places left to find](docs/images/exploration.png)
+
+Completion alerts appear when you finish the counted quests in a zone or dungeon, explore a whole zone, complete a collection or reach the next 5% milestone for your character’s quests. Alerts earned in combat wait until combat ends. Settings let you turn off alerts or just the sound for this character. Use `/fc preview` out of combat to test enabled alerts.
 
 Open an **Explore** challenge in the game's Legacy panel. Click the pin beside an undiscovered area to show its location on the map. The game supplies the discovery status for the current character.
 
@@ -126,7 +142,7 @@ Edit translations in `addon/locales/` and regenerate `LocaleData.lua` with the b
 
 ## Release policy
 
-- Use `MAJOR.MINOR.PATCH` for both local test builds and published packages. For example, the addon version `0.24.0` produces `ForeverCompletionist-0.24.0.zip`.
+- Use `MAJOR.MINOR.PATCH` for both local test builds and published packages. For example, the addon version `0.25.0` produces `ForeverCompletionist-0.25.0.zip`.
 - Increment the patch number for fixes to quest data, wording and behaviour, the minor number for backwards-compatible features or larger content additions, and the major number for incompatible changes to documented commands or saved data.
 - Keep the addon TOC, changelog and documentation in sync. Prefix the matching Git tag with `v` when publishing.
 
@@ -137,7 +153,7 @@ Before publishing, verify a clean install and an upgrade that preserves characte
 Pull requests and pushes to main run the Lua tests, verify the generated locale files and build an installable ZIP.
 
 1. Set the version in the addon TOC and merge into main.
-2. When ready to publish, push a matching tag such as `v0.24.0`. The workflow uses the contents of that tag and checks that its commit is on main.
+2. When ready to publish, push a matching tag such as `v0.25.0`. The workflow uses the contents of that tag and checks that its commit is on main.
 3. Check GitHub Actions. A tag builds a GitHub Release with the ZIP and sends the same archive to CurseForge for WoW: Forever 1.60.1.
 
 For a tag that already exists, run **Build and publish addon** from **main** and enter its tag. To supply custom notes, create the GitHub Release with those notes before dispatching the workflow for an existing tag.

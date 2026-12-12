@@ -11,6 +11,8 @@ function NextStep.Quest(q, detail)
         if lore and lore.pickupGuide then return end
         if detail.start[1] then return L("next.pick_up", detail.start[1]) end
     elseif q.status == "active" then
+        local lore = KH.QuestLore[q.id]
+        if lore and lore.firstStop then return L(lore.firstStop.hint) end
         local objectives = KH.Adapter.LiveObjectives(q)
         for _, objective in ipairs(objectives) do
             if not objective.done then return objective.text end

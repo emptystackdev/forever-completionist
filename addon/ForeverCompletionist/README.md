@@ -1,6 +1,14 @@
 # Forever Completionist — postęp questów w WoW: Forever
 
-Wersja 0.24.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. W menu **Kolekcje** znajdziesz książki, pety, mounty, zabawki, przepisy kulinarne, tabardy i klucze. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja 0.25.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+
+W zakładce **Kolekcje** kliknij nazwę bieżącej kolekcji. Zobaczysz osiem kafelków z postępem zbierania książek, petów, mountów, zabawek, przepisów kulinarnych, tabardów i kluczy oraz postęp eksploracji. Wybierz kafelek, aby otworzyć listę. Addon zapamiętuje ostatni wybór osobno dla każdej postaci.
+
+**Kolekcje → Eksploracja** (`/fc eksploracja`) pokazuje odkryte miejsca według kryteriów Legacy. Wyszukaj strefę lub miejsce i otwórz kartę strefy. Przy nieodkrytych miejscach ze znanymi współrzędnymi możesz ustawić pinezkę.
+
+Kliknij **Co zostało?** lub wpisz `/fc tutaj`, aby sprawdzić questy, eksplorację i kolekcje ze znanymi źródłami w wybranej strefie. Jeżeli ręcznie wybierzesz inną strefę, wskazówki uwzględnią ten wybór. Eksploracja i przedmioty mają osobne liczniki.
+
+W ustawieniach postaci możesz wyłączyć powiadomienia o ukończeniu lub sam dźwięk. Poza walką wpisz `/fc preview`, aby przetestować włączone powiadomienia.
 
 `/fc klucze` pokazuje klucze i skróty zdobyte przez tę postać. Odwiedź bank, aby odświeżyć położenie przedmiotów. W planie dungeonu otwórz **Przed wejściem → Klucze i skróty**.
 
@@ -21,7 +29,9 @@ The generated cooking catalog draws on the recipe and trainer data in **SkillUp 
 3. Left-click the minimap book to open the Chronicle, or right-click it for the compact window. Drag the book around the rim or hide it in **Settings**.
 4. Use `/fc` to open the addon. Select **English** or **Polski** on first launch. Use the **Settings** gear or `/fc language` to change it later. The same selection applies to every character.
 
-**To 100%** shows the quests still needed in the selected zone and explains requirement gates. Quest availability and locations come from Questie.
+Select **What’s left? → Zone quests** to see the quests still needed in the selected zone and their requirements. Quest availability and locations come from Questie.
+
+Use **`/fc here`** for the selected zone’s checklist and **`/fc explore`** to find missing places. Click a collection name to switch between the eight collections. Your character remembers the last one opened. Use **`/fc preview`** outside combat to test completion alerts. The alert and sound switches are in Settings.
 
 Use **Report a bug** on any quest card to preview the diagnostic text and open the GitHub form from the displayed address. Paste the report into the form and describe what you saw in game. The report includes the quest ID, status, addon versions, faction, class and level. The player chooses what to post. [Quest report form](https://github.com/emptystackdev/forever-completionist/issues/new?template=quest-report.yml)
 
@@ -67,7 +77,7 @@ Run `python addon/build_locales.py` from the repository root to regenerate the L
 - **Feralas** ma 107 polskich opisów, a **Tanaris** 101. Uwzględniono zadania obu frakcji, kolejne etapy o wspólnych tytułach oraz wpisy związane z Ahn’Qiraj. O dostępności zadań dla postaci nadal decyduje gra i baza Questie. [Feralas](https://legacyofwarcraft.com/db/forever/quests/feralas.html) · [Tanaris](https://legacyofwarcraft.com/db/forever/quests/tanaris.html)
 - Kliknięcie wiersza oznaczonego **Mapa ›** dodaje punkty rozpoczęcia, celów lub oddania na mapie. Jeżeli NPC ma trasę w Questie, Kronika pokazuje kilka punktów na tej trasie. Z TomTom karta dodaje do sześciu punktów w jednym obszarze, a z mapą klienta jeden, jeśli mapa obsługuje waypointy. Gdy klient odrzuci punkt, na karcie pojawia się komunikat.
 - **Pełny łańcuch** na karcie zadania pokazuje etapy i odnogi znalezione w Questie, wymagania wybranego etapu, status postaci i miejsce rozpoczęcia, jeśli różni się od kategorii. Przy pierwszym otwarciu Kronika indeksuje powiązania w małych porcjach. Na rozległych rozgałęzieniach jedna karta pokazuje do 120 wpisów. **Wstecz** wraca do poprzedniej karty.
-- **Strefa → Do 100%** pokazuje zadania wliczane do postępu, które jeszcze nie zostały oddane. Przy blokadach karta podaje dostępne szczegóły, m.in. wymagany etap z innej strefy, poziom albo próg reputacji. **Pominięte i zamknięte warianty** pokazują zadania z rozpoznaną blokadą, np. Valik po oddaniu Infiltration. Wpisy z tej listy korzystają z dotychczasowych reguł liczenia.
+- **Strefa → Co zostało? → Questy strefy** pokazuje zadania wliczane do postępu, które jeszcze nie zostały oddane. Przy blokadach karta podaje dostępne szczegóły, m.in. wymagany etap z innej strefy, poziom albo próg reputacji. **Pominięte i zamknięte warianty** pokazują zadania z rozpoznaną blokadą, np. Valik po oddaniu Infiltration. Wpisy z tej listy korzystają z dotychczasowych reguł liczenia.
 - **Strefa → Przewodnik** otwiera historię wybranego miejsca. Każdy z 52 przewodników ma polskie rozdziały, źródła i odnośniki do związanych z nimi zadań, gdy Questie zna ich ID. Powiązania z grami i książkami opisują wydarzenia istotne dla wątków w Forever.
 - **Ogólnie → Historie krain** pokazuje wszystkie przewodniki oraz stan autorskich opisów poszczególnych questów. Gotowy pakiet oznacza przegląd całej puli zadań krainy w obu frakcjach w momencie jego przygotowania. Opisy wybranych questów są wykrywane według kategorii zainstalowanego QuestieDB i korekt Kroniki. Wszystkie 51 krain z własnymi pulami zadań ma gotowe pakiety. Deadwind Pass ma przewodnik i w QuestieDB 1.1.9 nie ma własnej puli questów.
 - W instancji **Strefa → Przewodnik** otwiera checklistę przygotowań, zadań przed wejściem, rozpoczęć w środku, dalszych etapów i zadań do oddania. Karta wejścia ma waypoint, gdy Questie podaje współrzędne. Forever Dungeon Journal może uzupełnić checklistę o dodatkowe ID.

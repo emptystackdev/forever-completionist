@@ -2,7 +2,7 @@ local _, KH = ...
 local L = KH.Locale.Text
 local A = {}
 KH.Adapter = A
-local db, zones, player, names, reputation, professions
+local db, zones, player, names, journeyPlaces, reputation, professions
 local index, reasons, questXP
 local reverseChains, chainCallbacks
 local turnedIn = {}
@@ -134,7 +134,8 @@ function A.Ready()
             db = QuestieLoader:ImportModule("QuestieDB")
             zones = QuestieLoader:ImportModule("ZoneDB")
             player = QuestieLoader:ImportModule("QuestiePlayer")
-            names = QuestieLoader:ImportModule("QuestieJourneyUtils")
+            names = call(QuestieLoader.ImportModule, QuestieLoader, "QuestieJourneyUtils")
+            journeyPlaces = call(QuestieLoader.ImportModule, QuestieLoader, "JourneyPlaces")
         end)
         if not ok or not db or type(db.QueryQuestSingle) ~= "function" or not player
             or type(player.HasRequiredRace) ~= "function" or type(player.HasRequiredClass) ~= "function"
@@ -155,13 +156,22 @@ function A.Ready()
     return true
 end
 
+-- Questie category labels can be translated by another addon, independently
+-- of the language selected in Forever Completionist.
+local categoryLabels = {[-404] = "zone.winter_veil", [-666] = "zone.camping"}
+
 function A.ZoneName(id)
+    if categoryLabels[id] then return L(categoryLabels[id]) end
     local name = id and id > 0 and call(C_Map.GetAreaInfo, id)
     if name and name ~= "" then return name end
     if dungeonOverrides[id] then return dungeonOverrides[id].name end
+    if id and id < 0 and journeyPlaces then
+        name = call(journeyPlaces.GetZoneName, id)
+        if type(name) == "string" and name ~= "" then return name end
+    end
     name = names and call(names.GetZoneName, names, id)
     local route = KH.DungeonRunStages and KH.DungeonRunStages[id]
-    return name or (route and route.name) or (L("zone.category_prefix") .. tostring(id))
+    return (name ~= "" and name) or (route and route.name) or (L("zone.category_prefix") .. tostring(id))
 end
 
 local function groupDungeon(map, area, questIDs)
@@ -530,7 +540,7 @@ function A.ScanOverallAsync(callback)
     local metadata, areaIDs = {}, {}
     for category, entries in pairs(categories) do
         for id, name in pairs(entries) do
-            metadata[id] = {name = name, group = category == 9 and "dungeons"
+            metadata[id] = {name = categoryLabels[id] and A.ZoneName(id) or name, group = category == 9 and "dungeons"
                 or (category >= 1 and category <= 8 and id > 0) and "world" or "other"}
         end
     end
@@ -1016,7 +1026,11 @@ function A.Details(q)
         end
     end
     local trigger = query(q.id, "triggerEnd")
-    if type(trigger) == "table" and type(trigger[1]) == "string" then
+    local lore = KH.QuestLore and KH.QuestLore[q.id]
+    local first = lore and lore.firstStop
+    if first and q.status ~= "ready" and q.status ~= "done" then
+        waypoints.objectives = {{map = first.map, x = first.x, y = first.y, title = L(first.label)}}
+    elseif not first and type(trigger) == "table" and type(trigger[1]) == "string" then
         table.insert(objectives, trigger[1] .. locations(trigger[2], q.zoneOrSort, waypoints.objectives, q.name))
     end
 
