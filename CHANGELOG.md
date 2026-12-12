@@ -1,5 +1,33 @@
 # Forever Completionist
 
+## 0.24.0
+
+### English
+
+The compact window now shares the Chronicle’s look. Type `/fc` or right-click the minimap book to open it. This update keeps your saved progress, filters and completion rules.
+
+- **Your character.** The header shows your portrait and name. The portrait refreshes when you enter the world, reopen the panel or change form, including when the window was already open at login.
+- **Progress.** The Zone and Progress tabs and all seven collections use the Chronicle’s gold bars with centered counts. A full bar turns green. On the Progress tab, a small marker shows the next 5% milestone.
+- **Choose a zone.** The zone button has a single border and a drop-down arrow. Search by name or area ID. A pin marks your selection, map and doorway icons distinguish zones from dungeons, and the right column shows completion percentages as they become available. **Follow current zone** switches back to automatic tracking.
+- **Collections.** Books, pets, mounts, toys, recipes, tabards and keys show a framed icon on the left and a status symbol on the right. Recipes show the finished dish. You still get 12 entries per page, with room for both the name and the source or status.
+- **Item icons.** Expanded collection entries in the Chronicle use the same artwork. When an icon is unavailable, the category icon takes its place. The lists only look up visible entries and skip tooltip scans.
+- **Quest and item cards.** Parchment panels highlight the next step and quest rewards. A bag marks the rewards section, and framed icons make recipes, keys and tabards easier to spot. Gold accents separate the other sections.
+- **Dungeons.** Boss portraits share the same frame in both dungeon lists, the plan header and the compact tracker inside an instance.
+- **Fixes.** Filtering or paging through zones clears old rows and percentages. An empty search shows a message. Reused collection rows no longer carry over an icon from the previous page.
+
+### Polski
+
+Małe okno ma teraz ten sam styl co Kronika. Otworzysz je komendą `/fc` lub prawym przyciskiem myszy na książce przy minimapie. Zachowujesz zapisany postęp i filtry. Zasady liczenia ukończenia pozostają bez zmian.
+
+- **Twoja postać.** W nagłówku widać portret i imię postaci. Portret odświeża się po wejściu do świata, ponownym otwarciu okna i zmianie formy. Działa to również wtedy, gdy panel był otwarty już przy logowaniu.
+- **Postęp.** Strefa, Postęp i siedem kolekcji korzystają ze złotych pasków Kroniki z licznikiem pośrodku. Przy 100% pasek zmienia kolor na zielony. W zakładce Postęp mała strzałka wskazuje kolejny próg co 5%.
+- **Wybór strefy.** Przycisk ma jedną ramkę i strzałkę rozwijania. Strefę znajdziesz po nazwie lub ID obszaru. Pinezka wskazuje wybraną pozycję, a ikony mapy i wejścia odróżniają strefy od dungeonów. Po prawej pojawia się procent ukończenia, gdy dane są już dostępne. Możesz też wrócić do automatycznego śledzenia bieżącej strefy.
+- **Kolekcje.** Książki, pety, mounty, zabawki, przepisy, tabardy i klucze mają po lewej ikonę w ramce, a po prawej symbol statusu. Przy przepisach widać gotową potrawę. Na stronie nadal mieści się 12 wpisów z nazwą i drugą linią na źródło lub status.
+- **Ikony przedmiotów.** Te same ikony widać po rozwinięciu wpisu w Kronice. Jeśli gra nie udostępnia ikony, pojawia się symbol kolekcji. Dodatek pobiera ikony tylko dla widocznych wierszy i przy tym nie odczytuje dymków przedmiotów.
+- **Karty questów i przedmiotów.** Pergaminowe tło wyróżnia następny krok i nagrody za quest. Sekcję nagród oznacza ikona torby. Na kartach przepisów, kluczy i tabardów widać ikony w ramkach. Złote akcenty oddzielają pozostałe sekcje.
+- **Dungeony.** Portrety bossów mają teraz takie same ramki na obu listach dungeonów, w nagłówku planu i w małym panelu wewnątrz instancji.
+- **Poprawki.** Po zmianie strony lub wyszukaniu strefy znikają stare wpisy i procenty. Gdy wyszukiwarka nic nie znajdzie, pokazuje komunikat. Po przewinięciu stron kolekcji wiersze nie zachowują ikon poprzednich przedmiotów.
+
 ## 0.23.0
 
 ### English

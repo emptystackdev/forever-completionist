@@ -117,6 +117,11 @@ function methods:RegisterEvent(name)
     if name == "QUEST_QUERY_COMPLETE" then error("Unknown event: " .. name) end
     self.events=self.events or {};self.events[name]=true
 end
+function methods:RegisterUnitEvent(event, unit)
+    self:RegisterEvent(event)
+    self.unitFilters = self.unitFilters or {}
+    self.unitFilters[event] = unit
+end
 function methods:SetSize(w,h)
     local changed=self.width~=w or self.height~=h
     self.width=w;self.height=h
@@ -144,6 +149,7 @@ function methods:SetColorTexture(...) self.color={...} end
 function methods:SetBackdrop(data) self.backdrop = data end
 function methods:SetBackdropBorderColor(...) self.borderColor = {...} end
 function methods:SetGradient(direction, first, last) self.gradient={direction,first,last} end
+function methods:SetStatusBarTexture(path) self:GetStatusBarTexture():SetTexture(path) end
 function methods:SetStatusBarColor(...) self.barColor={...} end
 function methods:GetStatusBarTexture()
     if not self.fillTexture then self.fillTexture = self:CreateTexture(nil, "ARTWORK") end
@@ -1198,7 +1204,10 @@ test("the addon title, character name and shortcuts have separate header lines",
     assert(title.x+title.w<=bounds(ui.frame.CloseButton,ui.frame).x)
     assert(character.y>=title.y+title.h)
     local zone = bounds(ui.currentZone, ui.frame)
-    eq(character.x, zone.x)
+    local portrait=bounds(ui.playerPortrait,ui.frame)
+    eq(portrait.x,zone.x)
+    assert(portrait.x+portrait.w+6<=character.x and portrait.y+portrait.h<zone.y)
+    assert(character.x+character.w<=bounds(ui.frame.CloseButton,ui.frame).x)
     assert(character.y + character.h < zone.y)
     local tab = bounds(ui.viewTabs[1], ui.frame)
     assert(zone.y + zone.h < tab.y)
@@ -1496,6 +1505,7 @@ test("pet slash command, saved purchase filter, pet cards, and journal events wo
     eq(KronikaAzerothPreferences.showPaidCompanions, false)
     pets.search:SetText("277508"); pets.search.scripts.OnTextChanged(pets.search, true)
     eq(pets.rows[1].entry.id, 5121)
+    eq(pets.rows[1].itemIcon.texture, pets.rows[1].entry.icon or KH.Skin.CollectionIcon("companions"))
     eq(pets.rows[1].icon.texture, ui.rows[1].icon.texture)
     eq(pets.rows[1].icon.uv[1], 98 / 128)
     pets.rows[1].scripts.OnClick(pets.rows[1])
@@ -2073,6 +2083,9 @@ test("Recipe cards show the finished item's art and native effects, including la
     effects[4592] = {{leftText = "Longjaw Mud Snapper"}, {leftText = "|cff00ff00Use: Restores health over time.|r"}}
     fishLoaded()
     eq(first.icon.texture, 10733)
+    assert(first.paper:IsShown() and first.itemRim:IsShown() and not first.accent:IsShown())
+    local rim, body = bounds(first.itemRim, first.frame), bounds(first.body, first.frame)
+    assert(rim.x + rim.w <= body.x and rim.y + rim.h <= first.frame.height)
     eq(first.body:GetText(), "Przywraca zdrowie. Po 10 sek. jedzenia zyskujesz premię do wytrzymałości.\nAnother effect.")
     assert(not card.copyText:find("Sell Price", 1, true))
     cached[4592], effects[4592] = nil, nil
@@ -2436,6 +2449,12 @@ test("quest card shows the Polish entry, scales to fit and clears it for another
     eq(card.sections[1].title.text,"Cel zadania")
     assert(not card.copyText:find("Polskie tłumaczenie",1,true))
     eq(card.sections[4].title.text, KH.Locale.Text("reward.title"))
+    local reward = card.sections[4]
+    assert(reward.paper:IsShown() and reward.itemRim:IsShown() and not reward.accent:IsShown())
+    assert(card.sections[1].accent:IsShown())
+    if card.sections[1].paper then
+        assert(not card.sections[1].paper:IsShown() and not card.sections[1].itemRim:IsShown())
+    end
     assert(not card.sections[5].title.shown)
     local wrappedTitle, nextMeta = bounds(card.TitleText,card), bounds(card.meta,card)
     assert(nextMeta.y>meta.y and nextMeta.y>=wrappedTitle.y+wrappedTitle.h)
@@ -5330,6 +5349,171 @@ test("keys shortcut, preparation link and live bank reminder use the same key ca
     C_Item, KH.settings.dungeonKeys = items, settings
     KH.DungeonKeys.Scan("BANKFRAME_CLOSED")
     ui.ShowView("zone")
+end)
+
+test("compact frames and all nine meters use Chronicle artwork with a marker only for overall progress", function()
+    local ui, skin = KH.UI, KH.Skin
+    local meters = {ui.bar, ui.overallBar, ui.bookBar}
+    for _, list in pairs(ui.collections) do meters[#meters+1] = list.bar end
+    eq(#meters, 9)
+    for _, frame in ipairs({ui.frame, ui.picker, ui.questCard, ui.textWindow}) do
+        eq(frame.wood.backdrop.edgeFile, ui.chronicle.wood.backdrop.edgeFile)
+    end
+    for _, bar in ipairs(meters) do
+        eq(bar:GetStatusBarTexture().texture, ui.chronicle.bar:GetStatusBarTexture().texture)
+        assert(bar.tip and bar.nextMark)
+        if bar ~= ui.overallBar then assert(not bar.nextMark:IsShown()) end
+    end
+    local bar = skin.ChronicleMeter(ui.frame, 0, 0, 200, 16)
+    skin.SetMeterProgress(bar, 49, skin.NextMilestone(49))
+    eq(bar.value, .49)
+    assert(bar.tip:IsShown() and bar.nextMark:IsShown())
+    eq(bar.nextMark.point[4], 100)
+    skin.SetMeterProgress(bar, 100, skin.NextMilestone(100))
+    assert(not bar.tip:IsShown() and not bar.nextMark:IsShown())
+    skin.SetMeterProgress(bar, nil, skin.NextMilestone(nil))
+    eq(bar.value, 0)
+    assert(not bar.tip:IsShown() and not bar.nextMark:IsShown())
+end)
+
+test("collection icons, both lines of text and status stay separate on every compact row", function()
+    local lists = {KH.UI.bookRows}
+    for _, list in pairs(KH.UI.collections) do lists[#lists+1] = list.rows end
+    eq(#lists, 7)
+    for _, rows in ipairs(lists) do
+        eq(#rows, 12)
+        for _, row in ipairs(rows) do
+            local item, status = bounds(row.itemIcon, row), bounds(row.icon, row)
+            assert(item.y >= 0 and item.y + item.h <= row.height)
+            assert(status.x + status.w <= row.width - 16)
+            for _, line in ipairs({row.name, row.status}) do
+                local label = bounds(line, row)
+                assert(item.x + item.w < label.x and label.x + label.w < status.x)
+                assert(label.y >= 0 and label.y + label.h <= row.height)
+            end
+        end
+    end
+end)
+
+test("reused recipe rows show the product, clear stale art and never scan a tooltip", function()
+    local ui, list = KH.UI, KH.UI.collections.recipes
+    local items, tooltips, view, provider, page = C_Item, C_TooltipInfo, KH.settings.view, list.provider, list.page
+    local oldLocale = KH.Locale.Current()
+    C_Item = {GetItemIconByID = function(id) if id == 4592 then return 14592 end end}
+    C_TooltipInfo = {GetItemByID = function() error("tooltip scan in collection list") end}
+    local entry = {id=7753, recipe={output=4592}, name="Longjaw Mud Snapper", status="missing"}
+    list.provider = {List = function() return {entry}, {ready=true, owned=0, target=1} end}
+    KH.settings.view, list.page = "recipes", 1
+    local row = list.rows[1]
+    for _, locale in ipairs({"plPL", "enUS"}) do
+        KH.Locale.Set(locale)
+        entry.recipe.output = 4592
+        ui.RenderCollections()
+        eq(row.itemIcon.texture, 14592)
+        local status, count = row.icon.uv[1], #widgets
+        entry.recipe.output = 733
+        ui.RenderCollections()
+        eq(row.itemIcon.texture, KH.Skin.CollectionIcon("recipes"))
+        eq(row.icon.uv[1], status)
+        eq(#widgets, count)
+    end
+    C_Item = {GetItemInfoInstant = function(id) return id, nil, nil, nil, id+1 end}
+    eq(KH.Skin.CollectionIcon("books", {book={item=42}}), 43)
+    eq(KH.Skin.CollectionIcon("toys", {item=87}), 88)
+    eq(KH.Skin.CollectionIcon("mounts", {item=87, icon=99}), 99)
+    C_Item, C_TooltipInfo, KH.settings.view, list.provider, list.page = items, tooltips, view, provider, page
+    KH.Locale.Set(oldLocale)
+end)
+
+test("zone selector and picker have one matching strip without a second square edge", function()
+    local ui = KH.UI
+    local picker = ui.picker
+    local controls = {ui.zone, picker.follow}
+    eq(#picker.rows, 10)
+    for _, row in ipairs(picker.rows) do
+        controls[#controls+1] = row
+        local icon, caption, percent = bounds(row.icon, row), bounds(row.caption, row), bounds(row.percent, row)
+        assert(icon.x + icon.w < caption.x and caption.x + caption.w < percent.x)
+        assert(percent.x + percent.w <= row.width - 10)
+    end
+    for _, control in ipairs(controls) do
+        local count, background, hover = 0
+        for _, w in ipairs(widgets) do
+            if w.parent == control and w.kind == "Texture" then
+                if w.layer == "BACKGROUND" then count, background = count + 1, w end
+                if w.layer == "HIGHLIGHT" then hover = w end
+            end
+        end
+        eq(count, 1)
+        assert(background.texture:find("Category-Background", 1, true))
+        eq(hover.texture, background.texture)
+        for i = 1, 4 do eq(hover.uv[i], background.uv[i]) end
+    end
+    local title, arrow = bounds(ui.zone.caption, ui.zone), bounds(ui.zone.arrow, ui.zone)
+    assert(title.x + title.w < arrow.x and arrow.x + arrow.w < ui.zone.width)
+    assert(bounds(picker.rows[10], picker).y + picker.rows[10].height < bounds(picker.prev, picker).y)
+end)
+
+test("picker refreshes percentages and hides stale results while filtering and paging", function()
+    local ui, f = KH.UI, KH.UI.picker
+    local savedList, savedSummary, savedPage, savedQuery = f.list, ui.overallSummary, f.page, f.query
+    local savedSearch, savedLocale = f.search:GetText(), KH.Locale.Current()
+    local function search(text)
+        f.search:SetText(text)
+        f.search.scripts.OnTextChanged(f.search, true)
+    end
+    f.list = {}
+    local zones = {}
+    for i = 1, 11 do
+        f.list[i] = {id=2000+i, name="Zone "..i}
+        zones[i] = {zoneID=2000+i, category="world", percent=i*9}
+    end
+    zones[1].percent, zones[2].percent, zones[11].unknown = 100, 0, 1
+    ui.overallSummary = {zones=zones}
+    for _, locale in ipairs({"plPL", "enUS"}) do
+        KH.Locale.Set(locale)
+        search("")
+        assert(f.searchHint:IsShown() and not f.empty:IsShown())
+        eq(f.rows[1].percent.text, "100%"); eq(f.rows[2].percent.text, "0%")
+        f.next.scripts.OnClick()
+        eq(f.rows[1].zoneID, 2011); eq(f.rows[1].percent.text, "")
+        assert(not f.rows[2]:IsShown())
+        search("ZONE 5")
+        eq(f.page, 1); eq(f.rows[1].percent.text, "45%")
+        search("2003")
+        eq(f.rows[1].zoneID, 2003)
+        search("not-a-zone")
+        assert(not f.searchHint:IsShown() and f.empty:IsShown() and not f.rows[1]:IsShown())
+    end
+    f.list, ui.overallSummary, f.page, f.query = savedList, savedSummary, savedPage, savedQuery
+    f.search:SetText(savedSearch)
+    KH.Locale.Set(savedLocale)
+    ui.RenderZones()
+end)
+
+test("an already visible header replaces its login fallback when the player enters the world", function()
+    local oldPortrait, oldExists, oldClass = SetPortraitTexture, UnitExists, UnitClass
+    local ready, updates = false, 0
+    UnitExists = function(unit) eq(unit, "player"); return ready end
+    UnitClass = function() return "Paladin", "PALADIN" end
+    SetPortraitTexture = function(texture, unit)
+        eq(unit, "player"); updates = updates + 1; texture:SetTexture("player"..updates)
+    end
+    local frame = CreateFrame("Frame", nil, UIParent)
+    local face = KH.Skin.PlayerPortrait(frame, 0, 0, 42)
+    assert(face:GetTexture():find("PALADIN", 1, true))
+    assert(frame.events.PLAYER_ENTERING_WORLD)
+    eq(frame.unitFilters.UNIT_PORTRAIT_UPDATE, "player")
+    ready = true
+    frame.scripts.OnEvent(frame, "PLAYER_ENTERING_WORLD")
+    eq(face:GetTexture(), "player1")
+    frame.scripts.OnEvent(frame, "UNIT_PORTRAIT_UPDATE", "target")
+    eq(updates, 1)
+    frame.scripts.OnEvent(frame, "UNIT_PORTRAIT_UPDATE", "player")
+    eq(face:GetTexture(), "player2")
+    frame.scripts.OnShow(frame)
+    eq(face:GetTexture(), "player3")
+    SetPortraitTexture, UnitExists, UnitClass = oldPortrait, oldExists, oldClass
 end)
 
 print(string.format("PASS: %d checks (Lua %s)",count,_VERSION))
