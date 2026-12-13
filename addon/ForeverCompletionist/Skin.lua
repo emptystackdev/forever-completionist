@@ -91,6 +91,7 @@ local function blend(parent, layer, direction, first, last, sublevel)
 end
 
 local collectionIcons = {
+    rares = "Ability_Hunter_SniperShot",
     exploration = "INV_Misc_Map_01",
     books = "INV_Misc_Book_09", companions = "INV_Box_PetCarrier_01", mounts = "Ability_Mount_RidingHorse",
     toys = "INV_Misc_Toy_02", recipes = "INV_Misc_Food_15", tabards = "INV_Shirt_GuildTabard_01", keys = "INV_Misc_Key_14",
@@ -362,6 +363,25 @@ function Skin.CardAction(row)
     rule:SetPoint("BOTTOMLEFT")
     rule:SetPoint("BOTTOMRIGHT")
     rule:SetHeight(1)
+end
+
+-- Decorative only. Keep the spare cell out of selection, progress and alerts.
+function Skin.CollectionPlaceholder(parent, left, gap, menu)
+    local tile = CreateFrame("Frame", nil, parent)
+    tile:SetPoint("TOPLEFT", left, "TOPRIGHT", gap, 0)
+    tile:SetSize(left:GetWidth(), left:GetHeight())
+    if menu then Skin.Field(tile) else Skin.CardAction(tile) end
+    local icon = Skin.FramedIcon(tile, menu and 2 or 3, menu and -2 or -1, menu and 40 or 30)
+    icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
+    icon:SetTexCoord(.07, .93, .07, .93)
+    icon:SetVertexColor(.58, .54, .48)
+    local caption = tile:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    caption:SetPoint("LEFT", menu and 44 or 40, 0)
+    caption:SetFont(Skin.FontPath(), menu and 12 or 13, "")
+    Skin.Label(caption, "GameFontDisableSmall")
+    caption:SetText(KH.Locale.Text("collections.soon"))
+    tile.caption = caption
+    return tile
 end
 
 function Skin.SectionAccent(frame)

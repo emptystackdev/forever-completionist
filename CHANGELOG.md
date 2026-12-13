@@ -1,5 +1,23 @@
 # Forever Completionist
 
+## 0.27.0
+
+### English
+
+- **Rares.** Open Collections → Rares or type `/fc rares`. Search by zone, name or NPC ID and filter out completed entries. The Questie data we tested covers 418 Alliance and 432 Horde targets across 57 zones and instances. Counts depend on your faction and Questie version.
+- **Where to look.** Each rare has a card with a 3D preview, level and possible locations. Long patrols show several search areas. Dungeon markers lead to the entrance when its position is known.
+- **Kill history.** Solo and group kills count for the current character. Green means confirmed, blue shows an optional RareScanner account record, yellow means seen alive and grey means no record. Only green entries count. Forever Dungeon Journal can confirm some earlier dungeon kills. You can mark earlier kills by hand and undo those marks.
+- **Chronicle and zone checklist.** Track rares separately from quests and exploration. Finishing a zone’s rare list can trigger a completion alert. Zone artwork and dungeon portraits make the list easier to scan. The collection picker and Character sheet use equal-width tiles.
+- **Library books.** Map and minimap icons now default to All. Change them in Settings → Book icons on the map. We kept your previous explicit choices. The compact list fits 13 books per page.
+
+### Polski
+
+- **Rzadkie moby.** Otwórz Kolekcje → Rzadkie moby albo wpisz `/fc rzadkie`. Szukaj po strefie, nazwie lub ID i włącz filtr brakujących. W sprawdzonej wersji Questie lista obejmuje 418 celów dla Przymierza i 432 dla Hordy w 57 strefach i instancjach. Liczby zależą od frakcji i wersji bazy Questie.
+- **Gdzie szukać.** Karta moba pokazuje model 3D, poziom i pinezki. Przy dłuższych patrolach zobaczysz kilka rejonów poszukiwań. W przypadku dungeonów pinezka prowadzi do wejścia, jeśli znamy jego położenie.
+- **Historia postaci.** Liczą się zabójstwa solo i w grupie. Zielony oznacza potwierdzone pokonanie moba, niebieski wpis z konta w opcjonalnym RareScannerze, żółty spotkanie z żywym mobem, a szary brak danych. Do postępu wliczamy tylko zielone wpisy. Forever Dungeon Journal może potwierdzić część dawnych zabójstw w dungeonach. Wcześniejsze zabójstwa możesz też oznaczyć ręcznie i cofnąć własne oznaczenia.
+- **Kronika i „Co zostało?”** Rzadkie moby mają osobny licznik i powiadomienie za ukończenie strefy. Na liście zobaczysz ikony krain i portrety bossów. Kafelki w menu kolekcji i na karcie postaci mają teraz równą szerokość.
+- **Książki.** Domyślnie na mapie i minimapie widać wszystkie książki. Zmienisz to w Ustawieniach → Ikony książek na mapie. Zachowaliśmy wcześniejsze ręczne wybory. Na jednej stronie małego panelu mieści się teraz 13 książek.
+
 ## 0.26.0
 
 ### English

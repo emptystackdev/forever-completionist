@@ -754,6 +754,7 @@ assert(loadfile(ADDON_PATH.."Chronicle.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."AchievementAlbum.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."ExplorationData.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Explorer.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."Rares.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."LegacyExploration.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Celebrations.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Main.lua"))("ForeverCompletionist",KH)
@@ -1863,10 +1864,14 @@ test("header shortcut, collection picker, and book controls fit without overlap"
     local oldView = KH.settings.view
     ui.ShowView("books")
     local groups = {{ui.currentZone, ui.bugReport, ui.settingsButton}, ui.viewTabs,
-        {ui.collectionNav}, ui.bookMapTabs, ui.bookTabs}
+        {ui.collectionNav}, ui.bookTabs}
     local nav = bounds(ui.collectionNav, ui.frame)
     assert(nav.y > bounds(ui.viewTabs[1], ui.frame).y + ui.viewTabs[1].height)
-    assert(nav.y + nav.h < bounds(ui.bookMapTabs[1], ui.frame).y)
+    eq(ui.bookMapTabs,nil)
+    assert(nav.y + nav.h < bounds(ui.bookTabs[1], ui.frame).y)
+    eq(#ui.bookRows,13)
+    local last = bounds(ui.bookRows[13], ui.frame)
+    assert(last.y + last.h < bounds(ui.bookNext, ui.frame).y)
     local questSearch = bounds(ui.globalSearch, ui.frame)
     eq(ui.globalSearchHint:GetPoint(), "CENTER")
     eq(ui.globalSearchHint.justifyH, "CENTER")
@@ -1914,7 +1919,7 @@ test("full navigation and filter captions fit in English and Polish", function()
         local instance, login = freshSession({})
         login("PLAYER_LOGIN")
         local ui = instance.UI
-        for _, group in ipairs({ui.viewTabs, ui.overviewTabs, ui.tabs, ui.questTabs, ui.bookMapTabs, ui.bookTabs,
+        for _, group in ipairs({ui.viewTabs, ui.overviewTabs, ui.tabs, ui.questTabs, ui.bookTabs,
             ui.collections.mounts.scopeTabs, ui.collections.companions.scopeTabs, ui.collections.toys.scopeTabs}) do
             local edge = 0
             for _, tab in ipairs(group) do
@@ -2684,7 +2689,10 @@ test("books command opens list, then a localized book card with waypoint actions
     eq(ui.bookFilter, "missing")
     ui.bookNext.scripts.OnClick()
     eq(ui.bookPage, 2)
-    ui.bookMapTabs[2].scripts.OnClick()
+    ui.ToggleSettings()
+    ui.settingsPanel.bookMapTabs[2].scripts.OnClick()
+    ui.ToggleSettings()
+    eq(ui.bookPage,2)
     eq(KH.settings.bookMapMode, "missing")
     local first = ui.bookRows[1]
     first.scripts.OnClick(first)
@@ -2710,7 +2718,9 @@ test("books command opens list, then a localized book card with waypoint actions
     ui.bookSearch:SetText("")
     ui.bookSearch.scripts.OnTextChanged(ui.bookSearch, true)
     eq(ui.bookSearchHint.shown, true);eq(ui.bookRows[1].shown, true)
-    ui.bookMapTabs[1].scripts.OnClick()
+    ui.ToggleSettings()
+    ui.settingsPanel.bookMapTabs[1].scripts.OnClick()
+    ui.ToggleSettings()
     eq(KH.settings.bookMapMode, false)
 
     local target
@@ -2859,7 +2869,7 @@ test("world map pins follow missing books, ignore disputed coordinates and respe
     end}
     C_QuestLog.IsQuestFlaggedCompleted = function() return false end
     mapID = 1446
-    local instance, send = freshSession({})
+    local instance, send = freshSession({bookMapMode="missing", bookMapModeChosen=true})
     send("PLAYER_LOGIN")
 
     local function hasTidesagesPin()
@@ -2895,7 +2905,8 @@ test("world map pins follow missing books, ignore disputed coordinates and respe
     eq(hasTidesagesPin(), false)
     eq(card.meta.text, instance.Locale.Text("books.status.delivered"))
     eq(offset, 60)
-    instance.UI.bookMapTabs[3].scripts.OnClick()
+    instance.UI.ToggleSettings()
+    instance.UI.settingsPanel.bookMapTabs[3].scripts.OnClick()
     eq(hasTidesagesPin(), true)
     drain()
     KronikaHordySettings = savedSettings
@@ -3780,7 +3791,7 @@ test("first run offers languages without Questie and saves a shared selection", 
     local instance, send = freshSession(nil)
     send("PLAYER_LOGIN")
     eq(instance.Locale.Current(), "enUS")
-    eq(instance.settings.bookMapMode, "missing")
+    eq(instance.settings.bookMapMode, "all")
     eq(instance.UI.viewTabs[2].caption.text, "Progress")
     assert(instance.UI.zoneError:find("Enable Questie and QuestieDB", 1, true))
     eq(instance.UI.questCard.TitleText.text, "Language")
@@ -3806,6 +3817,15 @@ test("the settings cog uses saved preferences and keeps scale and language contr
         eq(panel.ultra:GetChecked(), true)
         eq(panel.dungeon:GetChecked(), false)
         eq(panel.scaleValue.text, "85%")
+        local right = 0
+        for i, tab in ipairs(panel.bookMapTabs) do
+            local box = bounds(tab, panel)
+            assert(box.x >= right and box.y + box.h < panel.height)
+            assert(box.w >= tab.caption:GetUnboundedStringWidth())
+            eq(tab.selected:IsShown(),i==3)
+            right = box.x + box.w
+        end
+        assert(right < panel.width)
         assert(bounds(panel.language, panel).y + panel.language.height <= panel.height)
         panel.scaleUp.scripts.OnClick()
         eq(addon.settings.scale, .9)
@@ -3839,32 +3859,29 @@ test("the settings cog uses saved preferences and keeps scale and language contr
     KronikaAzerothPreferences, KronikaHordySettings = savedPrefs, savedSettings
 end)
 
-test("book map defaults to missing on upgrade and saves explicit choices", function()
+test("book map defaults to all on upgrade and Settings remembers explicit choices per character", function()
     local savedSettings, savedInitializer = KronikaHordySettings, ForeverCompletionistInitializeLibraryBookPin
-    local config = {view = "books", bookMapMode = "all"}
-    local instance, login = freshSession(config)
-    login("PLAYER_LOGIN")
-    eq(config.bookMapMode, "missing")
-    eq(instance.UI.bookMapTabs[2].selected:IsShown(), true)
-
-    instance.UI.bookMapTabs[3].scripts.OnClick()
-    instance, login = freshSession(config)
-    login("PLAYER_LOGIN")
-    eq(config.bookMapMode, "all")
-    eq(instance.UI.bookMapTabs[3].selected:IsShown(), true)
-
-    instance.UI.bookMapTabs[1].scripts.OnClick()
-    eq(config.bookMapMode, false)
-    instance, login = freshSession(config)
-    login("PLAYER_LOGIN")
-    eq(config.bookMapMode, false)
-    eq(instance.UI.bookMapTabs[1].selected:IsShown(), true)
-
-    instance.UI.bookMapTabs[2].scripts.OnClick()
-    instance, login = freshSession(config)
-    login("PLAYER_LOGIN")
-    eq(config.bookMapMode, "missing")
-    eq(instance.UI.bookMapTabs[2].selected:IsShown(), true)
+    local function open(config, expected, index)
+        local instance, login = freshSession(config)
+        login("PLAYER_LOGIN")
+        eq(config.bookMapMode, expected)
+        instance.UI.ToggleSettings()
+        local tabs = instance.UI.settingsPanel.bookMapTabs
+        eq(tabs[index].selected:IsShown(),true)
+        return tabs
+    end
+    local config = {view="zone", bookMapMode="missing"}
+    local tabs = open(config,"all",3)
+    tabs[1].scripts.OnClick()
+    eq(tabs[1].selected:IsShown(),true)
+    tabs = open(config,false,1)
+    tabs[2].scripts.OnClick()
+    tabs = open(config,"missing",2)
+    open({view="books"},"all",3)
+    tabs = open(config,"missing",2)
+    tabs[3].scripts.OnClick()
+    open(config,"all",3)
+    open({bookMapMode=false},false,1)
     drain()
     KronikaHordySettings, ForeverCompletionistInitializeLibraryBookPin = savedSettings, savedInitializer
 end)
@@ -5371,7 +5388,7 @@ test("compact frames and collection meters use Chronicle artwork with a marker o
     local ui, skin = KH.UI, KH.Skin
     local meters = {ui.bar, ui.overallBar, ui.collectionNav.bar}
     for _, tile in ipairs(ui.collectionMenu.tiles) do meters[#meters+1] = tile.bar end
-    eq(#meters, 11)
+    eq(#meters, 12)
     for _, frame in ipairs({ui.frame, ui.picker, ui.questCard, ui.textWindow}) do
         eq(frame.wood.backdrop.edgeFile, ui.chronicle.wood.backdrop.edgeFile)
     end
@@ -5395,9 +5412,9 @@ end)
 test("collection icons, both lines of text and status stay separate on every compact row", function()
     local lists = {KH.UI.bookRows}
     for _, list in pairs(KH.UI.collections) do lists[#lists+1] = list.rows end
-    eq(#lists, 8)
+    eq(#lists, 9)
     for _, rows in ipairs(lists) do
-        eq(#rows, 12)
+        eq(#rows, rows == KH.UI.bookRows and 13 or 12)
         for _, row in ipairs(rows) do
             local item, status = bounds(row.itemIcon, row), bounds(row.icon, row)
             assert(item.y >= 0 and item.y + item.h <= row.height)
@@ -5850,7 +5867,15 @@ test("collection picker fits both languages, remembers a character's choice and 
         nav.scripts.OnClick()
         eq(search.focus, false)
         eq(nav.up.shown, true)
-        eq(#menu.tiles, 8)
+        eq(#menu.tiles, 9)
+        local rare = bounds(menu.tiles[9],menu)
+        local soon = bounds(menu.placeholder,menu)
+        eq(rare.w,menu.tiles[1].width)
+        eq(soon.w,rare.w);eq(soon.h,rare.h);eq(soon.y,rare.y)
+        eq(soon.x,bounds(menu.tiles[2],menu).x)
+        eq(menu.placeholder.kind,"Frame")
+        eq(menu.placeholder.caption.text,locale=="plPL" and "Wkrótce" or "Coming soon")
+        assert(not menu.placeholder.scripts.OnClick and not menu.placeholder.bar)
         eq(menu.tiles[8].nameLabel.text, locale == "plPL" and "Eksploracja" or "Exploration")
         assert(menu.tiles[7].count.text:find("/10$", 1))
         local popup = bounds(menu, ui.frame)
@@ -6327,5 +6352,249 @@ test("Shadow Hold has a separate entrance pin, keeps objective markers and follo
     data[5165],addon.Adapter.UiMap,C_QuestLog.GetQuestObjectives,qdb.QueryObjectSingle=nil,oldMap,oldObjectives,oldQuery
     KronikaAzerothPreferences, KronikaHordySettings = prefs, settings
 end)
+
+do
+    local function withRares(testFn)
+        local oldLevel = UnitLevel
+        UnitLevel = function() return 56 end
+        local oldIDs, oldQuery, oldFaction, oldTime = qdb.NPCPointers, qdb.QueryNPCSingle, UnitFactionGroup, time
+        local oldScanner, oldJournal = RareScannerDB, ForeverDungeonJournalCharacterDB
+        local oldGuid, oldDead, oldSecret, oldInfo = UnitGUID, UnitIsDead, issecretvalue, C_CreatureInfo
+        local prefs, settings = KronikaAzerothPreferences, KronikaHordySettings
+        KronikaAzerothPreferences = {locale = "enUS", ultraCompletionist = false}
+        local records = {
+            [5829]={name="Snort the Heckler",zoneID=17,rank=4,minLevel=17,maxLevel=17,
+                spawns={[17]={{-1,-1},{41,23},{41.3,23.5},{112,62}},[14]={{10,22}}},
+                waypoints={[17]={{{42,23},{55,17}}}}},
+            [5841]={name="Rocklance",zoneID=17,rank=2},
+            [5826]={name="Geolord Mottle",zoneID=14,rank=4},
+            [6489]={name="Ironspine",zoneID=796,rank=2,spawns={[796]={{-1,-1}}}},
+            [247032]={name="Lyn the Ignored",zoneID=36,rank=2,spawns={[36]={{21,68}}}},
+            [123]={name="Not rare",zoneID=17,rank=1},
+            [124]={name="No zone",rank=2},
+            [125]={name="Ally",zoneID=17,rank=4,friendlyToFaction="H"},
+        }
+        qdb.NPCPointers = {}
+        for id in pairs(records) do qdb.NPCPointers[id] = true end
+        qdb.QueryNPCSingle = function(id, key) return records[id] and records[id][key] end
+        UnitFactionGroup = function() return "Horde" end
+        time = function() return 12345 end
+        C_CreatureInfo, RareScannerDB, ForeverDungeonJournalCharacterDB = nil, nil, nil
+        local function start(saved)
+            local addon, send = freshSession(saved or {view="rares"})
+            send("PLAYER_LOGIN")
+            drain()
+            return addon, send
+        end
+        testFn(start, records)
+        drain()
+        qdb.NPCPointers, qdb.QueryNPCSingle, UnitFactionGroup, time = oldIDs, oldQuery, oldFaction, oldTime
+        UnitLevel = oldLevel
+        RareScannerDB, ForeverDungeonJournalCharacterDB = oldScanner, oldJournal
+        UnitGUID, UnitIsDead, issecretvalue, C_CreatureInfo = oldGuid, oldDead, oldSecret, oldInfo
+        KronikaAzerothPreferences, KronikaHordySettings = prefs, settings
+    end
+
+    test("rares count only per-character evidence and import confirmed dungeon runs, never sightings",function()
+        withRares(function(start)
+            RareScannerDB = {global={npc_counters={[5829]=3,[6489]=1,[123]=9}},char={Mira={rares_killed={[5841]=-1}}}}
+            ForeverDungeonJournalCharacterDB = {runLog={runs={
+                {dungeon="City of Dalaran",kills={{r=1,b="Lyn the Ignored",m="Lyn the Ignored",t=910}}},
+                {dungeon="Scarlet Monastery: Graveyard",kills={{r=1,b="Ironspine",m="Ironspine",t=900}}},
+                {rareSeen={Rocklance=812},dungeon="The Barrens",kills={{m="Rocklance",t=812}}},
+            }}}
+            local addon = start()
+            local rares = addon.Rares
+            local rows, counts = rares.List(nil,false,"",true)
+            eq(#rows,4); eq(counts.owned,2); eq(counts.target,5);eq(counts.complete,2)
+            eq(rows[1].id,17);eq(rows[1].total,2)
+            local list = rares.List(nil,true,"#5829")
+            eq(#list,1);eq(#list[1].mobs,1);eq(list[1].mobs[1].status,"account")
+            eq(rares.Zone(796).mobs[1].value,900)
+            eq(rares.Zone(16544).mobs[1].status,"journal")
+            local spots, dungeon = rares.Points(rares.Zone(16544).mobs[1].rare)
+            eq(dungeon,true);eq(spots[1].x,8.5)
+            eq(addon.Celebrations.frame,nil)
+            local saved = addon.settings
+            ForeverDungeonJournalCharacterDB=nil
+            local alt = start()
+            eq(alt.Rares.Zone(796).done,0)
+            local reload = start(saved)
+            eq(reload.Rares.Zone(796).done,1)
+            eq(RareScannerDB.global.npc_counters[5829],3)
+        end)
+    end)
+
+    test("rare kills use group credit, ignore nearby deaths and secrets, and refresh after combat",function()
+        withRares(function(start)
+            local addon, send = start()
+            local guid="Creature-0-1-2-3-5826-ABC"
+            UnitGUID=function() return guid end
+            UnitIsDead=function() return true end
+            send("PLAYER_TARGET_CHANGED")
+            send("UNIT_DIED",guid)
+            eq(addon.Rares.Zone(14).mobs[1].status,"unknown")
+            UnitIsDead=function() return false end
+            send("NAME_PLATE_UNIT_ADDED","nameplate1")
+            eq(addon.Rares.Zone(14).mobs[1].status,"seen")
+            issecretvalue=function(x) return x=="hidden" end
+            send("PARTY_KILL","player","hidden")
+            send("PARTY_KILL","player","Pet-0-1-2-3-5826-ABC")
+            send("PARTY_KILL","player","Creature-0-1-2-3-123-ABC")
+            eq(addon.Rares.Zone(14).done,0)
+            eq(addon.settings.rareHistory[123],nil)
+            inCombat=true
+            send("PARTY_KILL","player",guid)
+            send("PARTY_KILL","player",guid)
+            eq(addon.Rares.Zone(14).done,1)
+            eq(addon.Celebrations.frame,nil)
+            inCombat=false
+            send("PLAYER_REGEN_ENABLED");drain()
+            assert(addon.Celebrations.frame:IsShown())
+            addon.Rares.Manual(5826)
+            eq(addon.Rares.Zone(14).mobs[1].status,"kill")
+            eq(#addon.Rares.List(nil,true,"Durotar"),0)
+        end)
+    end)
+
+    test("rare catalog normalizes dungeon aliases, samples long paths and ignores conflicting journal entries",function()
+        withRares(function(start, records)
+            local function add(id, name, area)
+                qdb.NPCPointers[id] = true
+                records[id] = {name=name,zoneID=area,rank=2}
+            end
+            add(8923,"Panzor the Invincible",1585)
+            add(9046,"Scarshield Quartermaster",10074)
+            add(6228,"Dark Iron Ambassador",721)
+            add(333,"Ironspine",796)
+            local path = {}
+            for i=1,90 do path[i] = {i,30} end
+            records[5841].waypoints = {[17]={path}}
+            ForeverDungeonJournalCharacterDB = {runLog={runs={
+                {dungeon="Scarlet Monastery",kills={{r=1,b="Ironspine",m="Ironspine",t=901}}},
+                {dungeon="Unknown",kills={{r=1,n=247032,b="Lyn the Ignored",t=910}}},
+                {dungeon="Blackrock Depths",kills={{r=1,n=8923,b="Panzor the Invincible",t=926}}},
+            }}}
+            local rares = start().Rares
+            eq(rares.Zone(1585).id,1584)
+            eq(rares.Zone(1584).done,1)
+            eq(rares.Zone(721).id,133)
+            eq(rares.Zone(10074),nil)
+            eq(rares.Zone(796).done,0)
+            eq(rares.Zone(16544).done,0)
+            local list = rares.List(nil,false,"#5841")
+            local pts, dungeon, patrol = rares.Points(list[1].mobs[1].rare)
+            eq(patrol,true);eq(dungeon,false)
+            eq(#pts,6);eq(pts[1].x,1);eq(pts[2].x,90)
+        end)
+    end)
+
+    test("rare list and Chronicle update artwork when a row changes from a dungeon to a zone and back",function()
+        withRares(function(start)
+            local oldInfo, oldPortrait = GetAchievementInfo, SetPortraitTextureFromCreatureDisplayID
+            local function zoneInfo(id) return nil,nil,nil,nil,nil,nil,nil,nil,nil,10000+id end
+            GetAchievementInfo = zoneInfo
+            SetPortraitTextureFromCreatureDisplayID = function(icon,display) icon:SetTexture(display) end
+            local addon = start({view="rares",chronicleView="album",visible=true})
+            local ui, list = addon.UI, addon.UI.collections.rares
+            local function search(query, expected)
+                list.search:SetText(query)
+                list.search.scripts.OnTextChanged(list.search,true)
+                eq(list.rows[1].itemIcon.texture,expected)
+            end
+            search("Ironspine",2043)
+            search("Snort",10750)
+            eq(list.rows[1].itemIcon.portraitDisplay,nil)
+            search("Ironspine",2043)
+            search("Durotar",10728)
+            GetAchievementInfo = nil
+            search("Snort",addon.Skin.CollectionIcon("exploration"))
+            SetPortraitTextureFromCreatureDisplayID = nil
+            search("Ironspine","Interface\\Icons\\INV_Misc_Key_10")
+            GetAchievementInfo,SetPortraitTextureFromCreatureDisplayID = zoneInfo,oldPortrait
+            ui.OpenChronicle()
+            local host=ui.chronicle
+            host.album.tabs.collections.scripts.OnClick()
+            host.album.collection="rares"
+            addon.AchievementAlbum.Render(host)
+            local checked = 0
+            for _,row in ipairs(host.album.rows) do
+                if row.goal and row.goal.id==17 then eq(row.icon.texture,10750);checked=checked+1 end
+                if row.goal and row.goal.id==14 then eq(row.icon.texture,10728);checked=checked+1 end
+            end
+            eq(checked,2)
+            GetAchievementInfo = oldInfo
+        end)
+    end)
+
+    test("rare zone, model, patrol pins, undo and Chronicle back navigation work without optional addons",function()
+        withRares(function(start)
+            local addon, send = start({view="zone"})
+            local ui, rares = addon.UI, addon.Rares
+            local questTotal = ui.summary.total
+            SlashCmdList.FOREVERCOMPLETIONIST("rares")
+            eq(addon.settings.view,"rares")
+            local list = ui.collections.rares
+            list.search:SetText("snort")
+            list.search.scripts.OnTextChanged(list.search,true)
+            eq(list.rows[1].entry.id,17)
+            list.rows[1].scripts.OnClick(list.rows[1])
+            local card = ui.questCard
+            assert(card.copyText:find("Snort",1,true) and not card.copyText:find("Rocklance",1,true))
+            card.actions[1].action()
+            eq(card.collectionPreview.model.creatureID,5829)
+            local pin
+            addon.Compendium.OpenMap=function(points) pin=points[1]; return true end
+            card.actions[2].action()
+            eq(pin.x,55);eq(pin.map,1413)
+            card.actions[3].action()
+            eq(rares.Zone(17).done,1);eq(card.collection.entry.status,"manual")
+            card.actions[3].action()
+            eq(rares.Zone(17).done,0)
+            card.previous()
+            eq(card.collection.entry.id,17)
+            eq(card.collectionPreview:IsShown(),false)
+            card:Hide()
+            ui.OpenZoneChecklist(ui.summary)
+            assert(card.copyText:find("Rares",1,true))
+            eq(ui.summary.total,questTotal)
+            card:Hide()
+            ui.OpenChronicle()
+            local host=ui.chronicle
+            eq(host.collections.rares.total,5)
+            local left = bounds(host.collections.rares,host)
+            local right = bounds(host.collectionPlaceholder,host)
+            eq(left.w,host.collections.books.width)
+            eq(right.x,bounds(host.collections.exploration,host).x)
+            eq(right.y,left.y);eq(right.w,left.w);eq(right.h,left.h)
+            assert(right.y + right.h <= host.height)
+            eq(host.collectionPlaceholder.caption.text,"Coming soon")
+            eq(host.collectionPlaceholder.kind,"Frame")
+            local album=host.album
+            album.tabs.collections.scripts.OnClick()
+            local function openMatching(test)
+                for _,row in ipairs(album.rows) do
+                    if row.goal and test(row.goal) then
+                        row.scripts.OnClick(row)
+                        row.action.scripts.OnClick(row.action)
+                        return
+                    end
+                end
+                error("No matching Chronicle goal")
+            end
+            openMatching(function(goal) return goal.id=="rares" end)
+            eq(album.collection,"rares")
+            openMatching(function(goal) return goal.id==17 and goal.total==2 end)
+            host.page.actions[1].action()
+            eq(host.page.collection.entry.name,"Rocklance")
+            assert(not card:IsShown())
+            host.pageBack.scripts.OnClick(host.pageBack)
+            eq(host.page.collection.entry.name,"The Barrens")
+            host.pageBack.scripts.OnClick(host.pageBack)
+            eq(album.collection,"rares")
+            assert(album:IsVisible())
+        end)
+    end)
+end
 
 print(string.format("PASS: %d checks (Lua %s)",count,_VERSION))

@@ -171,12 +171,14 @@ function Alerts.Collection(view, silent)
         done, total = counts.ready and counts.owned, counts.target
         title = L(view == "exploration" and "explore.title" or view == "recipes" and "recipes.cooking" or collection.locale .. ".tab")
         scope = tostring(paid) .. tostring(wide)
-        if view == "exploration" then
+        if view == "exploration" or view == "rares" then
+            scope = "character"
+            local prefix = view == "rares" and "rares" or "explore"
             for _, row in ipairs(rows) do
-                local key = "explore:" .. row.id
+                local key = prefix .. ":" .. row.id
                 local old = gained(key, row.status ~= "unknown" and row.done, row.total)
                 if old and row.done == row.total and not silent then
-                    announce(key, "explore.complete", row.name, Skin.CollectionIcon(view, row))
+                    announce(key, prefix .. ".complete", row.name, Skin.CollectionIcon(view, row))
                 end
             end
         end

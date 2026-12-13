@@ -160,7 +160,8 @@ jobs:
               gameVersions: [17053],
               relations: {projects: [
                 {slug: "questie", projectID: 334372, type: "requiredDependency"},
-                {slug: "questiedb", projectID: 1696795, type: "requiredDependency"}
+                {slug: "questiedb", projectID: 1696795, type: "requiredDependency"},
+                {slug: "rarescanner", projectID: 84208, type: "optionalDependency"}
               ]}
             }' > metadata.json
           curl --silent --show-error --fail-with-body --max-time 120 \

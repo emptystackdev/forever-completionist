@@ -5,7 +5,7 @@ KH.UI = UI
 UI.MIN_SCALE, UI.MAX_SCALE = .6, 1.5
 local Skin = KH.Skin
 local ROWS = 10
-local ZONE_QUEST_ROWS, GLOBAL_QUEST_ROWS, BOOK_ROWS = 8, 12, 12
+local ZONE_QUEST_ROWS, GLOBAL_QUEST_ROWS, BOOK_ROWS, COLLECTION_ROWS = 8, 12, 13, 12
 local QUEST_ROW_HEIGHT, QUEST_ROW_STEP = 35, 36
 local LIST_DETAIL_SIZE = 11
 local GLOBAL_QUEST_TOP, ZONE_QUEST_TOP, ZONE_DETAILS_TOP = 218, 84, 288
@@ -30,7 +30,7 @@ local views = {{"zone", "zone.label"}, {"overall", "overview.tab"}, {"quests", "
     {"collections", "collections.tab", "books"}, {"dungeons", "dungeon.list", "dungeon"}}
 local collectionViews = {{"books", "books.title"}, {"companions", "pets.tab"}, {"mounts", "mounts.tab"},
     {"toys", "toys.tab"}, {"recipes", "recipes.tab"}, {"tabards", "tabards.tab"}, {"keys", "keys.tab"},
-    {"exploration", "explore.title"}}
+    {"exploration", "explore.title"}, {"rares", "rares.tab"}}
 local viewLabel, collectionView = {}, {}
 for _, view in ipairs(views) do viewLabel[view[1]] = view[2] end
 for _, view in ipairs(collectionViews) do
@@ -403,6 +403,16 @@ local function setPortrait(texture, display)
 end
 
 UI.SetDungeonPortrait = setPortrait
+
+-- Rows are recycled when paging or filtering, including between instances and outdoor zones.
+function UI.SetZoneArt(texture, area, dungeon)
+    local route = dungeon and KH.DungeonRunStages[area]
+    if route and route.portrait and setPortrait(texture, route.portrait.display) then return end
+    texture.portraitDisplay = nil
+    texture:SetTexCoord(.07, .93, .07, .93)
+    local icon = not dungeon and KH.Explorer.IconForMap(KH.Adapter.UiMap(area))
+    texture:SetTexture(icon or (dungeon and "Interface\\Icons\\INV_Misc_Key_10" or Skin.CollectionIcon("exploration")))
+end
 
 local DUNGEON_ROWS = 10
 
@@ -1638,7 +1648,7 @@ local function showCollectionScene(preview, display, sceneID)
 end
 
 local function renderCollectionPreview(card, previewData)
-    if not previewData or not previewData.collection.provider.ModelInfo then
+    if not previewData or not previewData.entry or previewData.entry.rareZone or not previewData.collection.provider.ModelInfo then
         if card.collectionPreview then card.collectionPreview:Hide() end
         return 0
     end
@@ -2262,12 +2272,17 @@ function UI.RefreshSettings()
     f.scaleValue:SetText(string.format("%d%%", math.floor(KH.settings.scale * 100 + .5)))
     f.scaleDown:SetEnabled(KH.settings.scale > UI.MIN_SCALE)
     f.scaleUp:SetEnabled(KH.settings.scale < UI.MAX_SCALE)
+    for i, tab in ipairs(f.bookMapTabs) do
+        local selected = bookMapModes[i][1] == KH.settings.bookMapMode
+        tab:SetEnabled(not selected)
+        tab.selected:SetShown(selected)
+    end
 end
 
 local function createSettingsPanel()
     local f = Skin.Frame("ForeverCompletionistSettings", UI.frame, 51)
     Skin.JournalFrame(f, true)
-    f:SetSize(354, 332)
+    f:SetSize(354, 396)
     f:SetPoint("TOPRIGHT", UI.settingsButton, "BOTTOMRIGHT", 0, -6)
     f:SetFrameStrata("DIALOG")
     f:SetClampedToScreen(true)
@@ -2304,6 +2319,21 @@ local function createSettingsPanel()
     f.sound = preferenceCheck(f, L("celebrate.sound"), 24, -293, 280, function(enabled)
         KH.settings.alertSound = enabled
     end)
+
+    Skin.Divider(f, 26, -324, 302)
+    label(f, "GameFontNormal", 26, -334, 302):SetText(L("books.pins_heading"))
+    f.bookMapTabs = {}
+    for i, spec in ipairs(bookMapModes) do
+        local tab = button(f, L(spec[2]), 26, -355, 100, function()
+            KH.settings.bookMapMode = spec[1]
+            KH.settings.bookMapModeChosen = true
+            KH.Books.RefreshMap()
+            UI.RefreshSettings()
+        end, "tab", 12)
+        selectionMarker(tab)
+        f.bookMapTabs[i] = tab
+    end
+    fitTabRow(f.bookMapTabs, 26, -355, 302, 12)
 
     local language = label(f, "GameFontHighlightSmall", 26, -203, 162)
     language:SetText(L("settings.language"))
@@ -3997,6 +4027,9 @@ function UI.CreateCollectionMenu(parent)
             if KH.settings.view == self.view then menu:Hide() else UI.ShowView(self.view) end
         end)
     end
+    if #menu.tiles % 2 == 1 then
+        menu.placeholder = Skin.CollectionPlaceholder(menu, menu.tiles[#menu.tiles], gap, true)
+    end
     menu:SetScript("OnEvent", function(self)
         if self:IsShown() and not self:IsMouseOver() and not nav:IsMouseOver() then self:Hide() end
     end)
@@ -4026,35 +4059,19 @@ function UI.CreateBookList()
     local panel = UI.bookPanel
     UI.bookFilter, UI.bookPage = "all", 1
 
-    local heading = label(panel, "GameFontHighlightSmall", INSET, -181, 108)
-    heading:SetText(L("books.pins_heading"))
-    UI.bookMapTabs = {}
-    for i, spec in ipairs(bookMapModes) do
-        local b = button(panel, L(spec[2]), INSET + 109, -174, CONTENT_WIDTH - 109, function()
-            KH.settings.bookMapMode = spec[1]
-            KH.settings.bookMapModeChosen = true
-            KH.Books.RefreshMap()
-            UI.RenderBookList()
-        end, "tab", 12)
-        selectionMarker(b)
-        UI.bookMapTabs[i] = b
-    end
-    fitTabRow(UI.bookMapTabs, INSET + 109, -174, CONTENT_WIDTH - 109, 12)
-
-    Skin.Divider(panel, INSET, -208, CONTENT_WIDTH)
     UI.bookTabs = {}
     for i, spec in ipairs(bookFilters) do
-        local b = button(panel, L(spec[2]), INSET, -214, CONTENT_WIDTH, function()
+        local b = button(panel, L(spec[2]), INSET, -174, CONTENT_WIDTH, function()
             UI.bookFilter, UI.bookPage = spec[1], 1
             UI.RenderBookList()
         end, "tab", 13)
         selectionMarker(b)
         UI.bookTabs[i] = b
     end
-    fitTabRow(UI.bookTabs, INSET, -214, CONTENT_WIDTH, 12)
+    fitTabRow(UI.bookTabs, INSET, -174, CONTENT_WIDTH, 12)
 
     local searchHint = L("books.search")
-    UI.bookSearch = edit(panel, INSET + 6, -244, CONTENT_WIDTH - 12, searchHint, function()
+    UI.bookSearch = edit(panel, INSET + 6, -204, CONTENT_WIDTH - 12, searchHint, function()
         UI.bookPage = 1
         UI.RenderBookList()
     end)
@@ -4064,7 +4081,7 @@ function UI.CreateBookList()
 
     UI.bookRows = {}
     for i = 1, BOOK_ROWS do
-        UI.bookRows[i] = collectionRow(panel, -271 - (i - 1) * 33, "books", function(entry)
+        UI.bookRows[i] = collectionRow(panel, -234 - (i - 1) * 33, "books", function(entry)
             UI.bookSearch:ClearFocus()
             UI.OpenBook(entry.book)
         end, function(entry)
@@ -4072,7 +4089,7 @@ function UI.CreateBookList()
         end)
     end
 
-    UI.bookEmpty = label(panel, "GameFontHighlight", INSET, -281, CONTENT_WIDTH)
+    UI.bookEmpty = label(panel, "GameFontHighlight", INSET, -244, CONTENT_WIDTH)
     UI.bookPrev, UI.bookNext, UI.bookPages = mainPager(panel, PAGER_TOP, function()
         UI.bookPage = UI.bookPage - 1
         UI.RenderBookList()
@@ -4093,10 +4110,6 @@ function UI.RenderBookList()
     local rows, delivered, held, total = KH.Books.List(UI.bookFilter, map, query)
     UI.bookSearchHint:SetShown(query == "")
     collectionHeader(delivered, total, L("books.progress", delivered, total, held))
-    for i, b in ipairs(UI.bookMapTabs) do
-        local selected = bookMapModes[i][1] == KH.settings.bookMapMode
-        b:SetEnabled(not selected); b.selected:SetShown(selected)
-    end
     for i, b in ipairs(UI.bookTabs) do
         local selected = bookFilters[i][1] == UI.bookFilter
         b:SetEnabled(not selected); b.selected:SetShown(selected)
@@ -4138,6 +4151,7 @@ function UI.RefreshLibrary(changed)
 end
 
 local function collectionMeta(entry, includeSource)
+    if entry.rareZone or entry.rare then return KH.Rares.SourceText(entry) end
     if entry.exploration then return KH.Explorer.SourceText(entry) end
     if entry.key then return L("keys.location." .. entry.location) .. "  ·  " .. entry.zone end
     if entry.recipe then
@@ -4155,6 +4169,8 @@ local function collectionMeta(entry, includeSource)
 end
 
 local function openCollectionEntry(collection, entry, previous, host, selectedArea)
+    if entry.rareZone then return UI.OpenRareZone(entry, previous, host) end
+    if entry.rare then return UI.OpenRare(entry, previous, host) end
     if entry.exploration then return UI.OpenExploration(entry, previous, host) end
     local sections = {}
     local productIcon, productEffect, nextStep
@@ -4251,6 +4267,76 @@ end
 
 UI.OpenCollectionEntry = openCollectionEntry
 
+local rareIndicators = {
+    account = {"held", {.36, .70, 1}}, seen = {"available", {1, .73, .22}},
+    unknown = {"search", {.40, .37, .33}},
+}
+local rareDone = {"done", {.34, .68, .43}}
+
+function UI.OpenRareZone(entry, previous, host)
+    local rares = KH.Rares
+    local zone = rares.Zone(entry.id, entry.onlyMissing, entry.query)
+    if not zone then return end
+    local sections, missing, done = {}, {}, {}
+    local function back() UI.OpenRareZone(zone, previous, host) end
+    table.sort(zone.mobs, function(a, b)
+        if a.name ~= b.name then return a.name < b.name end
+        return a.id < b.id
+    end)
+    for _, row in ipairs(zone.mobs) do
+        local member = row
+        local dest = row.done and done or missing
+        local indicator = rareIndicators[row.status] or rareDone
+        dest[#dest + 1] = {
+            label = row.name,
+            visual = {icon = indicator[1], color = indicator[2],
+                detail = rares.Level(row.rare) .. "  ·  " .. rares.SourceText(row)},
+            run = function() UI.OpenRare(member, back, host) end,
+        }
+    end
+    if zone.done == zone.total then
+        addSection(sections, L("rares.complete"), zone.name, nil, {icon = "done"})
+    end
+    if #missing > 0 then addSection(sections, L("rares.remaining", #missing), nil, missing) end
+    if #done > 0 then addSection(sections, L("rares.earned", #done), nil, done) end
+    if #zone.mobs == 0 and zone.done ~= zone.total then
+        addSection(sections, L("rares.tab"), L("search.no_matches"))
+    end
+    local preview = {entry = zone, collection = UI.collections.rares}
+    showCard(zone.name, rares.SourceText(zone), sections, previous or function() UI.questCard:Hide() end,
+        nil, nil, preview, nil, {host = host, backLabel = L("album.back")})
+end
+
+function UI.OpenRare(entry, previous, host)
+    local rares, mob = KH.Rares, entry.rare
+    local sections, actions = {}, {}
+    local label = rares.SourceText(entry)
+    local description = L("rares.info." .. entry.status)
+    local indicator = rareIndicators[entry.status] or rareDone
+    addSection(sections, label, description, nil, {icon = indicator[1]})
+    local points, dungeon, patrol = rares.Points(mob)
+    for _, point in ipairs(points) do
+        local place = dungeon and L("rares.entrance") or L("rares.spot", #actions + 1)
+        local location = ("%s  ·  %.1f, %.1f"):format(place, point.x, point.y)
+        actions[#actions + 1] = waypointActions({point}, location, false, host)[1]
+    end
+    local hint = dungeon and L("rares.instance") or #points == 0 and L("rares.unmapped")
+        or patrol and L("rares.patrol") or L("rares.spawns")
+    addSection(sections, L("rares.find"), hint, actions)
+    if not entry.done or entry.status == "manual" then
+        local undo = entry.status == "manual"
+        addSection(sections, L("rares.history"), nil, {{
+            label = L(undo and "rares.undo" or "rares.mark"),
+            visual = {icon = undo and "active" or "done"},
+            run = function() rares.Manual(entry.id) end,
+        }})
+    end
+    entry.icon = Skin.CollectionIcon("rares")
+    local subtitle = KH.Adapter.ZoneName(mob.area) .. "  ·  " .. rares.Level(mob) .. "  ·  #" .. mob.id
+    showCard(mob.name, subtitle, sections, previous or function() UI.questCard:Hide() end, nil, nil,
+        {entry = entry, collection = UI.collections.rares}, nil, {host = host, backLabel = L("album.back")})
+end
+
 function UI.OpenExploration(entry, previous, host)
     local sections, missing, discovered, unmapped = {}, {}, {}, {}
     for _, place in ipairs(entry.places) do
@@ -4302,6 +4388,11 @@ function UI.OpenZoneChecklist(summary, selected)
     if zone then
         main[#main + 1] = metric(L("explore.title"), "zone", zone.done, zone.total,
             zone.status ~= "unknown", function() UI.OpenExploration(zone, back) end, zone.icon)
+    end
+    local rareZone = KH.Rares.Zone(area)
+    if rareZone then
+        main[#main + 1] = metric(L("rares.tab"), "search", rareZone.done, rareZone.total, true,
+            function() UI.OpenRareZone(rareZone, back) end, Skin.CollectionIcon("rares"))
     end
     local group
     for _, g in ipairs(KH.Explorer.LocalGroups(area)) do
@@ -4355,7 +4446,7 @@ local function createCollectionList(parent, view, locale, provider, paidPreferen
     collection.scopeTabs = {}
     local cooking = view == "recipes"
     local scopeLabels = cooking and {"recipes.all", "recipes.zone"} or {"collections.scope.faction", "collections.scope.account"}
-    local hasScope = view ~= "keys" and view ~= "exploration"
+    local hasScope = view ~= "keys" and view ~= "exploration" and view ~= "rares"
     if not hasScope then scopeLabels = {} end
     for index, key in ipairs(scopeLabels) do
         local tab = button(panel, L(key), INSET, -165, CONTENT_WIDTH, function()
@@ -4397,11 +4488,12 @@ local function createCollectionList(parent, view, locale, provider, paidPreferen
     collection.searchHint:SetWordWrap(false)
     collection.searchHint:SetText(searchHint)
 
-    for i = 1, BOOK_ROWS do
+    for i = 1, COLLECTION_ROWS do
         collection.rows[i] = collectionRow(panel, -273 - (i - 1) * 33, view, function(entry)
             collection.search:ClearFocus()
             openCollectionEntry(collection, entry)
         end, function(entry)
+            if entry.rareZone then return {collectionMeta(entry), L("rares.tip")} end
             if entry.exploration then return {collectionMeta(entry), L("explore.tip")} end
             return {collectionMeta(entry, true), provider.SourceText(entry)}
         end)
@@ -4427,6 +4519,7 @@ function UI.CreateCollectionLists(parent)
         keys = createCollectionList(parent, "keys", "keys", KH.DungeonKeys, nil, "onlyMissingKeys"),
         recipes = createCollectionList(parent, "recipes", "recipes", KH.Cooking, nil, "onlyMissingRecipes"),
         exploration = createCollectionList(parent, "exploration", "explore", KH.Explorer, nil, "onlyMissingExploration"),
+        rares = createCollectionList(parent, "rares", "rares", KH.Rares, nil, "onlyMissingRares"),
     }
 end
 
@@ -4462,6 +4555,10 @@ function UI.RenderCollections()
             caption = "|cff73cf73" .. L("recipes.zone_done", caption) .. "|r"
         end
         collection.sourceCount:SetText(caption)
+    elseif collection.view == "rares" then
+        detail = counts.ready and L("rares.fraction", counts.owned, counts.target,
+            math.floor(100 * counts.owned / math.max(1, counts.target))) or L("rares.waiting")
+        collection.sourceCount:SetText(L("rares.progress", counts.complete, counts.total))
     elseif collection.view == "exploration" then
         detail = counts.ready and L("explore.fraction", counts.owned, counts.target,
             math.floor(100 * counts.owned / math.max(1, counts.target))) or L("explore.waiting")
@@ -4478,13 +4575,14 @@ function UI.RenderCollections()
         collection.sourceCount:SetText(L("pets.unknown_count", counts.total, counts.unknownSource))
     end
 
-    collectionHeader(counts.owned, (counts.ready or partial) and counts.target or nil, detail, cooking or collection.view == "exploration")
-    local pages = math.max(1, math.ceil(#rows / BOOK_ROWS))
+    collectionHeader(counts.owned, (counts.ready or partial) and counts.target or nil, detail,
+        cooking or collection.view == "exploration" or collection.view == "rares")
+    local pages = math.max(1, math.ceil(#rows / COLLECTION_ROWS))
     collection.page = math.max(1, math.min(collection.page, pages))
-    local offset = (collection.page - 1) * BOOK_ROWS
+    local offset = (collection.page - 1) * COLLECTION_ROWS
     collection.prev:SetEnabled(collection.page > 1)
     collection.next:SetEnabled(collection.page < pages)
-    collection.pages:SetText(L("pagination.range", #rows > 0 and offset + 1 or 0, math.min(offset + BOOK_ROWS, #rows), #rows))
+    collection.pages:SetText(L("pagination.range", #rows > 0 and offset + 1 or 0, math.min(offset + COLLECTION_ROWS, #rows), #rows))
     local waiting = (onlyMissing or collection.view ~= "companions") and not counts.ready
     local emptyMessage = waiting and collection.locale .. ".waiting"
         or query:find("%S") and "search.no_matches" or collection.locale .. ".empty"
@@ -4495,7 +4593,11 @@ function UI.RenderCollections()
         row.entry = entry
         row:SetShown(entry ~= nil)
         if entry then
-            row.itemIcon:SetTexture(Skin.CollectionIcon(collection.view, entry))
+            if entry.rareZone then
+                UI.SetZoneArt(row.itemIcon, entry.id, entry.dungeon)
+            else
+                row.itemIcon:SetTexture(Skin.CollectionIcon(collection.view, entry))
+            end
             Skin.SetIcon(row.icon, entry.status == "owned" and "done"
                 or entry.status == "missing" and "available" or "blocked")
             row.name:SetText(entry.status == "owned" and "|cff73cf73" .. entry.name .. "|r" or entry.name)
@@ -4507,6 +4609,20 @@ end
 local function refreshCollectionCard(card, view, host)
     local preview = card and card.collection
     if not (card and card:IsShown() and preview and preview.collection.view == view) then return end
+    if view == "rares" then
+        local old = preview.entry
+        if old.rareZone then
+            UI.OpenRareZone(old, card.previous, host)
+        else
+            local zone = KH.Rares.Zone(old.rare.area)
+            for _, mob in ipairs(zone.mobs) do
+                if mob.id == old.id and (mob.status ~= old.status or mob.value ~= old.value) then
+                    UI.OpenRare(mob, card.previous, host)
+                end
+            end
+        end
+        return
+    end
     local rows = preview.collection.provider.List(true, false, tostring(preview.entry.id),
         KronikaAzerothPreferences.collectionAccountWide == true)
     for _, entry in ipairs(rows) do

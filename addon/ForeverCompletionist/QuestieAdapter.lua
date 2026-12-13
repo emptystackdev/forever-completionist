@@ -162,6 +162,13 @@ end
 -- of the language selected in Forever Completionist.
 local categoryLabels = {[-404] = "zone.winter_veil", [-666] = "zone.camping"}
 
+-- Questie's corrected ID map is shared. Consumers must never modify it.
+function A.RareIndex()
+    if db and type(db.NPCPointers) == "table" and type(db.QueryNPCSingle) == "function" then
+        return db.NPCPointers, db.QueryNPCSingle
+    end
+end
+
 function A.ZoneName(id)
     if categoryLabels[id] then return L(categoryLabels[id]) end
     local name = id and id > 0 and call(C_Map.GetAreaInfo, id)
