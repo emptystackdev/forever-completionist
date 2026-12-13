@@ -1,5 +1,27 @@
 # Forever Completionist
 
+## 0.26.0
+
+### English
+
+- **Reputations.** Type `/fc rep` or open Reputations in Progress or the Achievement Chronicle. Check your standing, points to the next rank and quests in your log with positive reputation rewards known to Questie. The bars update as you gain reputation. Quests and collections keep their existing totals.
+- **Achievement Chronicle.** Look for the new banner icon in the category menu. The menu and your character’s progress stay visible while you browse factions and rewards. Return from a quest to the same place in the faction guide.
+- **Faction rewards.** Browse 45 faction guides across both sides, with 33 available per character. Filter by world, PvP, raids or cities. Jump to a rank on longer cards, check points still needed, compare level variants and mark contacts on your map. Rewards with unconfirmed thresholds appear separately. Back takes you to the same filter and scroll position.
+- **Shadow Hold.** Five Jaedenar quest cards now include a separate entrance pin. Dousing the Flames of Protection keeps the four brazier markers and suggests the next flame in tunnel order.
+- **The Maul.** The three Brawl at the Maul quests now identify the opponent and starting trophy. The cards mark Griniblix the Spectator, and Maul or Nothing! lists the trophies and the Shen'dralar Relic reward.
+- **Completion alerts** now appear higher on the screen to leave room for the level-up banner. Use `/fc preview` to check the position.
+- **Chat feedback.** Using `/fc rep` or `/fc preview` in combat now tells you to try again after combat. The preview also explains how to turn alerts back on if disabled.
+
+### Polski
+
+- **Reputacje.** Wpisz `/fc reputacje` lub wybierz Reputacje w Postępie albo w Kronice osiągnięć. Sprawdzisz rangę, punkty do awansu i zadania z dziennika, za które Questie podaje dodatnią reputację. Paski aktualizują się po zdobyciu punktów. Liczniki zadań i kolekcji pozostają bez zmian.
+- **Kronika osiągnięć.** Reputacje rozpoznasz po ikonie sztandaru. Podczas przeglądania frakcji i nagród nadal widzisz menu kategorii i pasek postępu postaci. Po powrocie z zadania trafisz w to samo miejsce w przewodniku po frakcji.
+- **Nagrody frakcyjne.** Dodaliśmy przewodniki po 45 frakcjach, po 33 na postać. Filtruj listę według świata, PvP, rajdów i miast. Na długich kartach przejdź wprost do wybranej rangi. Sprawdź brakujące punkty, porównaj warianty na różne poziomy i zaznacz NPC na mapie. Nagrody o niepotwierdzonej randze pokazujemy osobno. Po powrocie na listę zachowasz filtr i miejsce przewijania.
+- **Shadow Hold.** Na kartach pięciu zadań w Jaedenar można osobno zaznaczyć wejście. W Dousing the Flames of Protection zachowaliśmy cztery pinezki palenisk, a kolejne cele podpowiadamy w kolejności przejścia przez tunel.
+- **The Maul.** Przy każdym z trzech zadań Brawl at the Maul zobaczysz nazwę przeciwnika i trofeum, które rozpoczyna zadanie. Pinezka wskazuje Griniblixa, a karta Maul or Nothing! pokazuje trzy wymagane trofea i nagrodę Shen'dralar Relic.
+- **Powiadomienia o osiągnięciach** pojawiają się wyżej, żeby zostawić miejsce na komunikat o awansie. Położenie sprawdzisz komendą `/fc preview`.
+- **Komunikaty na czacie.** Jeśli wpiszesz `/fc rep` lub `/fc preview` w walce, zobaczysz podpowiedź, żeby spróbować ponownie po walce. Jeśli powiadomienia są wyłączone, podgląd wskaże, gdzie je włączyć.
+
 ## 0.25.0
 
 ### English

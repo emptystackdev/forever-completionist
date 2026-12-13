@@ -8,12 +8,27 @@ function NextStep.Quest(q, detail)
     if q.status == "ready" and detail.finish[1] then return L("next.turn_in", detail.finish[1]) end
     if q.status == "available" then
         local lore = KH.QuestLore[q.id]
+        if lore and lore.maulItem then return L("maul.next", lore.maulMob, lore.maulItem) end
         if lore and lore.pickupGuide then return end
         if detail.start[1] then return L("next.pick_up", detail.start[1]) end
     elseif q.status == "active" then
         local lore = KH.QuestLore[q.id]
+        if lore and lore.maulItem and detail.finish[1] then return L("next.turn_in", detail.finish[1]) end
         if lore and lore.firstStop then return L(lore.firstStop.hint) end
         local objectives = KH.Adapter.LiveObjectives(q)
+        local route = lore and lore.approach
+        if route and route.order then
+            local done, byIndex = false, {}
+            for _, objective in ipairs(objectives) do
+                byIndex[objective.index] = objective
+                done = done or objective.done
+            end
+            if not done and route.hint then return L(route.hint) end
+            for _, index in ipairs(route.order) do
+                local objective = byIndex[index]
+                if objective and not objective.done then return objective.text end
+            end
+        end
         for _, objective in ipairs(objectives) do
             if not objective.done then return objective.text end
         end

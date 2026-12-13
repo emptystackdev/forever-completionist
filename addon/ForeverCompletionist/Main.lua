@@ -2,6 +2,7 @@ local addonName, KH = ...
 local L = KH.Locale.Text
 local eventFrame = CreateFrame("Frame")
 local pending, queued, started = false, false, false
+local reputationsDirty = false
 local overallQueued, overallRunning, overallDirty = false, false, false
 local overallSignature, lastOverallAt
 local dungeonZone, dungeonLocationDirty
@@ -117,6 +118,10 @@ function KH.QueueRefresh()
     queued = true
     C_Timer.After(.8, function()
         queued = false
+        if reputationsDirty and not InCombatLockdown() then
+            reputationsDirty = false
+            KH.UI.RefreshReputations()
+        end
         if KH.UI.HasVisibleWindow() or KH.UI.DungeonRunVisible() or KH.UI.DungeonTrackerVisible()
             or dungeonLocationDirty or alerts.NeedsScan() then KH.Refresh() end
     end)
@@ -268,6 +273,8 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
     elseif command == "tabards" or command == "tabardy" then KH.UI.ShowCompact("tabards")
     elseif command == "keys" or command == "klucze" then KH.UI.ShowCompact("keys")
     elseif command == "explore" or command == "eksploracja" then KH.UI.ShowCompact("exploration")
+    elseif command == "rep" or command == "reputations" or command == "reputacje" then
+        KH.UI.OpenReputations(KH.UI.ChronicleVisible() and KH.UI.chronicle or nil)
     elseif command == "preview" then alerts.Preview()
     elseif command == "here" or command == "tutaj" then
         KH.Refresh()
@@ -324,6 +331,8 @@ local function refreshCooking()
 end
 
 eventFrame:SetScript("OnEvent", function(_, event, ...)
+    if event == "UPDATE_FACTION" or event == "QUEST_TURNED_IN" or event == "QUEST_ACCEPTED"
+        or event == "QUEST_REMOVED" or event == "PLAYER_ENTERING_WORLD" then reputationsDirty = true end
     if event == "PLAYER_LOGIN" then init()
     elseif event == "ADDON_LOADED" then
         if started and ... == "Blizzard_WorldMap" then KH.Books.RefreshMap()
@@ -400,6 +409,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         refreshLibrary()
         KH.QueueRefresh()
     elseif event == "PLAYER_REGEN_ENABLED" then
+        if reputationsDirty then KH.QueueRefresh() end
         if next(dirty) then collectionChanged(next(dirty)) end
         if started then alerts.Play() end
         if pending then pending = false; KH.QueueRefresh() end

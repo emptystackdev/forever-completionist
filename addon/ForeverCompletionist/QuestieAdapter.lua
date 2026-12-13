@@ -113,6 +113,8 @@ end
 local function questNameForCharacter(id)
     local name = query(id, "name")
     if type(name) ~= "string" or name == "" then return nil end
+    local lore = KH.QuestLore and KH.QuestLore[id]
+    if lore and lore.maulMob then name = name .. " · " .. lore.maulMob end
     if valorQuestStarters[id] or id == applejackStill then
         if call(UnitFactionGroup, "player") == "Alliance" then return name end
         return nil, "WRONG_RACE"
@@ -719,6 +721,9 @@ end
 
 local function questEndpoints(q, field, showSources, points)
     local lore = KH.QuestLore and KH.QuestLore[q.id]
+    if field == "startedBy" and lore and lore.maulItem then
+        return {L("maul.start", lore.maulItem, lore.maulMob)}
+    end
     if field == "startedBy" and showSources and lore and lore.pickupGuide then
         local lines = {}
         for _, spot in ipairs(lore.pickupGuide) do
@@ -920,17 +925,12 @@ function A.LiveObjectives(q)
     return result
 end
 
-local reputationRanks = {
-    {42000, "Exalted"}, {21000, "Revered"}, {9000, "Honored"}, {3000, "Friendly"},
-    {0, "Neutral"}, {-3000, "Unfriendly"}, {-6000, "Hostile"}, {-42000, "Hated"},
-}
-
 local function reputationRequirement(id, field)
     local raw = query(id, field)
     if type(raw) ~= "table" or type(raw[1]) ~= "number" or type(raw[2]) ~= "number" then return nil end
     local faction = reputation and call(reputation.GetFactionName, raw[1]) or (L("quest.faction_prefix") .. raw[1])
-    for _, rank in ipairs(reputationRanks) do
-        if raw[2] == rank[1] then return faction .. " · " .. rank[2] end
+    for rank, threshold in ipairs(KH.Reputations.thresholds) do
+        if raw[2] == threshold then return faction .. " · " .. KH.Reputations.ranks[rank] end
     end
     return faction .. L("quest.threshold") .. raw[2] .. L("quest.points_suffix")
 end
@@ -977,9 +977,33 @@ function A.BaseQuestXP(id)
     return type(row) == "table" and type(row[2]) == "number" and row[2] > 0 and row[2] or nil
 end
 
+local function reputationRewards(id)
+    return reputation and call(reputation.GetReputationReward, id) or {}
+end
+
+function A.ReputationQuests(factionID)
+    local rows = {}
+    if not A.Ready() or not reputation then return rows end
+    local snapshot = A.Snapshot()
+    for id in pairs(snapshot.active) do
+        for _, pair in ipairs(reputationRewards(id)) do
+            if pair[1] == factionID and type(pair[2]) == "number" and pair[2] > 0 then
+                local q = A.CardQuest(id, snapshot)
+                if q then rows[#rows + 1] = {quest = q, points = pair[2]} end
+                break
+            end
+        end
+    end
+    table.sort(rows, function(a, b)
+        if a.points ~= b.points then return a.points > b.points end
+        return a.quest.id < b.quest.id
+    end)
+    return rows
+end
+
 function A.QuestReputation(id)
     local lines = {}
-    for _, pair in ipairs(reputation and call(reputation.GetReputationReward, id) or {}) do
+    for _, pair in ipairs(reputationRewards(id)) do
         if type(pair[2]) == "number" and pair[2] ~= 0 then
             local name = call(reputation.GetFactionName, pair[1]) or (L("quest.faction_prefix") .. pair[1])
             lines[#lines + 1] = L("reward.rep", name, string.format("%+d", pair[2]))

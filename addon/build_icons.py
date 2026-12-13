@@ -71,17 +71,25 @@ cells = [
     [circle(10, 10, 6), [(14.3, 14.3), (21, 21)]],  # Search
 ]
 
+# A faction standard, separate from the full atlas to preserve existing UVs.
+banner = [
+    [(2, 4), (22, 4)],
+    [(5, 4), (5, 17), (12, 22), (19, 17), (19, 4)],
+    [(12, 8), (15, 11.5), (12, 15), (9, 11.5), (12, 8)],
+]
+
 CELL = 32
-ATLAS = 4 * CELL
 SAMPLES = 4
 RADIUS = 1.08
 
 
-def rasterize():
+def rasterize(icons=cells, columns=4):
     # Paint round-ended strokes with supersampling, at a uniform visual weight.
     side = CELL * SAMPLES
-    atlas = bytearray(b"\xff\xff\xff\x00" * ATLAS**2)
-    for cell, paths in enumerate(cells):
+    width = columns * CELL
+    height = ((len(icons) + columns - 1) // columns) * CELL
+    atlas = bytearray(b"\xff\xff\xff\x00" * (width * height))
+    for cell, paths in enumerate(icons):
         mask = bytearray(side**2)
         for index, path in enumerate(paths):
             # Keep the outline fine and make the mark inside each status circle bolder.
@@ -97,17 +105,18 @@ def rasterize():
                         t = max(0, min(1, projection))
                         if (px - t * dx)**2 + (py - t * dy)**2 <= radius**2:
                             mask[y * side + x] = 1
-        left, top = cell % 4 * CELL, cell // 4 * CELL
+        left, top = cell % columns * CELL, cell // columns * CELL
         for y in range(CELL):
             for x in range(CELL):
                 coverage = sum(mask[(y * SAMPLES + sy) * side + x * SAMPLES + sx]
                                for sy in range(SAMPLES) for sx in range(SAMPLES))
-                atlas[((top + y) * ATLAS + (left + x)) * 4 + 3] = round(255 * coverage / SAMPLES**2)
+                atlas[((top + y) * width + (left + x)) * 4 + 3] = round(255 * coverage / SAMPLES**2)
     # 32-bit BGRA, top-left origin, uncompressed true-color TGA.
-    return pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, ATLAS, ATLAS, 32, 0x28) + atlas
+    return pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, width, height, 32, 0x28) + atlas
 
 
 if __name__ == "__main__":
     target = Path(__file__).with_name("ForeverCompletionist") / "Media" / "Icons.tga"
     target.parent.mkdir(exist_ok=True)
     target.write_bytes(rasterize())
+    target.with_name("Reputations.tga").write_bytes(rasterize([banner], 1))

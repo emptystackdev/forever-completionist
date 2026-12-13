@@ -238,7 +238,7 @@ function Chronicle.ShowDashboard(frame)
     frame.dashboard:SetShown(character)
     frame.album:SetShown(not character)
     selectViewTab(frame, false)
-    if character then frame.loadPortrait() else KH.AchievementAlbum.Render(frame) end
+    if character then frame.loadPortrait() else KH.AchievementAlbum.Render(frame, true) end
 end
 
 function Chronicle.ShowPage(frame, previous, backLabel, breadcrumb)
