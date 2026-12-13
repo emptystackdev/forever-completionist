@@ -4,7 +4,21 @@ Formerly **Azeroth Quest Completionist**.
 
 Find the last quest, undiscovered place or collectible in a zone in **World of Warcraft: Forever**. Open **`/fc`** for the compact window or **`/fc chronicle`** for the Chronicle. The original **`/aqc`** command also works. The interface and dungeon guides are available in English and Polish.
 
-## What’s new in 0.27.0
+## Raid preparation in 0.28.0
+
+Open **Instances → Raids** in the [compact window](docs/images/compact-raids.png), select **Raids** in the Achievement Chronicle or type `/fc raids` outside combat. Check which raids you can enter and select one to mark its entrance on the map. The previews below use sample character data.
+
+![Raid access in the Chronicle with two raids open and Warlord’s Command next for Onyxia](docs/images/raid-overview.png)
+
+- **Onyxia’s Lair** shows the next quest for your faction from level 55 and checks whether you have the Drakefire Amulet with you.
+- **[The Barrow Deeps](docs/images/raid-barrow.png)** tracks five shards, crafting materials and your standing with The Watchers. You can enter the raid without the Brooch of the Wardens. You’ll need it to open the inner prison.
+- **Hyjal Summit** shows the entrance at Nordrassil and helps you choose a route after the first guardian.
+
+Open **Supplies** to see a suggested packing list. Keep **Auto** to use your talent points or choose a specialization. The list counts each item type once when you carry at least one. Open the bank to refresh stored quantities. Supplies are optional and have no effect on raid access.
+
+![Enhancement Shaman with four of seven supplies packed and three still to pack](docs/images/raid-supplies.png)
+
+## Rares
 
 Open **Collections → Rares** or type **`/fc rares`**. Find your current zone at the top, search for a rare by name or NPC ID and filter the list to show only missing kills. Open a card for a model preview, possible spawn locations, patrol areas or a dungeon entrance. The zone checklist (`/fc here`) and Chronicle track rare kills separately from quests and exploration.
 
@@ -34,7 +48,7 @@ In **The Maul**, each **Brawl at the Maul** entry now names its opponent and exp
 
 ### Zone checklist
 
-Open **What’s left?** with **`/fc here`**. In the example below, the player has turned in 10 of 27 Felwood quests and explored 7 of 12 places. Rares have their own counter in 0.27.0. In **Collections**, click the collection name to switch lists. A short alert celebrates a completed goal.
+Open **What’s left?** with **`/fc here`**. In the example below, the player has turned in 10 of 27 Felwood quests and explored 7 of 12 places. Rares have their own counter. In **Collections**, click the collection name to switch lists. A short alert celebrates a completed goal.
 
 ![Collections menu, Felwood checklist and a fully explored Durotar alert](docs/images/collections-checklist.png)
 
@@ -51,7 +65,7 @@ Open **What’s left?** with **`/fc here`**. In the example below, the player ha
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.27.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.28.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Upgrading from the old addon folder? See [moving or resetting settings](addon/ForeverCompletionist/README.md#moving-or-resetting-settings).
 
@@ -91,7 +105,7 @@ If you’ve finished one objective, the **Next step** on the quest card highligh
 
 ## Dungeon plans
 
-Open **Dungeons** or use **`/fc dungeon`** to browse the 28 supported instances, with boss portraits and quest progress. Open a plan to find quests and an entrance map under **Before entry**, follow the route by stop or wing under **Inside**, and see grouped turn-ins under **After the run**.
+Open **Instances → Dungeons** or use **`/fc dungeon`** to browse the 28 supported instances, with boss portraits and quest progress. Open a plan to find quests and an entrance map under **Before entry**, follow the route by stop or wing under **Inside**, and see grouped turn-ins under **After the run**.
 
 The compact tracker can open on entering a supported dungeon with outstanding objectives. It shows the next stop, important warnings, and objectives to collect along the way. Open it manually in the instance with **Show compact panel** or **`/fc dungeon step`**. The gear in the header contains the automatic tracker, Ultra Completionist, window scale, and language settings.
 

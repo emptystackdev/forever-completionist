@@ -1,6 +1,10 @@
 # Forever Completionist — postęp questów w WoW: Forever
 
-Wersja 0.27.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja 0.28.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+
+W małym oknie wybierz **Instancje → Rajdy**, a w Kronice osiągnięć wybierz **Rajdy**. Komenda `/fc rajdy` otwiera przygotowania do trzech rajdów na 60. poziomie. Kliknij rajd, żeby wskazać wejście na mapie. Od poziomu 55 karta Onyxii podpowiada kolejny quest Twojej frakcji. Sprawdza też, czy masz przy sobie Drakefire Amulet. W The Barrow Deeps brosza otwiera wewnętrzne drzwi. Karta śledzi odłamki, materiały i reputację u The Watchers.
+
+W **Zapasach** wybierz specjalizację albo zostaw **Auto**. Jeśli nie da się ustalić głównego drzewka po punktach talentów, zobaczysz podstawową listę. Szamani i druidzi mogą ręcznie wybrać rolę tanka. Otwórz bank, żeby odświeżyć zapamiętane ilości. Każdy rodzaj zapasów liczy się raz, gdy masz przy sobie co najmniej jedną sztukę. Brak zapasów nie wpływa na licznik dostępu do rajdów.
 
 **Postęp → Reputacje** lub `/fc reputacje` otwiera listę frakcji. Ten sam widok znajdziesz w Kronice osiągnięć. Pasek pokazuje postęp w bieżącej randze. Na karcie frakcji znajdziesz też zadania z dziennika, za które Questie podaje dodatnią reputację. Rozwiń grupy w panelu reputacji gry, aby zobaczyć więcej frakcji na liście.
 
@@ -33,6 +37,10 @@ Open a recipe to see the cooked item’s icon and use effect above the ingredien
 The generated cooking catalog draws on the recipe and trainer data in **SkillUp Forever 1.21.1** by cjber and contributors, including CMaNGOS data. The catalog can be regenerated with `python addon/build_cookbook.py <SkillUpForever-directory>`. Its license is included in `Licenses/Cooking-GPL.txt`. Source locations are queried in the installed Questie at runtime. [SkillUp Forever source](https://github.com/cjber/skillup-forever)
 
 ## Install and open
+
+Open **Instances → Raids** in the compact window, choose **Raids** in the Achievement Chronicle or type **`/fc raids`** outside combat. Check entry requirements, mark entrances on the map and follow your faction’s Onyxia chain from level 55. The Barrow Deeps card tracks the optional inner prison key separately from raid access.
+
+Open **Supplies** to see a starting list for your talents. You can pick a specialization for this character, including a manual tank option for shamans and druids. Auto falls back to basic supplies if no single tree leads. Visit your bank to refresh its last known contents. Carrying one of an item checks it off. Plan extra supplies for repeat attempts.
 
 Use **`/fc rep`** or choose **Reputations** in Progress or the Achievement Chronicle. Each bar tracks the current rank. Open a faction to see positive reputation rewards from quests in your log that Questie knows about. Browse 33 guides per character across **World**, **PvP**, **Raids** and **Cities**. **Other** lists the remaining factions visible in your reputation panel. On long cards, select a rank to jump to its items. Hover for tooltips. A met rank does not guarantee ownership or availability. Some items require a quest, currency or a later content phase. Hyjal recipes with unconfirmed ranks appear separately.
 
@@ -138,6 +146,7 @@ Wersja 0.3.0 zachowuje reguły liczenia: `Core.lua` jest identyczny bajtowo z we
 | --- | --- |
 | `/fc skala 0.85` | Skala panelu od 0.6 do 1.5 |
 | `/fc strefa` | Wybór strefy |
+| `/fc rajdy` lub `/fc raids` | Dostęp do rajdów, wejścia i zapasy postaci |
 | `/fc auto` | Śledzenie bieżącej strefy |
 | `/fc reset` | Przywrócenie położenia i skali oraz pokazanie panelu |
 | `/fc raport` | Raport wybranej strefy |
@@ -207,6 +216,12 @@ Pierwsza kontrola w grze: porównać kilka znanych ukończonych i aktywnych ques
 Kod testów jest w projekcie w `addon/tests`; do uruchomienia służy `python addon/tests/run.py` z pakietem `lupa` dostępnym w Pythonie lub `addon/.testdeps`. Folderów testowych nie należy kopiować do gry.
 
 ## Źródła integracji
+
+Przygotowanie do rajdów w WoW: Forever, stan na 13 grudnia 2026 r.
+
+- [Blizzard o dostępie i wielkości grup](https://worldofwarcraft.blizzard.com/en-us/news/24303009) oraz [współrzędne wejść](https://wowcampfire.com/articles/barrow-deeps-hyjal-summit-onyxias-lair-entrance-waypoints).
+- [Wątek Onyxii](https://www.wowhead.com/forever/guide/raids/onyxias-lair-attunement-guide), [Hyjal Summit](https://www.warcrafttavern.com/forever/guides/hyjal-summit/), [The Barrow Deeps](https://www.zockify.com/forever/raids/barrow-deeps/) i [The Watchers](https://www.wowhead.com/forever/guide/reputation/the-watchers-quests-quartermaster-rewards).
+- [Zasady działania mikstur i eliksirów](https://www.wowhead.com/forever/guide/consumables-elixirs-stacking-overview-guide) i [przykład dla Enhancement](https://www.wowhead.com/forever/guide/classes/shaman/enhancement/enchants-consumables-pve-dps). Listy są propozycją na początek. Nie wszystkie efekty można łączyć.
 
 - Katalog reputacji 0.26.0 obejmuje 45 frakcji. Dane [Faction](https://wago.tools/db2/Faction/csv?build=1.60.1.71346) i [ItemSparse](https://wago.tools/db2/ItemSparse/csv?build=1.60.1.71346) pochodzą z klienta Forever 1.60.1.71346. Progi i warianty porównano z [Forever Tavern](https://forever-tavern.com/reputations/) i [Forever Wiki](https://www.foreverwiki.net/reputation/). Pominięto wpisy testowe, duplikaty i nagłówki stron konfliktu. Katalog obejmuje również przedmioty, których wymagania sprawdza sprzedawca lub zadanie. Uzupełnieniem były dane identyfikatorów i lokalizacji z lokalnych wersji Forever Dungeon Journal, AtlasLoot Classic, Mastercraft i GearQuest. Te dodatki nie są wymagane.
 - Frakcje Forever i ich zasięg opisuje [zestawienie WowFWiki](https://wowfwiki.com/wiki/Factions). Dodatkowe źródła dotyczą [Barkskin Burrow](https://wowfwiki.com/wiki/Barkskin_Burrow), [klanów centaurów](https://www.icy-veins.com/wow-forever/gelkis-magram-centaur-reputation-guide), [Merchant’s Favor](https://www.hardcorehelper.com/forever/guides/merchants-favor-reputation-guide), [Darkspear Islands](https://worldofwarcraft.blizzard.com/en-gb/news/24307308), [The Watchers](https://www.method.gg/wow-forever/the-watchers-reputation-guide-and-all-reputation-rewards-in-wow-forever) i [Guardians of Hyjal](https://www.method.gg/wow-forever/guardians-of-hyjal-reputation-guide-and-all-item-rewards-in-wow-forever).

@@ -749,7 +749,9 @@ assert(loadfile(ADDON_PATH.."Cooking.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."DungeonRunStages.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."DungeonGuide.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."QuestProgress.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."RaidPrep.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."UI.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."RaidCards.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Chronicle.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."AchievementAlbum.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."ExplorationData.lua"))("ForeverCompletionist",KH)
@@ -1919,7 +1921,7 @@ test("full navigation and filter captions fit in English and Polish", function()
         local instance, login = freshSession({})
         login("PLAYER_LOGIN")
         local ui = instance.UI
-        for _, group in ipairs({ui.viewTabs, ui.overviewTabs, ui.tabs, ui.questTabs, ui.bookTabs,
+        for _, group in ipairs({ui.viewTabs, ui.instanceTabs, ui.overviewTabs, ui.tabs, ui.questTabs, ui.bookTabs,
             ui.collections.mounts.scopeTabs, ui.collections.companions.scopeTabs, ui.collections.toys.scopeTabs}) do
             local edge = 0
             for _, tab in ipairs(group) do
@@ -4154,6 +4156,9 @@ test("run guide covers all 28 dungeons and the separate wings", function()
     eq(ui.dungeonRows[3].percent.text, "—")
     eq(ui.dungeonRows[3].bar:IsShown(), false)
     local search = bounds(ui.dungeonSearch, ui.frame)
+    eq(search.w, ui.dungeonRows[1].width)
+    local tabs = bounds(ui.instanceTabs[1], ui.frame)
+    assert(tabs.y + tabs.h < bounds(ui.dungeonHeading, ui.frame).y)
     local firstRow = bounds(ui.dungeonRows[1], ui.frame)
     local lastRow = bounds(ui.dungeonRows[#ui.dungeonRows], ui.frame)
     local pager = bounds(ui.dungeonPrev, ui.frame)
@@ -6594,6 +6599,277 @@ do
             eq(album.collection,"rares")
             assert(album:IsVisible())
         end)
+    end)
+end
+
+do
+    local function session(level, run, lang)
+        local oldSettings, oldPrefs = KronikaHordySettings, KronikaAzerothPreferences
+        local faction, playerLevel, class = UnitFactionGroup, UnitLevel, UnitClass
+        local api, talents, oldRep = C_Item, GetTalentTabInfo, C_Reputation
+        local complete, onQuest = C_QuestLog.IsQuestFlaggedCompleted, C_QuestLog.IsOnQuest
+        local state = {side="Horde", class="SHAMAN", points={5,41,5}, level=level,
+            bags={}, bank={}, done={}, active={}}
+        UnitLevel = function() return state.level end
+        UnitFactionGroup = function() return state.side end
+        UnitClass = function() return state.class, state.class end
+        GetTalentTabInfo = function(tab) return "Tree", 123, state.points[tab] end
+        C_Item = setmetatable({GetItemCount=function(id, includeBank)
+            return (state.bags[id] or 0) + (includeBank and state.bank[id] or 0)
+        end}, {__index=api or {}})
+        C_Reputation = {GetFactionDataByID=function(id)
+            if id == 2819 and state.rank then return {reaction=state.rank,currentStanding=state.standing} end
+        end}
+        C_QuestLog.IsQuestFlaggedCompleted = function(id) return state.done[id] or (complete and complete(id)) end
+        C_QuestLog.IsOnQuest = function(id) return state.active[id] or (onQuest and onQuest(id)) end
+        KronikaAzerothPreferences = {locale=lang or "enUS"}
+        local addon, send = freshSession({})
+        send("PLAYER_LOGIN"); drain()
+        addon.Compendium.OpenMap = function(points) state.point = points[1]; return true end
+        run(addon, send, state)
+        drain()
+        UnitFactionGroup, UnitLevel, UnitClass = faction, playerLevel, class
+        C_Item, GetTalentTabInfo, C_Reputation = api, talents, oldRep
+        C_QuestLog.IsQuestFlaggedCompleted, C_QuestLog.IsOnQuest = complete, onQuest
+        KronikaHordySettings, KronikaAzerothPreferences = oldSettings, oldPrefs
+    end
+
+    test("Raid access checks level and carried amulet independently from the Onyxia chain", function()
+        session(57,function(addon,send,s)
+            local p = addon.RaidPrep
+            local function enter(key)
+                return p.Entry(key, p.Item(16309), {finished=true})
+            end
+            assert(not enter("barrow") and not enter("hyjal") and not enter("onyxia"))
+            s.level=60
+            assert(enter("barrow") and enter("hyjal") and not enter("onyxia"))
+            eq(select(2,enter("onyxia")),addon.Locale.Text("raid.check"))
+            s.bank[16309]=1
+            eq(p.Item(16309).bank,nil)
+            send("BANKFRAME_OPENED");send("BANKFRAME_CLOSED")
+            eq(select(2,enter("onyxia")),addon.Locale.Text("raid.withdraw"))
+            assert(not enter("onyxia"))
+            s.bank[16309],s.bags[16309]=0,1
+            send("BANKFRAME_OPENED");send("BANKFRAME_CLOSED")
+            assert(enter("onyxia"))
+            eq(p.Item(16309).bank,0)
+        end)
+    end)
+
+    test("The inner prison recognizes each shard once and follows consumed quest materials",function()
+        session(60,function(addon,send,s)
+            local p = addon.RaidPrep
+            local function stage(name) eq(p.Prison().step,name) end
+            stage("collect");eq(p.Prison().remaining,nil)
+            s.rank,s.standing=5,8500
+            eq(p.Prison().remaining,500)
+            for _,id in ipairs({277172,277175,277174,277178}) do s.bags[id]=2 end
+            eq(p.Prison().found,4)
+            s.bank[277179]=1
+            send("BANKFRAME_OPENED");send("BANKFRAME_CLOSED")
+            stage("bankShards");eq(p.Prison().found,4)
+            s.bags[277179]=1;stage("combine")
+            s.bags={[277154]=1};stage("useGem")
+            s.active[96265]=true;stage("deliver")
+            s.done[96265],s.bags[277154]=true,nil;stage("forge")
+            s.rank,s.standing=6,9000
+            eq(p.Prison().remaining,0)
+            s.bags[12360]=1;assert(not p.Prison().materials[2].ready)
+            s.bags[12360]=2;assert(p.Prison().materials[2].ready)
+            s.done[96266]=true;stage("return")
+            s.done[97252]=true;stage("locate")
+            s.bags[277136]=1;stage("brooch")
+            s.bags[277136],s.bank[277136]=nil,1
+            send("BANKFRAME_OPENED");send("BANKFRAME_CLOSED")
+            stage("bankKey")
+        end)
+    end)
+
+    test("Raid supplies follow all nine classes, talent changes and a character-specific override",function()
+        session(57,function(addon,send,s)
+            local p=addon.RaidPrep
+            eq(p.Supplies().spec,"enhancement")
+            s.points={10,10,0};eq(p.Supplies().spec,"basic")
+            addon.settings.raidSpec="tank";eq(p.Supplies().spec,"tank")
+            s.class="MAGE";eq(p.Supplies().spec,"basic")
+            addon.settings.raidSpec=nil
+            for _,class in ipairs({"WARRIOR","PALADIN","HUNTER","ROGUE","PRIEST","SHAMAN","MAGE","WARLOCK","DRUID"}) do
+                s.class=class
+                for tab=1,3 do
+                    s.points={0,0,0};s.points[tab]=30
+                    local pack=p.Supplies()
+                    eq(pack.spec,pack.options[tab]);assert(#pack.rows>=4)
+                    local unique={}
+                    for _,row in ipairs(pack.rows) do
+                        assert(row.name and not unique[row.id]);unique[row.id]=true
+                    end
+                    local ony=p.Supplies("onyxia")
+                    eq(#ony.rows,#pack.rows+1);eq(ony.rows[#ony.rows].id,13457)
+                end
+            end
+            s.class="SHAMAN";s.points={0,41,10}
+            s.bank[13444]=15
+            send("BANKFRAME_OPENED");send("BANKFRAME_CLOSED")
+            eq(p.Item(13444).bank,15);eq(p.Supplies().ready,0)
+            s.bank[13444]=0
+            send("BAG_UPDATE_DELAYED");eq(p.Item(13444).bank,15)
+            s.bags[13444]=3
+            eq(p.Supplies().ready,1)
+            local settings=addon.settings
+            addon.settings={};eq(p.Item(13444).bank,nil)
+            addon.settings=settings
+        end)
+    end)
+
+    test("Onyxia quest back navigation preserves the raid and scroll in both Chronicle views",function()
+        session(57,function(addon,send,s)
+            local ui, adapter = addon.UI,addon.Adapter
+            adapter.CardQuest=function(id)
+                return {id=id,name="Step "..id,level=60,status=id==98325 and "active" or "available"}
+            end
+            ui.QuestDetails=function(q,previous,context,host,backLabel)
+                eq(q.id,98325)
+                ui.Cards.Show(q.name,"",{},previous,nil,nil,nil,nil,{host=host,backLabel=backLabel})
+            end
+            ui.OpenRaids()
+            local frame=ui.chronicle
+            local album=frame.album
+            local function navigate(card)
+                assert(card.copyText:find("Step 98325",1,true))
+                assert(card.scroll:GetVerticalScrollRange()>80)
+                card.scroll:SetVerticalScroll(80)
+                card.actions[1].action()
+                assert(frame.page:IsVisible() and not album:IsVisible())
+                frame.pageBack.scripts.OnClick(frame.pageBack)
+                assert(card:IsVisible() and card.copyText:find("Step 98325",1,true))
+                eq(card.scroll:GetVerticalScroll(),80)
+            end
+            album.panel.page.actions[3].action()
+            navigate(album.panel.page)
+            eq(album.category,"raids")
+            addon.settings.chronicleView="character"
+            addon.Chronicle.ShowDashboard(frame)
+            frame.raid.scripts.OnClick()
+            navigate(frame.page)
+            frame.pageBack.scripts.OnClick(frame.pageBack)
+            assert(frame.dashboard:IsVisible())
+            frame:Hide()
+        end)
+    end)
+
+    test("Instances keeps dungeon filters and shows raid requirements and the selected supplies build in both panels",function()
+        for _,lang in ipairs({"plPL","enUS"}) do
+            session(57,function(addon,send,s)
+                local ui,L=addon.UI,addon.Locale.Text
+                local original=addon.Adapter.CardQuest
+                addon.Adapter.CardQuest=function(id,...)
+                    if id==98325 then return {id=id,name="Blood and Thunder",status="available",level=55} end
+                    return original(id,...)
+                end
+                ui.ShowCompact("dungeons")
+                eq(ui.viewTabs[5].caption.text,L("instances.title"))
+                ui.dungeonSearch:SetText("Alcaz")
+                ui.dungeonSearch.scripts.OnTextChanged(ui.dungeonSearch,true)
+                ui.instanceTabs[2].scripts.OnClick()
+                local panel=ui.raidPanel
+                local rows=panel.rows
+                assert(ui.viewTabs[5].selected:IsVisible() and ui.instanceTabs[2].selected:IsVisible())
+                assert(not ui.dungeonRows[1]:IsVisible() and not ui.dungeonSearch:IsVisible())
+                eq(panel.title.text,L("raid.access",0))
+                local edge=0
+                for _,b in ipairs(rows) do
+                    local r=bounds(b,panel)
+                    assert(r.y>=edge and r.y+r.h<=panel.height)
+                    assert(b.summary.title.width>=b.summary.title:GetUnboundedStringWidth())
+                    edge=r.y+r.h
+                end
+                assert(rows[3].summary.detail.text:find("Blood and Thunder",1,true))
+                assert(rows[4].summary.meta.text:find("Enhancement",1,true))
+                eq(rows[4].summary.detail.text,L("raid.chooseSpec"))
+                rows[4].scripts.OnClick(rows[4])
+                local card=ui.chronicle.album.panel.page
+                card.navigation[5].action()
+                eq(rows[4].summary.meta.text,"Tank")
+                card.previous()
+                local box=bounds(card.scroll,card)
+                local supplies=bounds(card.actions[4],card.content)
+                assert(supplies.y+supplies.h<=box.h,"supplies below the fold")
+                assert(card.actions[4].summary:IsVisible() and card.actions[4].summary.meter:IsVisible())
+                card.actions[3].action()
+                assert(not card.actions[1].summary:IsShown())
+                ui.chronicle:Hide()
+                s.bags[13446]=1; send("BAG_UPDATE_DELAYED")
+                assert(rows[4].summary.meter.value>0)
+                ui.instanceTabs[1].scripts.OnClick()
+                eq(ui.dungeonSearch:GetText(),"Alcaz")
+                assert(ui.dungeonSearch:IsVisible() and not panel:IsVisible())
+                eq(ui.dungeonRows[1].area,16620)
+            end,lang)
+        end
+    end)
+
+    test("Raid pages stay inside the Chronicle and refresh after combat without changing quest progress",function()
+        for _,lang in ipairs({"plPL","enUS"}) do
+            session(57,function(addon,send,s)
+                local ui,L=addon.UI,addon.Locale.Text
+                local total=ui.summary.total
+                local run=SlashCmdList.FOREVERCOMPLETIONIST
+                local oldPrint=print
+                local message
+                print=function(text) message=text end
+                inCombat=true;run("raids");inCombat=false;print=oldPrint
+                eq(message,addon.displayName.." · "..L("raid.combat"))
+                assert(not ui.ChronicleVisible())
+                run(lang=="plPL" and "rajdy" or "raids")
+                local frame=ui.chronicle
+                local a=frame.album
+                local card=a.panel.page
+                local function has(text) assert(card.copyText:find(text,1,true),text.." missing in "..card.copyText) end
+                assert(card:IsVisible() and a.tabs.raids:IsVisible() and not a.tabs.raids.enabled)
+                eq(a.category,"raids")
+                local guide, menu, tab = bounds(a.guide,frame), bounds(a.guide.parent,frame), bounds(a.tabs.raids,frame)
+                assert(guide.y+guide.h<=menu.y+menu.h)
+                assert(tab.y+tab.h<bounds(a.zoneMap,frame).y)
+                has(L("raid.access",0))
+                s.level=60;send("PLAYER_LEVEL_UP");drain()
+                has(L("raid.access",2))
+                inCombat=true;s.bags[16309]=1
+                send("BAG_UPDATE_DELAYED");drain();has(L("raid.access",2))
+                inCombat=false;send("PLAYER_REGEN_ENABLED");drain()
+                has(L("raid.access",3))
+                card.actions[1].action();has("Brooch of the Wardens")
+                card.actions[1].action();eq(s.point.map,2482);eq(s.point.x,70.1)
+                card.actions[2].action();eq(s.point.map,1452);eq(s.point.x,49.8)
+                s.bags[277172]=1;send("BAG_UPDATE_DELAYED");has(L("raid.shards",1))
+                card.previous();card.actions[2].action();has("Jereman")
+                card.actions[1].action();eq(s.point.map,2482);eq(s.point.x,85.3)
+                card.previous();card.actions[3].action();has("Drakefire Amulet")
+                card.actions[1].action();eq(s.point.map,1445);eq(s.point.x,52.9)
+                card.actions[2].action();has("Greater Fire Protection Potion");has("Enhancement")
+                for i=1,5 do
+                    local t=card.navigation[i]
+                    assert(t:IsVisible() and t.width>=t.caption:GetUnboundedStringWidth()+28)
+                end
+                card.navigation[5].action();eq(addon.settings.raidSpec,"tank")
+                send("SPELLS_CHANGED");has("Tank")
+                card.navigation[1].action();eq(addon.settings.raidSpec,nil)
+                card.previous();has("Drakefire Amulet")
+                a.tabs.reputations.scripts.OnClick()
+                assert(card.refreshReputations and not card.refreshRaids)
+                a.tabs.raids.scripts.OnClick();has(L("raid.access",3))
+                a.tabs.dungeons.scripts.OnClick()
+                assert(not card:IsVisible() and a.list:IsVisible())
+                frame:Hide()
+                ui.ShowCompact("dungeons")
+                ui.instanceTabs[2].scripts.OnClick()
+                assert(ui.raidPanel:IsVisible() and not ui.dungeonSearch:IsVisible() and not frame:IsVisible())
+                ui.raidPanel.rows[1].scripts.OnClick(ui.raidPanel.rows[1])
+                eq(a.category,"raids");assert(card:IsVisible())
+                has("Brooch of the Wardens")
+                eq(ui.summary.total,total)
+                frame:Hide()
+            end,lang)
+        end
     end)
 end
 

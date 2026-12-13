@@ -8,7 +8,7 @@ local tabs = {
     {"overview", "album.overview", "overall"}, {"world", "album.zones", "zone"},
     {"dungeons", "dungeon.list", "dungeon"}, {"other", "overview.other_categories", "quests"},
     {"collections", "collections.tab", "books"}, {"earned", "status.done", "done"},
-    {"reputations", "rep.title", "reputations"},
+    {"reputations", "rep.title", "reputations"}, {"raids", "raid.title", "raids"},
 }
 local categoryNames = {}
 for _, tab in ipairs(tabs) do categoryNames[tab[1]] = tab[2] end
@@ -343,6 +343,7 @@ function Album.Create(frame, text, button, collections)
         local key = spec[1]
         local tab = button(menu, "", 7, -46 - (i - 1) * 34, 200, function()
             if key == "reputations" then return UI.OpenReputations(frame) end
+            if key == "raids" then return UI.OpenRaids() end
             selectCategory(key)
         end, "action")
         tab:SetHeight(33)
@@ -355,22 +356,21 @@ function Album.Create(frame, text, button, collections)
         rowLabel(text, tab, "GameFontHighlightSmall", 38, 153, 14):SetText(L(spec[2]))
         a.tabs[key] = tab
     end
-    Skin.Divider(menu, 13, -291, 188)
+    Skin.Divider(menu, 13, -323, 188)
     a.zoneMap = CreateFrame("Frame", nil, menu)
-    a.zoneMap:SetPoint("TOPLEFT", 13, -303)
+    a.zoneMap:SetPoint("TOPLEFT", 13, -335)
     a.zoneMap:SetSize(188, 44)
     a.zoneMap.tiles, a.zoneMap.tint = {}, {.80, .74, .60}
     a.zoneMap.fallback = a.zoneMap:CreateTexture(nil, "BACKGROUND")
     a.zoneMap.fallback:SetAllPoints()
     a.zoneMap.fallback:SetTexture(ICON .. "INV_Misc_Map_01")
     a.zoneMap.fallback:SetTexCoord(.07, .93, .38, .62)
-    text(menu, "GameFontDisableSmall", 13, -356, 187, 12):SetText(L("zone.current"))
-    a.zone = text(menu, "GameFontNormal", 13, -374, 188, 16)
+    text(menu, "GameFontDisableSmall", 13, -388, 187, 12):SetText(L("zone.current"))
+    a.zone = text(menu, "GameFontNormal", 13, -406, 188, 16)
     a.zone:SetWordWrap(true)
-    a.zoneLink = button(menu, L("chronicle.quest_list"), 13, -413, 188,
+    a.zoneLink = button(menu, L("chronicle.quest_list"), 13, -445, 188,
         function() if frame.zoneID then UI.OpenChronicleZone(frame, frame.zoneID) end end, "standard", 12)
-    a.guide = button(menu, "", 13, -448, 188, frame.openZoneGuide, "standard", 12)
-    a.raid = button(menu, L("chronicle.onyxia"), 13, -479, 188, frame.openRaid, "standard", 12)
+    a.guide = button(menu, "", 13, -480, 188, frame.openZoneGuide, "standard", 12)
 
     a.heading = text(body, "GameFontNormal", 15, -12, 405, 20)
     a.back = button(body, L("panel.back"), 474, -12, 150, function()
@@ -435,16 +435,15 @@ function Album.Render(frame, reopening)
     a.zoneLink:SetEnabled(frame.zoneID ~= nil and UI.zoneReady)
     a.guide:SetEnabled(frame.zoneID ~= nil and UI.zoneReady)
     a.guide:SetText(frame.openGuide:GetText())
-    a.raid:SetShown(frame.raid:IsShown())
 
     for key, tab in pairs(a.tabs) do
         local selected = a.category == key
         tab.band:SetVertexColor(selected and 1 or .45, selected and .83 or .42, selected and .52 or .38)
         tab:SetEnabled(not selected or a.collection ~= nil)
     end
-    local reputations = a.category == "reputations"
-    a.list:SetShown(not reputations)
-    if not reputations and a.panel.page then a.panel.page:Hide() end
+    local embedded = a.category == "reputations" or a.category == "raids"
+    a.list:SetShown(not embedded)
+    if not embedded and a.panel.page then a.panel.page:Hide() end
     local overview = a.category == "overview" and not a.collection
     a.back:SetShown(a.collection ~= nil)
     a.subtitle:SetShown(overview)
@@ -472,13 +471,15 @@ function Album.Render(frame, reopening)
     if not a.collection then trackCompletions(a, list) end
     a.seal:SetShown(a.latest ~= nil)
     if a.latest then a.seal:SetText(L("album.seal", a.latest.name)) end
-    if reputations then
-        -- Normal Chronicle refreshes must not reset the filter or the selected faction.
+    if embedded then
+        -- Returning from a quest must preserve the selected raid or faction.
         local page = a.panel.page
-        if not page or not page:IsShown() then
-            UI.RenderReputations(frame)
-        elseif reopening and page.refreshReputations then
-            page.refreshReputations()
+        local raids = a.category == "raids"
+        local refresh = page and (raids and page.refreshRaids or not raids and page.refreshReputations)
+        if not refresh or not page:IsShown() then
+            if raids then UI.RenderRaids(frame) else UI.RenderReputations(frame) end
+        elseif reopening then
+            refresh()
         end
         return
     end
