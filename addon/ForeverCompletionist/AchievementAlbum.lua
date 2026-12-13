@@ -12,7 +12,6 @@ local tabs = {
 }
 local categoryNames = {}
 for _, tab in ipairs(tabs) do categoryNames[tab[1]] = tab[2] end
-local icons = {world = "INV_Misc_Map_01", dungeons = "INV_Misc_Key_10", other = "INV_Misc_Note_01"}
 local PAGE_WIDTH, PAGE_HEIGHT, PAGE_GAP = 864, 508, 12
 local CARD_WIDTH = 616
 -- The curved left cap takes up about 5% of the stretched category texture.
@@ -59,7 +58,8 @@ local function goals(frame)
                 id = entry.id or entry.book.item, name = entry.name, entry = entry, category = "item", view = collection,
                 total = known and (entry.total or 1),
                 done = known and (entry.done or ((entry.status == "owned" or entry.status == "delivered") and 1 or 0)),
-                detail = entry.exploration and KH.Explorer.SourceText(entry)
+                detail = entry.rareZone and KH.Rares.SourceText(entry)
+                    or entry.exploration and KH.Explorer.SourceText(entry)
                     or entry.key and L("keys.location." .. entry.location)
                     or L((entry.recipe and "recipes.status." or entry.book and "books.status." or "pets.status.") .. entry.status),
             }
@@ -107,26 +107,28 @@ local function openGoal(frame, goal)
     end
 end
 
-local explorationByMap
-local function goalIcon(goal)
-    if goal.category == "item" then return Skin.CollectionIcon(goal.view, goal.entry) end
-    if goal.icon then return goal.icon end
-    if goal.category == "world" and GetAchievementInfo then
-        if not explorationByMap then
-            explorationByMap = {}
-            for id, zone in pairs(KH.ExplorationData or {}) do explorationByMap[zone.map] = id end
-        end
-        local id = explorationByMap[KH.Adapter.UiMap(goal.id)]
-        if id then
-            local icon = select(10, GetAchievementInfo(id))
-            if icon then return icon end
-        end
+local function setGoalIcon(texture, goal)
+    if goal.entry and goal.entry.rareZone then
+        return UI.SetZoneArt(texture, goal.id, goal.entry.dungeon)
+    elseif goal.category == "world" or goal.category == "dungeons" then
+        return UI.SetZoneArt(texture, goal.id, goal.category == "dungeons")
     end
-    return ICON .. (icons[goal.category] or "INV_Misc_Note_01")
+    texture.portraitDisplay = nil
+    texture:SetTexCoord(.07, .93, .07, .93)
+    local icon = goal.category == "item" and Skin.CollectionIcon(goal.view, goal.entry) or goal.icon
+    texture:SetTexture(icon or ICON .. "INV_Misc_Note_01")
 end
 
 local function previewText(frame, goal)
     if goal.entry then
+        if goal.entry.rareZone then
+            local names = {}
+            for _, member in ipairs(goal.entry.mobs) do
+                if not member.done then names[#names + 1] = member.name end
+                if #names == 2 then break end
+            end
+            return table.concat(names, "  ·  ")
+        end
         if goal.entry.exploration then
             local places = {}
             for _, place in ipairs(goal.entry.places) do
@@ -168,17 +170,11 @@ local function paint(frame, row, goal, expanded)
     local value = percent(goal)
     local earned = value == 100
     row.name:SetText(goal.name)
-    row.icon:SetTexture(goalIcon(goal))
-    row.icon:SetTexCoord(.07, .93, .07, .93)
-    local portrait = goal.category == "dungeons" and KH.DungeonRunStages[goal.id]
-    if portrait and portrait.portrait and portrait.portrait.display and SetPortraitTextureFromCreatureDisplayID then
-        row.icon:SetTexCoord(0, 1, 0, 1)
-        SetPortraitTextureFromCreatureDisplayID(row.icon, portrait.portrait.display)
-    end
+    setGoalIcon(row.icon, goal)
     local category = goal.detail or L(goal.category == "world" and "album.world_quests"
         or goal.category == "dungeons" and "album.dungeon_quests" or categoryNames[goal.category])
-    -- Exploration rows count every place in the zone.
-    row.count:SetWidth(goal.entry and not goal.entry.exploration and 40 or 92)
+    -- Exploration and rare rows show zone totals.
+    row.count:SetWidth(goal.entry and not goal.entry.total and 40 or 92)
     row.count:SetText(value and L("chronicle.fraction", goal.done, goal.total) or "")
     row.percent:SetText(value and (math.floor(value) .. "%") or "—")
     row.check:SetShown(earned)
@@ -270,12 +266,7 @@ local function paintDungeon(row, goal)
     row.count:SetText(value and L("dungeon.quest_count", goal.done, goal.total) or L("loading.unavailable"))
     row.percent:SetText(value and (math.floor(value) .. "%") or "—")
     row.check:SetShown(value == 100)
-    local dungeon = KH.DungeonRunStages[goal.id]
-    if not UI.SetDungeonPortrait(row.icon, dungeon and dungeon.portrait and dungeon.portrait.display) then
-        row.icon.portraitDisplay = nil
-        row.icon:SetTexture(ICON .. icons.dungeons)
-        row.icon:SetTexCoord(.07, .93, .07, .93)
-    end
+    UI.SetZoneArt(row.icon, goal.id, true)
     row:Show()
 end
 

@@ -79,6 +79,7 @@ function KH.Refresh(forceOverall)
         KH.UI.UpdateOverall(nil, err)
         return
     end
+    KH.Rares.Start()
     local readOK, snapshot = pcall(KH.Adapter.Snapshot)
     if not readOK then
         KH.lastError = tostring(snapshot)
@@ -163,15 +164,16 @@ local function init()
     s.expanded = s.expanded == true; s.locked = s.locked == true
     if s.view ~= "overall" and s.view ~= "quests" and s.view ~= "books"
         and s.view ~= "companions" and s.view ~= "mounts" and s.view ~= "toys" and s.view ~= "recipes"
-        and s.view ~= "tabards" and s.view ~= "keys" and s.view ~= "exploration" and s.view ~= "dungeons" then
+        and s.view ~= "tabards" and s.view ~= "keys" and s.view ~= "exploration" and s.view ~= "rares" and s.view ~= "dungeons" then
         s.view = "zone"
     end
     if s.view ~= "zone" then s.expanded = true end
     s.visible = s.visible ~= false
     s.autoDungeonPlan = s.autoDungeonPlan ~= false
-    -- Older installs saved "all" even when the player had not chosen it.
-    if s.bookMapMode == nil or (s.bookMapMode == "all" and not s.bookMapModeChosen) then
-        s.bookMapMode = "missing"
+    -- Older installs wrote "missing" by default. Keep explicit choices
+    -- and legacy hidden pins, which were never an automatic default.
+    if s.bookMapMode ~= false and not (s.bookMapModeChosen and s.bookMapMode == "missing") then
+        s.bookMapMode = "all"
     end
     if type(s.firstTurnIns) ~= "table" then s.firstTurnIns = {} end
     if type(s.cookingLearned) ~= "table" then s.cookingLearned, s.cookingScanned = nil, nil end
@@ -273,6 +275,7 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
     elseif command == "tabards" or command == "tabardy" then KH.UI.ShowCompact("tabards")
     elseif command == "keys" or command == "klucze" then KH.UI.ShowCompact("keys")
     elseif command == "explore" or command == "eksploracja" then KH.UI.ShowCompact("exploration")
+    elseif command == "rares" or command == "rare" or command == "rzadkie" then KH.UI.ShowCompact("rares")
     elseif command == "rep" or command == "reputations" or command == "reputacje" then
         KH.UI.OpenReputations(KH.UI.ChronicleVisible() and KH.UI.chronicle or nil)
     elseif command == "preview" then alerts.Preview()
@@ -315,6 +318,10 @@ local function collectionChanged(view)
     end)
 end
 
+function KH.RaresChanged()
+    collectionChanged("rares")
+end
+
 local cookingQueued = false
 local function refreshCooking()
     if not started or cookingQueued then return end
@@ -340,6 +347,12 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "TRADE_SKILL_LIST_UPDATE" or event == "NEW_RECIPE_LEARNED" or event == "SPELLS_CHANGED" then
         if started and event == "NEW_RECIPE_LEARNED" then KH.Cooking.NoteLearned(...) end
         refreshCooking()
+    elseif event == "PARTY_KILL" then
+        if started then KH.Rares.OnKill(...) end
+    elseif event == "PLAYER_TARGET_CHANGED" or event == "UPDATE_MOUSEOVER_UNIT" or event == "NAME_PLATE_UNIT_ADDED" then
+        if started then
+            KH.Rares.OnUnit(event == "PLAYER_TARGET_CHANGED" and "target" or event == "UPDATE_MOUSEOVER_UNIT" and "mouseover" or ...)
+        end
     elseif event == "CRITERIA_UPDATE" then
         KH.Explorer.Invalidate()
         KH.LegacyExploration.Refresh()
@@ -381,7 +394,8 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         KH.QueueRefresh()
     elseif event == "ZONE_CHANGED_NEW_AREA" then
         dungeonLocationDirty = true
-        if started and KH.settings.view == "recipes" and KH.UI.HasVisibleWindow() then KH.UI.RenderCollections() end
+        if started and (KH.settings.view == "recipes" or KH.settings.view == "rares")
+            and KH.UI.HasVisibleWindow() then KH.UI.RenderCollections() end
         KH.QueueRefresh()
     elseif event == "BAG_UPDATE_DELAYED" or event == "BANKFRAME_OPENED" or event == "BANKFRAME_CLOSED"
         or event == "PLAYERBANKSLOTS_CHANGED" or event == "PLAYER_EQUIPMENT_CHANGED" then
@@ -427,7 +441,8 @@ eventFrame:RegisterEvent("PET_JOURNAL_LIST_UPDATE")
 eventFrame:RegisterEvent("NEW_PET_ADDED")
 eventFrame:RegisterEvent("NEW_MOUNT_ADDED")
 eventFrame:RegisterEvent("TOYS_UPDATED")
-for _, event in ipairs({"QUEST_DATA_LOAD_RESULT", "ITEM_DATA_LOAD_RESULT", "TRANSMOG_COLLECTION_UPDATED",
+for _, event in ipairs({"PARTY_KILL", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED",
+    "QUEST_DATA_LOAD_RESULT", "ITEM_DATA_LOAD_RESULT", "TRANSMOG_COLLECTION_UPDATED",
     "TRANSMOG_COLLECTION_SOURCE_ADDED", "TRANSMOG_COLLECTION_SOURCE_REMOVED"}) do
     pcall(eventFrame.RegisterEvent, eventFrame, event)
 end

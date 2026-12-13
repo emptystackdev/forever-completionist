@@ -1,12 +1,18 @@
 # Forever Completionist — postęp questów w WoW: Forever
 
-Wersja 0.26.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja 0.27.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
 
 **Postęp → Reputacje** lub `/fc reputacje` otwiera listę frakcji. Ten sam widok znajdziesz w Kronice osiągnięć. Pasek pokazuje postęp w bieżącej randze. Na karcie frakcji znajdziesz też zadania z dziennika, za które Questie podaje dodatnią reputację. Rozwiń grupy w panelu reputacji gry, aby zobaczyć więcej frakcji na liście.
 
 Przewodniki obejmują 45 frakcji, po 33 na postać. Wybierz **Świat**, **PvP**, **Rajdy** lub **Miasta**. W zakładce **Inne** sprawdzisz postęp pozostałych frakcji widocznych w grze. Na dłuższych kartach kliknij rangę, żeby przejść do jej nagród. Najedź na przedmiot, aby sprawdzić opis. Osiągnięcie rangi nie gwarantuje dostępności przedmiotu. Wciąż mogą obowiązywać dodatkowe warunki, w tym zadania i etap udostępniania zawartości. Recepty z Hyjalu o niepotwierdzonej randze pokazujemy osobno.
 
-W zakładce **Kolekcje** kliknij nazwę bieżącej kolekcji. Zobaczysz osiem kafelków z postępem zbierania książek, petów, mountów, zabawek, przepisów kulinarnych, tabardów i kluczy oraz postęp eksploracji. Wybierz kafelek, aby otworzyć listę. Addon zapamiętuje ostatni wybór osobno dla każdej postaci.
+W zakładce **Kolekcje** kliknij nazwę bieżącej kolekcji i wybierz kafelek. Addon zapamiętuje ostatni wybór osobno dla każdej postaci.
+
+W **Ustawieniach → Ikony książek na mapie** wybierz **Wszystkie** (domyślnie), **Brakujące** lub **Ukryte**. Wybór dotyczy mapy i minimapy tej postaci. Lista książek ma własne filtry.
+
+**Kolekcje → Rzadkie moby** (`/fc rares` lub `/fc rzadkie`) pokazuje postęp postaci w każdej strefie. Wyszukaj strefę, nazwę lub ID. Kliknij moba, aby zobaczyć jego model i sprawdzić, gdzie go szukać. Questie dostarcza listę i przybliżone pozycje, więc zasięg katalogu zależy od wersji jego bazy.
+
+Do postępu liczą się zabójstwa zaliczone Tobie lub Twojej grupie, potwierdzone wpisy tej postaci w Forever Dungeon Journal i Twoje ręczne potwierdzenia. Możesz cofnąć ręczne oznaczenie. Niebieski wpis pochodzi ze wspólnego licznika RareScannera, żółty oznacza spotkanie z żywym mobem. Oba pozostają na liście braków. Historia sprzed instalacji może być niepełna. Oba dodatkowe addony są opcjonalne.
 
 **Kolekcje → Eksploracja** (`/fc eksploracja`) pokazuje odkryte miejsca według kryteriów Legacy. Wyszukaj strefę lub miejsce i otwórz kartę strefy. Przy nieodkrytych miejscach ze znanymi współrzędnymi możesz ustawić pinezkę.
 
@@ -37,7 +43,13 @@ Use **`/fc rep`** or choose **Reputations** in Progress or the Achievement Chron
 
 Select **What’s left? → Zone quests** to see the quests still needed in the selected zone and their requirements. Quest availability and locations come from Questie.
 
-Use **`/fc here`** for the selected zone’s checklist and **`/fc explore`** to find missing places. Click a collection name to switch between the eight collections. Your character remembers the last one opened. Use **`/fc preview`** outside combat to test completion alerts. The alert and sound switches are in Settings.
+Use **`/fc here`** for the selected zone’s checklist and **`/fc explore`** to find missing places. Click a collection name to switch collections. Your character remembers the last one opened. Use **`/fc preview`** outside combat to test completion alerts. The alert and sound switches are in Settings.
+
+Open **Collections → Rares** with **`/fc rares`**. Search by zone, name or NPC ID. Select a rare to preview its model and check possible locations. Coverage and coordinates depend on your Questie database.
+
+Under **Settings → Book icons on the map**, choose **All** (default), **Missing** or **Hidden**. This changes the world map and minimap for the current character. The book list has its own filters.
+
+Each character tracks its own solo and group kills. Forever Dungeon Journal can confirm some earlier dungeon kills. You can also mark or undo a past kill by hand. Blue marks an account record from RareScanner. Yellow means you saw the rare alive. Both stay on your missing list. History from before installation may be incomplete. Both companion addons are optional.
 
 Use **Report a bug** on any quest card to preview the diagnostic text and open the GitHub form from the displayed address. Paste the report into the form and describe what you saw in game. The report includes the quest ID, status, addon versions, faction, class and level. The player chooses what to post. [Quest report form](https://github.com/emptystackdev/forever-completionist/issues/new?template=quest-report.yml)
 

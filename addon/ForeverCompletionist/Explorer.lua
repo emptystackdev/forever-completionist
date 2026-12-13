@@ -46,6 +46,18 @@ function Explorer.ForMap(map)
     return Explorer.Zone(byMap[map])
 end
 
+-- Artwork only, without loading every exploration criterion for a zone.
+function Explorer.IconForMap(map)
+    local id = byMap[map]
+    if id and GetAchievementInfo then
+        local icon = select(10, GetAchievementInfo(id))
+        if icon and icon ~= 0 and icon ~= "" then return icon end
+    end
+    -- These two maps have no matching Legacy exploration entry.
+    if map == 1453 then return "Interface\\Icons\\Spell_Arcane_TeleportStormWind" end
+    if map == 2521 then return "Interface\\Icons\\Spell_Nature_Cyclone" end
+end
+
 function Explorer.SourceText(entry)
     if entry.status == "unknown" then return L("explore.waiting") end
     return L("explore.fraction", entry.done, entry.total, math.floor(100 * entry.done / entry.total))

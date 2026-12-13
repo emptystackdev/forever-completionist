@@ -4,7 +4,19 @@ Formerly **Azeroth Quest Completionist**.
 
 Find the last quest, undiscovered place or collectible in a zone in **World of Warcraft: Forever**. Open **`/fc`** for the compact window or **`/fc chronicle`** for the Chronicle. The original **`/aqc`** command also works. The interface and dungeon guides are available in English and Polish.
 
-## What’s new in 0.26.0
+## What’s new in 0.27.0
+
+Open **Collections → Rares** or type **`/fc rares`**. Find your current zone at the top, search for a rare by name or NPC ID and filter the list to show only missing kills. Open a card for a model preview, possible spawn locations, patrol areas or a dungeon entrance. The zone checklist (`/fc here`) and Chronicle track rare kills separately from quests and exploration.
+
+**Green** entries count for this character. **Blue** means RareScanner recorded a kill somewhere on the account. **Yellow** means you saw the rare alive. **Grey** means there is no record. The preview below uses sample progress.
+
+![Felwood rare checklist with two confirmed kills, a RareScanner account record and a live sighting](docs/images/rares-felwood.png)
+
+The addon records solo and group kills. [RareScanner](https://www.curseforge.com/wow/addons/rarescanner) is optional. Forever Dungeon Journal can confirm some earlier dungeon kills for the current character. If you remember an earlier kill, you can mark it manually and undo that choice later. Past records may be incomplete.
+
+We found 418 Alliance and 432 Horde targets across 57 zones and instances in the Questie data we tested. Coverage depends on your faction and Questie version. The addon leaves out entries without a usable zone and NPCs marked as allies of your faction.
+
+## Reputations
 
 Open **Progress → Reputations**, choose the **Reputations** banner in the Achievement Chronicle or type **`/fc rep`**. Check your current standing, find reputation quests in your log and see how many points you need for a particular reward. In the Chronicle, the category menu and quest progress stay visible as you browse.
 
@@ -22,7 +34,7 @@ In **The Maul**, each **Brawl at the Maul** entry now names its opponent and exp
 
 ### Zone checklist
 
-Open **What’s left?** with **`/fc here`**. In the example below, the player has turned in 10 of 27 Felwood quests and explored 7 of 12 places. Both counts are independent. In **Collections**, click the collection name to see all eight lists. A short alert celebrates a completed goal.
+Open **What’s left?** with **`/fc here`**. In the example below, the player has turned in 10 of 27 Felwood quests and explored 7 of 12 places. Rares have their own counter in 0.27.0. In **Collections**, click the collection name to switch lists. A short alert celebrates a completed goal.
 
 ![Collections menu, Felwood checklist and a fully explored Durotar alert](docs/images/collections-checklist.png)
 
@@ -39,7 +51,7 @@ Open **What’s left?** with **`/fc here`**. In the example below, the player ha
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.26.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.27.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Upgrading from the old addon folder? See [moving or resetting settings](addon/ForeverCompletionist/README.md#moving-or-resetting-settings).
 
@@ -53,9 +65,9 @@ Left-click the book beside the minimap or type `/fc chronicle`. The **Achievemen
 
 ![Ten completed zones and one quest left in Durotar. Seven more quests will bring Ireneusz to 50% overall.](docs/images/achievement-chronicle.png)
 
-Switch to **Character sheet** to see your current zone’s progress under the character model, turn-ins and available quests on the right, and all eight collections below them. Both tabs use the same progress bar. You can read zone histories and quest cards here, then use **Back** to return.
+Switch to **Character sheet** to see your current zone’s progress under the character model, turn-ins and available quests on the right, and your collections below them. Both tabs use the same progress bar. You can read zone histories and quest cards here, then use **Back** to return.
 
-![Ireneusz in Felwood with two quests ready to turn in and eight collections, including 421 of 549 places explored](docs/images/character-sheet.png)
+![Earlier Character sheet showing Ireneusz in Felwood with two quests ready to turn in](docs/images/character-sheet.png)
 
 Right-click the minimap book or type `/fc` to toggle the compact window. You can keep both windows open and move them independently. Drag the minimap book to reposition it or hide it in **Settings**.
 
@@ -65,7 +77,7 @@ Open **Zone** and click the zone name. Search by name or area ID, compare comple
 
 ![Preview of the Felwood quest list and the zone picker with Felwood selected](docs/images/compact-zone.png)
 
-The **Progress** tab marks the next 5% milestone. In **Collections**, click the current collection name to see all eight collections and their progress. Pick a tile to switch lists. Each character remembers the last collection you opened. Recipes show the finished food.
+The **Progress** tab marks the next 5% milestone. In **Collections**, click the current collection name to see all nine collections and their progress. Pick a tile to switch lists. Each character remembers the last collection you opened. Recipes show the finished food.
 
 [Compare zone progress](docs/images/compact-progress.png) · [Browse companion pets](docs/images/companion-pets.png) · [Find a cooking recipe](docs/images/cooking-list.png)
 
@@ -107,7 +119,7 @@ Coordinates are adapted from [OpenMap](https://github.com/openmap-world/openmap)
 
 ## Library books
 
-Open **Collections → Books** or **`/fc books`** for the Forever library catalog. Search by title or item ID and filter the results to missing books or your current zone. Book cards show pickup spots, specific directions where available, and the turn-in for your faction. The list reads completed book quests and items currently in your bags or bank. The world map and minimap show missing books by default and remove a book's pins when you pick it up. Use **Map icons** to show all known locations or hide the icons. Minimap icons appear when you are close to a book and follow the current zoom and rotation. Clicking an icon opens the book card. TomTom is optional. The disputed Feralas location is labelled on its card.
+Open **Collections → Books** or **`/fc books`** for the Forever library catalog. Search by title or item ID and filter the results to missing books or your current zone. Book cards show pickup spots, specific directions where available, and the turn-in for your faction. The list reads completed book quests and items currently in your bags or bank. Under **Settings → Book icons on the map**, choose **All** (default), **Missing** or **Hidden**. Minimap icons appear when you are close to a book and follow the current zoom and rotation. Clicking an icon opens the book card. TomTom is optional. The disputed Feralas location is labelled on its card.
 
 The catalog adapts location data from [Librarian Books Forever](https://www.curseforge.com/wow/addons/librarian-forever/files/9944606) by Nacho Roca. The package includes its [MIT notice](addon/ForeverCompletionist/Licenses/Librarian-MIT.txt).
 

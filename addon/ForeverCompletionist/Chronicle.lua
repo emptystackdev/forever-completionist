@@ -19,6 +19,7 @@ local collections = {
     {view = "tabards", title = "tabards.tab"},
     {view = "keys", title = "keys.tab"},
     {view = "exploration", title = "explore.title"},
+    {view = "rares", title = "rares.tab"},
 }
 
 -- Forever adds Blood and Thunder before Warlord's Command. The first three
@@ -385,28 +386,32 @@ function Chronicle.Create(label, button, rowIcon)
 
     local shelf = CreateFrame("Frame", nil, journal)
     shelf:SetPoint("TOPLEFT", links, "BOTTOMLEFT", 0, -12)
-    local columns, pitch = 2, 45
-    local tileWidth = (JOURNAL_WIDTH - 12) / columns
+    local columns, pitch = 2, 36
+    local gap = 12
+    local width = (JOURNAL_WIDTH - gap) / columns
     shelf:SetSize(JOURNAL_WIDTH, 35 + math.ceil(#collections / columns) * pitch)
     Skin.Divider(shelf, 0, 0, JOURNAL_WIDTH)
     text(shelf, "GameFontNormal", 0, -9, JOURNAL_WIDTH, 17):SetText(L("collections.tab"))
     frame.collections = {}
     for index, spec in ipairs(collections) do
         local view = spec.view
-        local x = ((index - 1) % columns) * (tileWidth + 12)
+        local x = ((index - 1) % columns) * (width + gap)
         local y = -35 - math.floor((index - 1) / columns) * pitch
-        local tile = button(shelf, "", x, y, tileWidth, function() UI.ShowCompact(view) end, "action")
+        local tile = button(shelf, "", x, y, width, function() UI.ShowCompact(view) end, "action")
         tile:SetHeight(pitch - 4)
         Skin.CardAction(tile)
-        local icon = Skin.FramedIcon(tile, 3, -1, 40)
+        local icon = Skin.FramedIcon(tile, 3, -1, 30)
         icon:SetTexture(Skin.CollectionIcon(spec.view))
         icon:SetTexCoord(.07, .93, .07, .93)
-        tile.name = text(tile, "GameFontHighlightSmall", 49, -5, tileWidth - 143, 14)
+        tile.name = text(tile, "GameFontHighlightSmall", 40, -2, width - 134, 13)
         tile.name:SetText(L(spec.title))
-        tile.count = text(tile, "GameFontDisableSmall", tileWidth - 90, -7, 80, 12)
+        tile.count = text(tile, "GameFontDisableSmall", width - 90, -3, 80, 12)
         tile.count:SetJustifyH("RIGHT")
-        tile.bar = Skin.SmallMeter(tile, 50, -27, tileWidth - 61, 5)
+        tile.bar = Skin.SmallMeter(tile, 41, -21, width - 52, 5)
         frame.collections[view] = tile
+    end
+    if #collections % columns == 1 then
+        frame.collectionPlaceholder = Skin.CollectionPlaceholder(shelf, frame.collections[collections[#collections].view], gap)
     end
     frame.album = album.Create(frame, text, button, collections)
     frame.viewTabs = {}
