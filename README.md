@@ -4,7 +4,23 @@ Formerly **Azeroth Quest Completionist**.
 
 Find the last quest, undiscovered place or collectible in a zone in **World of Warcraft: Forever**. Open **`/fc`** for the compact window or **`/fc chronicle`** for the Chronicle. The original **`/aqc`** command also works. The interface and dungeon guides are available in English and Polish.
 
-## What’s new in 0.25.0
+## What’s new in 0.26.0
+
+Open **Progress → Reputations**, choose the **Reputations** banner in the Achievement Chronicle or type **`/fc rep`**. Check your current standing, find reputation quests in your log and see how many points you need for a particular reward. In the Chronicle, the category menu and quest progress stay visible as you browse.
+
+![Reputations in the Achievement Chronicle with faction filters and progress toward each next rank](docs/images/reputations.png)
+
+Browse **33 faction guides per character** across the world, battlegrounds, raids and cities. The catalog covers 45 factions across both sides. Jump to a rank on longer cards, compare item levels and pin a contact on the map. Some items require a quest, currency or a later content phase. Other visible factions have a progress view. Your quest completion percentage stays the same.
+
+![Frostwolf Clan rewards at Exalted, including the Horn of the Frostwolf Howler](docs/images/faction-rewards.png)
+
+[See the Frostwolf guide and vendor pin](docs/images/faction-guide.png) · [Compare the compact views](docs/images/compact-reputations.png)
+
+Five quests in **Jaedenar** now include a separate map pin for the entrance to Shadow Hold. [Dousing the Flames of Protection](docs/images/shadow-hold.png) keeps all four brazier pins and suggests the next flame along the tunnel.
+
+In **The Maul**, each **Brawl at the Maul** entry now names its opponent and explains how to start the quest from a trophy.
+
+### Zone checklist
 
 Open **What’s left?** with **`/fc here`**. In the example below, the player has turned in 10 of 27 Felwood quests and explored 7 of 12 places. Both counts are independent. In **Collections**, click the collection name to see all eight lists. A short alert celebrates a completed goal.
 
@@ -23,7 +39,7 @@ Open **What’s left?** with **`/fc here`**. In the example below, the player ha
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.25.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.26.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Upgrading from the old addon folder? See [moving or resetting settings](addon/ForeverCompletionist/README.md#moving-or-resetting-settings).
 
@@ -53,7 +69,7 @@ The **Progress** tab marks the next 5% milestone. In **Collections**, click the 
 
 [Compare zone progress](docs/images/compact-progress.png) · [Browse companion pets](docs/images/companion-pets.png) · [Find a cooking recipe](docs/images/cooking-list.png)
 
-*The Achievement Chronicle and Character sheet screenshots are from the game. Other previews show the addon interface with sample data.*
+*The Character sheet screenshot is from the game. Other images show the addon interface with sample data.*
 
 ## Next step
 

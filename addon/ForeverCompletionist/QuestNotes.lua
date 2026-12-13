@@ -25,7 +25,6 @@ local notes = {
     [60860] = "Odbierz nagrodę u jednego z karczmarzy wskazanych dla twojej frakcji.",
     [60870] = "Odbierz specjalny prezent od Landro Longshot w Booty Bay.",
     [81944] = "Questie wskazuje jeden punkt przyjęcia i oddania. W bazie brakuje treści celu.",
-    [97271] = "Questie ma nazwę tego wpisu. Nie podaje celu ani miejsca rozpoczęcia.",
     [98372] = "Zbadaj ciało strażnika Night Watch w Duskwood. Znalezioną pochodnię można zabrać w dalszą drogę.",
     [98426] = "Wpis techniczny oznaczony przez bazę jako REUSEME.",
     [98338] = "Wpis techniczny między etapami linii szamana w Razorfen Kraul.",

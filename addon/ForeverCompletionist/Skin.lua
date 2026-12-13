@@ -3,6 +3,7 @@ local Skin = {}
 KH.Skin = Skin
 
 local ICON_ATLAS = "Interface\\AddOns\\" .. addonName .. "\\Media\\Icons.tga"
+local FACTION_BANNER = "Interface\\AddOns\\" .. addonName .. "\\Media\\Reputations.tga"
 
 local FONT_DIR = "Interface\\AddOns\\" .. addonName .. "\\Fonts\\"
 
@@ -47,6 +48,12 @@ local iconColors = {
 }
 
 function Skin.SetIcon(texture, key, selected)
+    if key == "reputations" then
+        texture:SetTexture(FACTION_BANNER)
+        texture:SetTexCoord(2 / 32, 30 / 32, 2 / 32, 30 / 32)
+        texture:SetVertexColor(unpack(selected and palette.gold or palette.muted))
+        return
+    end
     local cell = iconCells[key] or iconCells.quests
     local column, row = cell % 4, math.floor(cell / 4)
     texture:SetTexture(ICON_ATLAS)

@@ -8,6 +8,7 @@ local tabs = {
     {"overview", "album.overview", "overall"}, {"world", "album.zones", "zone"},
     {"dungeons", "dungeon.list", "dungeon"}, {"other", "overview.other_categories", "quests"},
     {"collections", "collections.tab", "books"}, {"earned", "status.done", "done"},
+    {"reputations", "rep.title", "reputations"},
 }
 local categoryNames = {}
 for _, tab in ipairs(tabs) do categoryNames[tab[1]] = tab[2] end
@@ -329,25 +330,37 @@ function Album.Create(frame, text, button, collections)
     a.category, a.page, a.collections, a.initialExpansion = "overview", 1, collections, true
     for _, spec in ipairs(collections) do frame.collections[spec.view].albumIcon = Skin.CollectionIcon(spec.view) end
 
-    local menu, body = Album.CreatePanels(a, 214)
+    local menu, panel = Album.CreatePanels(a, 214)
+    local body = CreateFrame("Frame", nil, panel)
+    body:SetAllPoints()
+    a.panel, a.list = panel, body
     text(menu, "GameFontNormal", 13, -15, 185, 16):SetText(L("album.catalog"))
     a.tabs = {}
     local function selectCategory(key)
         a.category, a.page, a.collection = key, 1, nil
         a.expandedID, a.expandedCategory, a.initialExpansion = nil, nil, key == "overview"
-        Album.Render(frame)
+        if a:IsShown() then
+            Album.Render(frame)
+        else
+            -- A slash command may arrive on the character sheet or a quest page.
+            KH.settings.chronicleView = "album"
+            KH.Chronicle.ShowDashboard(frame)
+        end
     end
+    a.selectCategory = selectCategory
     for i, spec in ipairs(tabs) do
         local key = spec[1]
-        local tab = button(menu, "", 7, -49 - (i - 1) * 40, 200, function()
+        local tab = button(menu, "", 7, -46 - (i - 1) * 34, 200, function()
+            if key == "reputations" then return UI.OpenReputations(frame) end
             selectCategory(key)
         end, "action")
-        tab:SetHeight(36)
+        tab:SetHeight(33)
         tab.band = Skin.ListStrip(tab, .7)
         local icon = tab:CreateTexture(nil, "ARTWORK")
         icon:SetSize(18, 18)
         icon:SetPoint("LEFT", 10, 0)
         Skin.SetIcon(icon, spec[3])
+        tab.icon = icon
         rowLabel(text, tab, "GameFontHighlightSmall", 38, 153, 14):SetText(L(spec[2]))
         a.tabs[key] = tab
     end
@@ -424,7 +437,7 @@ local function trackCompletions(album, goals)
     album.latest = current and current.scope == last.scope and current.done == current.total and current or nil
 end
 
-function Album.Render(frame)
+function Album.Render(frame, reopening)
     local a = frame.album
     if not a or not frame:IsShown() or not a:IsShown() then return end
     a.zone:SetText(frame.zone:GetText())
@@ -438,6 +451,9 @@ function Album.Render(frame)
         tab.band:SetVertexColor(selected and 1 or .45, selected and .83 or .42, selected and .52 or .38)
         tab:SetEnabled(not selected or a.collection ~= nil)
     end
+    local reputations = a.category == "reputations"
+    a.list:SetShown(not reputations)
+    if not reputations and a.panel.page then a.panel.page:Hide() end
     local overview = a.category == "overview" and not a.collection
     a.back:SetShown(a.collection ~= nil)
     a.subtitle:SetShown(overview)
@@ -465,6 +481,16 @@ function Album.Render(frame)
     if not a.collection then trackCompletions(a, list) end
     a.seal:SetShown(a.latest ~= nil)
     if a.latest then a.seal:SetText(L("album.seal", a.latest.name)) end
+    if reputations then
+        -- Normal Chronicle refreshes must not reset the filter or the selected faction.
+        local page = a.panel.page
+        if not page or not page:IsShown() then
+            UI.RenderReputations(frame)
+        elseif reopening and page.refreshReputations then
+            page.refreshReputations()
+        end
+        return
+    end
     if overview then
         local near, earned, unknown = {}, {}, false
         for _, goal in ipairs(list) do

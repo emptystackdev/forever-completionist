@@ -1,9 +1,9 @@
 ## Interface: 16001
 ## Title: Forever Completionist
-## Notes: Postep questow, eksploracji i kolekcji w WoW: Forever. Wymaga Questie.
-## Notes-enUS: Track quests, rewards, exploration, cooking recipes, books, pets, mounts, toys, tabards and dungeon keys in WoW: Forever.
+## Notes: Postep questow, eksploracji, reputacji i kolekcji w WoW: Forever. Wymaga Questie.
+## Notes-enUS: Track quests, faction rewards, reputations, exploration, cooking recipes, books, pets, mounts, toys, tabards and dungeon keys in WoW: Forever.
 ## Author: emptystackdev
-## Version: 0.25.0
+## Version: 0.26.0
 ## OptionalDeps: Questie, QuestieDB, TomTom, ForeverRosettaStone, ForeverDungeonJournal
 ## SavedVariables: KronikaAzerothPreferences
 ## SavedVariablesPerCharacter: KronikaHordySettings
@@ -11,6 +11,7 @@
 Core.lua
 LocaleData.lua
 Locale.lua
+Reputations.lua
 QuestieAdapter.lua
 QuestRewardData.lua
 QuestRewards.lua

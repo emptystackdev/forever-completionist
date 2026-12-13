@@ -317,6 +317,7 @@ end
 local modules={QuestieDB=qdb,ZoneDB=zoneDB,QuestiePlayer={HasRequiredRace=function(mask)return mask~=1 end,HasRequiredClass=function()return true end},QuestieJourneyUtils={}}
 QuestieLoader={ImportModule=function(_,name)return modules[name] end}
 Questie={IsForever=true,started=true,API={isReady=true,RegisterOnReady=function(fn)fn()end,RegisterForQuestUpdates=function(fn)Questie.callback=fn end}}
+assert(loadfile(ADDON_PATH.."Reputations.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."QuestieAdapter.lua"))("ForeverCompletionist",KH)
 test("adapter uses live flags and class/race filtering without changing database",function()
     local s=KH.Adapter.Scan(17);eq(s.total,3);eq(s.done,1);eq(s.active,1);eq(s.blocked,1);eq(s.optional,1)
@@ -5604,7 +5605,9 @@ test("Explorer reads live criteria, filters by place, never fakes a pin and refr
     eq(#addon.Explorer.List(nil,true,""),0)
     local toast=addon.Celebrations.frame
     assert(toast:IsShown())
+    eq(bounds(toast, UIParent).y, 56)
     toast.scripts.OnUpdate(toast,4.1); assert(toast:IsShown())
+    eq(bounds(toast, UIParent).y, 56)
     toast.scripts.OnUpdate(toast,4.1); eq(toast:IsShown(),false)
     ui.OpenChronicle()
     local chron=ui.chronicle
@@ -5811,7 +5814,7 @@ test("Completion alert has its own frame and an inset meter", function()
     f.scripts.OnUpdate(f,4.1);eq(f:IsShown(),false)
 end)
 
-test("Completion preview retains the original top offset on wide and standard displays", function()
+test("Completion preview stays centered above the previous alert area on wide and standard displays", function()
     local addon, send = freshSession({})
     send("PLAYER_LOGIN"); drain()
     local width, height = UIParent:GetWidth(), UIParent:GetHeight()
@@ -5821,8 +5824,8 @@ test("Completion preview retains the original top offset on wide and standard di
         local f = addon.Celebrations.frame
         local rect = bounds(f, UIParent)
         eq(rect.x + rect.w / 2, size[1] / 2)
-        eq(rect.y, 158)
-        assert(rect.y + rect.h < size[2] / 2)
+        eq(rect.y, 56)
+        assert(rect.y + rect.h < 158)
         f.scripts.OnUpdate(f, 4.1)
     end
     UIParent:SetSize(width, height)
@@ -5932,6 +5935,396 @@ test("collection menu uses unfiltered totals and refreshes the changed tile only
     ui.RefreshCollection("companions")
     eq(calls, 3)
     UnitFactionGroup = oldFaction
+    KronikaAzerothPreferences, KronikaHordySettings = prefs, settings
+end)
+
+test("Reputations read signed standings, distinguish unknown data, cap at Exalted and filter PvP sides", function()
+    local faction, modern, legacy, byIndex, count = UnitFactionGroup, C_Reputation, GetFactionInfoByID, GetFactionInfo, GetNumFactions
+    local rep = KH.Reputations
+    UnitFactionGroup = function() return "Horde" end
+    GetFactionInfoByID, GetFactionInfo, GetNumFactions = nil, nil, nil
+    C_Reputation = {
+        GetNumFactions = function() return 5 end,
+        GetFactionDataByIndex = function(i)
+            return ({
+                {factionID=10, name="Header", isHeader=true},
+                {factionID=76, name="Orgrimmar", isHeader=true, isHeaderWithRep=true, reaction=8, currentStanding=42041},
+                {factionID=576, name="Timbermaw Hold", reaction=3, currentReactionThreshold=-3000,
+                    nextReactionThreshold=0, currentStanding=-850},
+                {factionID=730, name="Stormpike Guard", reaction=4, currentStanding=0},
+                {factionID=349, name="Ravenholdt", reaction=4, currentStanding=50},
+            })[i]
+        end,
+        GetFactionDataByID = function(id)
+            if id == 729 then return {reaction=7, currentStanding=41800} end
+        end,
+    }
+    local featured, other = rep.List()
+    eq(#featured,33);eq(#other,1);eq(other[1].id,349)
+    local orgrimmar
+    for _, row in ipairs(featured) do if row.id==76 then orgrimmar=row end end
+    eq(orgrimmar.percent,100)
+    eq(featured[1].done,2150);eq(featured[1].total,3000)
+    eq(rep.Remaining(featured[1],5),3850);eq(rep.Remaining(featured[1],8),42850)
+    eq(featured[2].rank,nil);eq(rep.Remaining(featured[2],5),nil)
+    eq(featured[2].vendor.map,1420);eq(featured[5].id,729);eq(rep.Remaining(featured[5],8),200)
+    eq(rep.Remaining(featured[5],6),0)
+    UnitFactionGroup = function() return "Alliance" end
+    C_Reputation = nil
+    GetFactionInfoByID = function(id) if id==730 then return "Stormpike Guard","",5,3000,9000,3550 end end
+    featured = rep.List()
+    eq(featured[5].id,730);eq(featured[5].done,550);eq(featured[5].vendor.title,"Thanthaldis Snowgleam")
+    eq(featured[2].vendor.map,1422)
+    UnitFactionGroup, C_Reputation, GetFactionInfoByID, GetFactionInfo, GetNumFactions = faction, modern, legacy, byIndex, count
+end)
+
+test("Faction cards keep the Chronicle host, use Questie rewards and refresh without altering quest totals", function()
+    local oldLevel = UnitLevel
+    UnitLevel = function() return 56 end
+    local oldSide, oldAPI, oldModule = UnitFactionGroup, C_Reputation, modules.QuestieReputation
+    local prefs, settings = KronikaAzerothPreferences, KronikaHordySettings
+    UnitFactionGroup = function() return "Horde" end
+    local rank, standing = 7, 41200
+    C_Reputation = {GetFactionDataByID = function(id)
+        if id==729 then return {name="Frostwolf Clan",reaction=rank,currentStanding=standing} end
+    end}
+    modules.QuestieReputation = {GetReputationReward=function(id)
+        if id==2 then return {{729,25},{529,-25}} end
+    end}
+    local addon, send = freshSession({})
+    send("PLAYER_LOGIN");drain()
+    local ui = addon.UI
+    local total = ui.summary.total
+    local point
+    addon.Compendium.OpenMap = function(points) point = points[1]; return true end
+    addon.Locale.Set("enUS")
+    ui.reputations.scripts.OnClick()
+    local card = ui.questCard
+    assert(card.copyText:find("Frostwolf Clan",1,true) and not card.copyText:find("Stormpike",1,true))
+    card.actions[5].action()
+    assert(card.copyText:find("Don Julio's Band",1,true) and card.copyText:find("800 to Exalted",1,true))
+    assert(card.copyText:find("Active   ·   +25",1,true))
+    local oldTip, oldRef, link = GameTooltip, SetItemRef
+    GameTooltip = {SetOwner=function() end, Show=function() end, Hide=function() end,
+        SetHyperlink=function(_, value) link=value end}
+    SetItemRef = function(value) link=value end
+    local band
+    for _, action in ipairs(card.actions) do if action.rewardItem==19325 then band=action end end
+    band.scripts.OnEnter(band)
+    eq(link, "item:19325")
+    link=nil;band.action();eq(link,"item:19325")
+    GameTooltip, SetItemRef = oldTip, oldRef
+    card.actions[2].action()
+    eq(point.map,1416);eq(point.x,62.8)
+    card.actions[1].action()
+    eq(card.quest.id,2)
+    card.previous()
+    inCombat = true
+    standing = 41800
+    send("UPDATE_FACTION");drain()
+    assert(card.copyText:find("800 to Exalted",1,true))
+    inCombat = false
+    send("PLAYER_REGEN_ENABLED");drain()
+    assert(card.copyText:find("200 to Exalted",1,true))
+    rank, standing = 8, 42000
+    send("UPDATE_FACTION");drain()
+    assert(card.copyText:find("Highest standing reached",1,true))
+    assert(not card.copyText:find("800 to Exalted",1,true))
+    eq(ui.summary.total,total)
+    card.previous()
+    assert(card.actions[3].rewardItem==nil)
+    card:Hide()
+    addon.Locale.Set("plPL")
+    SlashCmdList.FOREVERCOMPLETIONIST("reputacje")
+    assert(card.copyText:find("Reputacje",1,true))
+    card:Hide()
+    ui.OpenChronicle()
+    local frame = ui.chronicle
+    local album = frame.album
+    local categoryIcons = {}
+    for key, tab in pairs(album.tabs) do
+        local icon = tab.icon
+        local glyph = icon.texture .. ":" .. table.concat(icon.uv, ",")
+        assert(not categoryIcons[glyph], "Repeated Chronicle icon for " .. key)
+        categoryIcons[glyph] = true
+    end
+    album.tabs.reputations.scripts.OnClick()
+    local rep = album.panel.page
+    assert(rep:IsVisible() and album:IsVisible() and not card:IsShown())
+    assert(frame.dashboardHeader:IsVisible() and not album.list:IsVisible() and not frame.pageBack:IsShown())
+    assert(not frame.page or not frame.page:IsShown())
+    assert(album.tabs.dungeons:IsVisible() and not album.tabs.reputations.enabled)
+    eq(rep:GetWidth(), album.panel:GetWidth())
+    eq(rep:GetHeight(), album.panel:GetHeight())
+    assert(rep.content:GetWidth() < rep:GetWidth() and rep.actions[1]:GetWidth() < rep.content:GetWidth())
+    rep.scroll:SetVerticalScroll(42)
+    rep.actions[1].action()
+    assert(rep.copyText:find("Meilosh",1,true) and rep.copyText:find("Gorn One Eye",1,true))
+    assert(rep.back:IsVisible() and album.tabs.dungeons:IsVisible() and frame.dashboardHeader:IsVisible())
+    rep.back.scripts.OnClick()
+    eq(rep.scroll:GetVerticalScroll(),42)
+    rep.navigation[3].action()
+    assert(not rep.navigation[3].enabled and not rep.copyText:find("Timbermaw Hold",1,true))
+    rep.actions[1].action()
+    assert(rep.copyText:find("Don Julio's Band",1,true))
+    point = nil
+    rep.actions[2].action()
+    eq(point.map,1416)
+    rep.scroll:SetVerticalScroll(86)
+    rank, standing = 7, 41200
+    send("UPDATE_FACTION");drain()
+    assert(rep:IsVisible() and rep.copyText:find("800",1,true))
+    eq(rep.scroll:GetVerticalScroll(),86)
+    rep.actions[1].action()
+    assert(frame.page:IsVisible() and not rep:IsVisible() and frame.pageBack:IsVisible())
+    eq(frame.page.quest.id,2)
+    rank, standing = 8, 42000
+    send("UPDATE_FACTION");drain()
+    assert(frame.page:IsVisible() and not album:IsVisible())
+    frame.pageBack.action()
+    assert(rep:IsVisible() and rep.copyText:find("Don Julio's Band",1,true))
+    assert(rep.copyText:find(addon.Locale.Text("rep.maximum"),1,true))
+    eq(rep.scroll:GetVerticalScroll(),86)
+    rep.back.scripts.OnClick()
+    assert(not rep.navigation[3].enabled and not rep.back:IsShown())
+    album.tabs.dungeons.scripts.OnClick()
+    send("UPDATE_FACTION");drain()
+    assert(not rep:IsShown() and album.list:IsVisible() and album.heading:IsVisible())
+    eq(album.category,"dungeons")
+    frame.viewTabs.character.scripts.OnClick()
+    assert(frame.dashboard:IsVisible() and not album:IsVisible())
+    SlashCmdList.FOREVERCOMPLETIONIST("rep")
+    assert(rep:IsVisible() and album:IsVisible() and not frame.dashboard:IsVisible())
+    eq(album.category,"reputations")
+    assert(not rep.navigation[1].enabled and not rep.back:IsShown())
+    eq(ui.summary.total,total)
+    UnitFactionGroup, C_Reputation, modules.QuestieReputation = oldSide, oldAPI, oldModule
+    UnitLevel = oldLevel
+    KronikaAzerothPreferences, KronikaHordySettings = prefs, settings
+end)
+
+test("The Maul separates the three trophy starts from the spectator and the final quest reward", function()
+    local prefs, settings = KronikaAzerothPreferences, KronikaHordySettings
+    local addon, send = freshSession({})
+    send("PLAYER_LOGIN");drain()
+    local point
+    addon.Compendium.OpenMap = function(points) point = points[1]; return true end
+    for _, locale in ipairs({"plPL", "enUS"}) do
+        addon.Locale.Set(locale)
+        for id, item in pairs({[97270]={"The Razza","Razza's Heart"},[99233]={"Skarr the Unbreakable","Skarr's Broken Gauntlet"},
+            [99234]={"Mushgog","Mushgog's Crown of Thorns"}}) do
+            data[id]={name="Brawl at the Maul",zoneOrSort=357,questLevel=60,requiredLevel=55}
+            local q = addon.Adapter.CardQuest(id)
+            local d = addon.Adapter.Details(q)
+            assert(q.name:find(item[1],1,true) and d.start[1]:find(item[2],1,true))
+            eq(data[id].name,"Brawl at the Maul")
+            eq(#d.waypoints.start,0);eq(#d.waypoints.finish,1)
+            assert(addon.NextStep.Quest(q,d):find(item[2],1,true))
+            addon.UI.QuestDetails(q)
+            local card = addon.UI.questCard
+            assert(card.copyText:find("PvP",1,true) and not card.copyText:find(addon.Locale.Text("quest.no_start"),1,true))
+            card.actions[1].action()
+            eq(point.map,1444);eq(point.x,61.9);eq(point.y,30.1)
+            q.status = "active"
+            assert(addon.NextStep.Quest(q,d):find("Griniblix",1,true))
+            addon.UI.QuestDetails(q)
+            assert(not card.copyText:find(addon.Locale.Text("quest.start"),1,true))
+            data[id]=nil
+        end
+        data[97271]={name="Maul or Nothing!",zoneOrSort=357}
+        addon.UI.QuestDetails(addon.Adapter.CardQuest(97271))
+        local text = addon.UI.questCard.copyText
+        for _, name in ipairs({"Shen'dralar Relic","Razza's Heart","Skarr's Broken Gauntlet","Mushgog's Crown of Thorns","Griniblix"}) do
+            assert(text:find(name,1,true))
+        end
+        assert(not text:find(addon.Locale.Text("reward.items_unknown"),1,true))
+        data[97271]=nil
+    end
+    KronikaAzerothPreferences, KronikaHordySettings = prefs, settings
+end)
+
+test("Reputation and preview commands explain combat and disabled alerts without queuing a manual preview", function()
+    local prefs, settings = KronikaAzerothPreferences, KronikaHordySettings
+    local addon, send = freshSession({})
+    send("PLAYER_LOGIN");drain()
+    local messages, previousPrint = {}, print
+    local run = SlashCmdList.FOREVERCOMPLETIONIST
+    print = function(line) messages[#messages+1]=line end
+    for _, locale in ipairs({"plPL","enUS"}) do
+        addon.Locale.Set(locale)
+        inCombat = true
+        run("rep");run("preview")
+        inCombat = false
+        send("PLAYER_REGEN_ENABLED");drain()
+        eq(#messages,2)
+        assert(messages[1]:find("/fc rep",1,true))
+        assert(messages[2]:find("/fc preview",1,true))
+        assert(messages[1]:find(locale=="plPL" and "Po walce" or "after combat",1,true))
+        assert(messages[2]:find(locale=="plPL" and "Po walce" or "after combat",1,true))
+        assert(not addon.UI.questCard or not addon.UI.questCard:IsShown())
+        assert(not addon.Celebrations.frame or not addon.Celebrations.frame:IsShown())
+        addon.Celebrations.Toggle(false)
+        run("preview")
+        assert(messages[3]:find(addon.Locale.Text("celebrate.preview_disabled"),1,true))
+        addon.Celebrations.Toggle(true)
+        run("rep");run("preview")
+        assert(addon.UI.questCard:IsShown() and addon.Celebrations.frame:IsShown())
+        addon.UI.questCard:Hide()
+        addon.Celebrations.frame.scripts.OnUpdate(addon.Celebrations.frame,4.1)
+        eq(#messages,3)
+        messages={}
+    end
+    print = previousPrint
+    KronikaAzerothPreferences, KronikaHordySettings = prefs, settings
+end)
+
+test("Reputation catalog covers both sides, including PvP variants, and keeps each tier in route order", function()
+    local oldSide = UnitFactionGroup
+    local union, records = {}, 0
+    for _,side in ipairs({"Horde","Alliance"}) do
+        UnitFactionGroup = function() return side end
+        local featured = KH.Reputations.List()
+        local index, groups = {}, {}
+        eq(#featured,33)
+        for _, row in ipairs(featured) do
+            local g, seen, last = row.guide, {}, 0
+            assert((not g.side or side==g.side) and not index[row.id])
+            assert(g.id==row.id and #g.rewards>0 and row.vendor and g.emblem>0)
+            if row.vendor.map then
+                assert(row.vendor.x>0 and row.vendor.x<100 and row.vendor.y>0 and row.vendor.y<100)
+            end
+            if not union[row.id] then records=records+#g.rewards end
+            union[row.id], index[row.id] = true, seen
+            groups[g.group]=(groups[g.group] or 0)+1
+            for _, item in ipairs(g.rewards) do
+                local rank,id,name = unpack(item)
+                assert(id>0 and not seen[id] and name~="" and not name:match("Test Item"))
+                assert(rank==0 or rank==-1 or (rank>=4 and rank<=8))
+                local order=rank>0 and rank or 9-rank
+                assert(order>=last,g.name.." is out of order")
+                seen[id], last = item, order
+            end
+        end
+        eq(groups.pvp,4);eq(groups.raids,5);eq(groups.cities,5)
+        eq(index[2747][262801][1],6)
+        eq(index[2758][280363][1],8)
+        eq(index[92][249486][1],6);eq(index[93][249486][1],8)
+        eq(index[2765][274379][1],7);eq(index[2765][274016][1],5)
+        eq(index[909][19288][1],0)
+        if side=="Horde" then
+            assert(index[729] and index[2787] and index[630] and index[2587] and index[510])
+            assert(not (index[730] or index[2740] or index[589] or index[509]))
+            eq(index[889][21566].level,20);eq(index[889][21565].level,40)
+            eq(index[2798][272078].level,28)
+        else
+            assert(index[730] and index[2740] and index[589] and index[2586] and index[509])
+            assert(not (index[729] or index[2787] or index[630] or index[510]))
+            eq(index[2799][271923].level,28);eq(index[2799][271907].level,58)
+        end
+    end
+    local size=0
+    for _ in pairs(union) do size=size+1 end
+    eq(size,45);eq(records,934)
+    UnitFactionGroup = oldSide
+end)
+
+test("Reputation tabs fit, jump to tiers, preserve the list and respect native riding and unconfirmed ranks", function()
+    local oldSide, oldRace = UnitFactionGroup, UnitRace
+    local prefs, settings = KronikaAzerothPreferences, KronikaHordySettings
+    UnitFactionGroup = function() return "Horde" end
+    UnitRace = function() return "Troll","Troll" end
+    local addon, send = freshSession({})
+    send("PLAYER_LOGIN");drain()
+    for _,locale in ipairs({"plPL","enUS"}) do
+        addon.Locale.Set(locale)
+        addon.UI.OpenReputations()
+        local card = addon.UI.questCard
+        local function checkTabs(n)
+            for i,t in ipairs(card.navigation) do
+                eq(t.shown,i<=n)
+                if i<=n then assert(t.width>=t.caption:GetUnboundedStringWidth()+28,t.caption.text) end
+            end
+        end
+        checkTabs(6)
+        card.navigation[3].action()
+        assert(card.copyText:find("Frostwolf Clan",1,true) and not card.copyText:find("Timbermaw Hold",1,true))
+        assert(card.actions[4].shown and not card.actions[5].shown)
+        card.scroll:SetVerticalScroll(17)
+        card.actions[1].action()
+        checkTabs(5)
+        card.navigation[5].action()
+        assert(card.scroll:GetVerticalScroll()>0)
+        card.navigation[1].action();eq(card.scroll:GetVerticalScroll(),0)
+        card.previous()
+        checkTabs(6)
+        eq(card.scroll:GetVerticalScroll(),17)
+        assert(card.copyText:find("Warsong Outriders",1,true) and not card.copyText:find("Timbermaw Hold",1,true))
+        card.navigation[4].action()
+        card.actions[2].action()
+        checkTabs(5)
+        assert(card.copyText:find(addon.Locale.Text("rep.unconfirmed"),1,true))
+        assert(card.copyText:find("Rousing Seed Pod",1,true))
+        card.previous()
+        card.navigation[5].action()
+        card.actions[2].action()
+        checkTabs(0)
+        assert(card.copyText:find(addon.Locale.Text("rep.native"),1,true))
+        assert(card.copyText:find("Zjolnir",1,true))
+        card.previous();card.actions[1].action()
+        assert(not card.copyText:find(addon.Locale.Text("rep.native"),1,true))
+        card:Hide()
+    end
+    UnitFactionGroup, UnitRace = oldSide, oldRace
+    KronikaAzerothPreferences, KronikaHordySettings = prefs, settings
+end)
+
+test("Shadow Hold has a separate entrance pin, keeps objective markers and follows the tunnel past Pain", function()
+    local prefs, settings = KronikaAzerothPreferences, KronikaHordySettings
+    local addon, send = freshSession({})
+    send("PLAYER_LOGIN");drain()
+    local oldMap, oldObjectives, oldQuery = addon.Adapter.UiMap, C_QuestLog.GetQuestObjectives, qdb.QueryObjectSingle
+    addon.Adapter.UiMap = function(area) if area == 361 then return 1448 end return oldMap(area) end
+    local names = {"Pain","Malice","Suffering","Hatred"}
+    local objects, objectives = {}, {}
+    for i,name in ipairs(names) do
+        objects[i]={i,name};objectives[i]={text=name,finished=false}
+    end
+    data[5165]={name="Dousing the Flames of Protection", zoneOrSort=361, objectives={{},objects}}
+    qdb.QueryObjectSingle = function(id,field)
+        if field=="name" then return names[id] elseif field=="spawns" then return {[361]={{36+id,56}}} end
+    end
+    C_QuestLog.GetQuestObjectives = function() return objectives end
+    local q = {id=5165,name=data[5165].name,active=true,status="active",level=55,zoneOrSort=361}
+    local points
+    addon.Compendium.OpenMap = function(value) points=value; return true end
+    for _, locale in ipairs({"plPL","enUS"}) do
+        addon.Locale.Set(locale)
+        q.status="active"
+        for _,o in ipairs(objectives) do o.finished=false end
+        addon.UI.QuestDetails(q)
+        local card = addon.UI.questCard
+        assert(card.copyText:find("Shadow Hold",1,true))
+        card.actions[1].action()
+        eq(#points,1);eq(points[1].map,1448);eq(points[1].x,35.3);eq(points[1].y,58.7)
+        card.actions[2].action();eq(#points,4)
+        local d=addon.Adapter.Details(q)
+        for i,nextGoal in ipairs({"Hatred","Suffering","Malice"}) do
+            objectives[({1,4,3})[i]].finished=true
+            eq(addon.NextStep.Quest(q,d),nextGoal)
+        end
+        q.status="ready"
+        addon.UI.QuestDetails(q)
+        assert(not card.copyText:find("35.3, 58.7",1,true))
+        for _,id in ipairs({5202,5203,5204,5242}) do
+            local quest={id=id,name="Jaedenar",status="active",level=55,zoneOrSort=361}
+            addon.UI.QuestDetails(quest)
+            assert(card.copyText:find("35.3, 58.7",1,true))
+            quest.status="ready"
+            addon.UI.QuestDetails(quest)
+            eq(card.copyText:find("35.3, 58.7",1,true)~=nil,id==5202)
+        end
+    end
+    data[5165],addon.Adapter.UiMap,C_QuestLog.GetQuestObjectives,qdb.QueryObjectSingle=nil,oldMap,oldObjectives,oldQuery
     KronikaAzerothPreferences, KronikaHordySettings = prefs, settings
 end)
 

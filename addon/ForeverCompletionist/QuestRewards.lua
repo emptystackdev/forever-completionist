@@ -14,7 +14,7 @@ local function itemLabel(id, name, quantity, pending)
         name = read(C_Item and C_Item.GetItemNameByID or GetItemInfo, id)
         if not name or name == "" then
             pending[id] = true
-            name = KH.Adapter.ItemName(id) or ("#" .. id)
+            name = KH.Adapter.ItemName(id) or (id == 277559 and "Shen'dralar Relic") or ("#" .. id)
         end
     end
     return (quantity and quantity > 1 and (quantity .. " × ") or "") .. name
@@ -78,6 +78,7 @@ function Rewards.Text(id, loaded)
             math.floor(money / 10000), math.floor(money / 100) % 100, money % 100))
     end
     local record = KH.QuestItemRewards and KH.QuestItemRewards[id]
+    if record == nil and KH.QuestLore and KH.QuestLore[id] then record = KH.QuestLore[id].reward end
     local inLog = read(C_QuestLog and C_QuestLog.IsOnQuest, id)
     local fixed, fixedCount = addItems(lines, pending, id, GetNumQuestLogRewards, GetQuestLogRewardInfo,
         "reward.items", record and record.items, record ~= nil)

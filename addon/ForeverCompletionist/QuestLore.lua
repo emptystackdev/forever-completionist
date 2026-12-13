@@ -3,6 +3,19 @@ local _, KH = ...
 -- Original Polish summaries of the Forever quest records. Questie still owns
 -- objectives, availability and location data. Key every entry by quest ID.
 local toogaOasis = {area = 440, x = 41.2, y = 54.3, label = "map.escort_stop", name = "Tooga"}
+local spectator = {area = 357, x = 61.9, y = 30.1, name = "Griniblix the Spectator"}
+local function shadowHold(options)
+    local entry = options or {}
+    entry.area, entry.x, entry.y, entry.label = 361, 35.3, 58.7, "quest.shadow_hold"
+    entry.entrance = true
+    return entry
+end
+
+local function maulTrophy(mob, item)
+    return {maulMob = mob, maulItem = item, endpoints = spectator,
+        description = "The Maul to otwarta arena PvP na dziedzińcu między wejściami do Dire Maul w Feralas. Zostań na zewnątrz instancji.",
+        tip = "Porozmawiaj z Griniblixem na trybunach nad areną. Zachowaj trofeum do Maul or Nothing!"}
+end
 
 KH.QuestLore = {
     -- The Nesingwary expedition. The three hunters run parallel trials.
@@ -2468,18 +2481,24 @@ KH.QuestLore = {
         description = "Islen przypisuje oczyszczenie studziennej wody duchom, które odpowiedziały na jej wezwanie. Oczyszczoną wodę odsyła do Grety, by druidka mogła ją wykorzystać w Shadow Hold.",
     },
     [5165] = { -- Dousing the Flames of Protection
+        -- The outdoor markers sit above the tunnel. The quest log lists Malice second.
+        approach = shadowHold({hint = "quest.braziers", order = {1, 4, 3, 2}}),
         description = "Oczyszczona przez Islen woda ma zgasić cztery płomienie ochronne Rady Cienia. Greta liczy, że wystarczy to do osłabienia osłony, którą kultyści otoczyli Shadow Hold.",
     },
     [5202] = { -- A Strange Red Key
+        approach = shadowHold({turnInInside = true}),
         description = "Krwistoczerwony klucz wygląda, jakby wykonano go z kości. Ktoś z Rady Cienia nosił go przy sobie, więc trop prowadzi do tego, co jej ludzie trzymają pod zamknięciem w Jaedenar.",
     },
     [5203] = { -- Rescue From Jaedenar
+        approach = shadowHold(),
         description = "Arko’narin chce uciec z Shadow Hold i zdać przełożonym sprawę z tego, co się tam dzieje. Najpierw prosi o pomoc w odzyskaniu własnego ekwipunku i Lightforge, miecza Treya.",
     },
     [5204] = { -- Retribution of the Light
+        approach = shadowHold(),
         description = "Jessir widzi, jak śmierć Treya i wspomnienie jego tortur ciążą na Arko’narin. Prosi o rozprawienie się z Rakaiah i odnalezienie szczątków paladyna.",
     },
     [5242] = { -- A Final Blow
+        approach = shadowHold(),
         description = "Po zgaszeniu ochronnych płomieni Greta postanawia uderzyć prosto w serce Shadow Hold. Śmierć Fel’dana i jego towarzyszek ma pozbawić Radę Cienia przywództwa w Jaedenar.",
     },
     [5249] = { -- To Winterspring!
@@ -7711,10 +7730,12 @@ KH.QuestLore = {
     [96609] = {description = "Smak wina z Silvermoon przypomina Arille’owi o produkcie cenionym w jego domu. Dostawa z rodzimych winnic ma trafić do Dalaranu."},
     [96812] = {description = "Danneth postanowił przyjąć Randala do siebie. Aria ma dowiedzieć się w sierocińcu, że chłopiec odzyska więź z rodziną."},
     [96912] = {description = "Organizator pola pojedynków stawia przed uczestnikami cotygodniowe próby. Pierwsze wezwanie sprawdza ich wytrwałość w serii pojedynków."},
-    [97270] = {description = "Arena Maul ma własne zasady i publiczność. Griniblix obserwuje starcia w Dire Maul i może wprowadzić przybysza w trwające zawody."},
-    [99233] = {description = "Arena Maul ma własne zasady i publiczność. Griniblix obserwuje starcia w Dire Maul i może wprowadzić przybysza w trwające zawody."},
-    [99234] = {description = "Arena Maul ma własne zasady i publiczność. Griniblix obserwuje starcia w Dire Maul i może wprowadzić przybysza w trwające zawody."},
-    [97271] = {description = "To zapis dalszej sprawy turniejowej na Maul po rozmowie ze Spectatorem. Sam rekord nie zawiera opisu kolejnego wyzwania."},
+    [97270] = maulTrophy("The Razza", "Razza's Heart"),
+    [99233] = maulTrophy("Skarr the Unbreakable", "Skarr's Broken Gauntlet"),
+    [99234] = maulTrophy("Mushgog", "Mushgog's Crown of Thorns"),
+    [97271] = {endpoints = spectator, reward = {items = {277559, 1}},
+        description = "Griniblix obserwuje otwartą arenę PvP na dziedzińcu między wejściami do Dire Maul w Feralas.",
+        tip = "Zanieś Griniblixowi trzy trofea z areny, żeby zdobyć Shen'dralar Relic.\nThe Razza — Razza's Heart\nSkarr the Unbreakable — Skarr's Broken Gauntlet\nMushgog — Mushgog's Crown of Thorns"},
     [98426] = {description = "Wpis techniczny z oznaczeniem REUSEME. Brakuje mu treści zadania oraz potwierdzonego zleceniodawcy."},
     [98529] = {description = "Wpis dotyczy zapotrzebowania na skrzynki Junkboxes. W bazie nie ma rozwiniętej rozmowy wyjaśniającej warunki i odbiorcę dostawy."},
     [99194] = {description = "Ta pozycja zachowuje rozliczenie darowizny Runecloth. Sam wpis nie wskazuje, w jakich okolicznościach można oddać partię płótna."},

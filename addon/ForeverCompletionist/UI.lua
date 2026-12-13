@@ -215,16 +215,19 @@ local function selectionMarker(b)
     b.selected = Skin.Selected(b)
 end
 
-local function fitTabRow(tabs, x, y, width, padding)
+local function fitTabRow(tabs, x, y, width, padding, count)
+    count = count or #tabs
     local minimum, total = {}, 0
-    for i, tab in ipairs(tabs) do
+    for i = 1, count do
+        local tab = tabs[i]
         minimum[i] = math.ceil(tab.caption:GetUnboundedStringWidth()) + padding
         total = total + minimum[i]
     end
     local ratio = math.min(1, width / total)
-    local extra = (width - total * ratio) / #tabs
+    local extra = (width - total * ratio) / count
     local edge, used = 0, 0
-    for i, tab in ipairs(tabs) do
+    for i = 1, count do
+        local tab = tabs[i]
         used = used + minimum[i]
         local nextEdge = math.floor(used * ratio + i * extra + .5)
         tab:ClearAllPoints()
@@ -1012,7 +1015,9 @@ function UI.Create()
     end)
     UI.overallBar:SetScript("OnLeave", UI.HideTooltip)
     UI.overallStats = counters(o, -174)
-    UI.overallExtras = label(o, "GameFontDisableSmall", INSET, -212, CONTENT_WIDTH)
+    UI.overallExtras = label(o, "GameFontDisableSmall", INSET, -212, CONTENT_WIDTH - 111)
+    UI.reputations = button(o, L("rep.title"), INSET + CONTENT_WIDTH - 105, -206, 105,
+        function() UI.OpenReputations() end, "primary")
     UI.CreateOverviewList()
     UI.CreateQuestList()
     UI.CreateBookList()
@@ -1438,11 +1443,12 @@ local function openQuestReport(q)
     copyWindow(L("report.quest_title"), table.concat(lines, "\n"), QUEST_ISSUE_URL)
 end
 
-local function createQuestCard(host)
+local function createQuestCard(host, embedded)
     local f
     if host then
         f = CreateFrame("Frame", nil, host)
-        f:SetPoint("TOP", host, "TOP", 0, -117)
+        if embedded then f:SetPoint("TOPLEFT", host, "TOPLEFT")
+        else f:SetPoint("TOP", host, "TOP", 0, -117) end
         f.TitleText = label(f, "GameFontNormal", CARD_INSET, -13)
         f.TitleText:SetJustifyH("LEFT")
     else
@@ -1457,7 +1463,13 @@ local function createQuestCard(host)
         f:SetClampedToScreen(true)
         f:EnableMouse(true)
     end
-    f:SetSize(CARD_WIDTH, CARD_HEIGHT)
+    local width = embedded and host:GetWidth() or CARD_WIDTH
+    local height = embedded and host:GetHeight() or CARD_HEIGHT
+    local inset = embedded and 15 or CARD_INSET
+    f:SetSize(width, height)
+    f.inset = inset
+    f.pageWidth = width - 2 * inset - 22
+    f.textWidth = f.pageWidth - 2 * CARD_PAGE_MARGIN
     f:SetScript("OnHide", function(self)
         local afterDismiss = self.afterDismiss
         self.afterDismiss = nil
@@ -1465,32 +1477,37 @@ local function createQuestCard(host)
     end)
     if not host then Skin.DraggableHeader(f, "detailCardPosition") end
     f.TitleText:ClearAllPoints()
-    f.TitleText:SetPoint("TOPLEFT", CARD_INSET, -13)
-    f.TitleText:SetWidth(CARD_WIDTH - CARD_INSET - 54)
+    f.TitleText:SetPoint("TOPLEFT", inset, -13)
+    f.TitleText:SetWidth(width - inset - 54)
     f.TitleText:SetWordWrap(true)
     f.TitleText:SetJustifyV("TOP")
-    f.meta = label(f, "GameFontDisableSmall", 0, 0, CARD_WIDTH - 2 * CARD_INSET)
+    f.meta = label(f, "GameFontDisableSmall", 0, 0, width - 2 * inset)
     f.meta:SetFont(Skin.FontPath(), CARD_META_SIZE, "")
     f.meta:SetWordWrap(true)
     f.meta:SetJustifyV("TOP")
 
     local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
-    Skin.Page(scroll)
+    if not embedded then Skin.Page(scroll) end
     local content = CreateFrame("Frame", nil, scroll)
-    content:SetSize(CARD_PAGE_WIDTH, 1)
+    content:SetSize(f.pageWidth, 1)
     scroll:SetScrollChild(content)
     f.scroll, f.content, f.sections, f.actions = scroll, content, {}, {}
-    f.feedback = label(f, "GameFontNormalSmall", CARD_INSET, -CARD_HEIGHT + 59, CARD_WIDTH - 2 * CARD_INSET)
+    f.feedback = label(f, "GameFontNormalSmall", inset, -height + 59, width - 2 * inset)
     f.feedback:SetWordWrap(false)
-    f.footerRule = Skin.Divider(f, CARD_INSET, -CARD_HEIGHT + 39, CARD_WIDTH - 2 * CARD_INSET)
-    local footer = -CARD_HEIGHT + 34
+    f.footerRule = Skin.Divider(f, inset, -height + 39, width - 2 * inset)
+    local footer = -height + 34
     local copy = button(f, L("copy.button"), 0, footer, 168, function()
         copyWindow(L("copy.title"), f.copyText)
     end, "standard")
     copy:ClearAllPoints()
-    copy:SetPoint("BOTTOMRIGHT", -CARD_INSET, 8)
+    copy:SetPoint("BOTTOMRIGHT", -inset, 8)
     f.copy = copy
-    f.back = button(f, L("panel.back"), CARD_INSET, footer, 96, function() if f.previous then f.previous() end end, "primary")
+    f.back = button(f, L("panel.back"), inset, footer, embedded and 150 or 96,
+        function() if f.previous then f.previous() end end, embedded and "standard" or "primary", embedded and 12 or nil)
+    if embedded then
+        f.back:ClearAllPoints()
+        f.back:SetPoint("TOPRIGHT", -inset, -12)
+    end
     f.report = button(f, L("report.quest_title"), CARD_INSET, footer, 120, function()
         if f.quest then openQuestReport(f.quest) end
     end, "standard")
@@ -1666,8 +1683,8 @@ local function cardSection(card, index, section, y)
         block = {
             frame = frame,
             accent = Skin.SectionAccent(frame),
-            title = label(frame, "GameFontNormal", 0, 0, CARD_TEXT_WIDTH, true),
-            body = label(frame, "GameFontHighlight", 0, 0, CARD_TEXT_WIDTH, true),
+            title = label(frame, "GameFontNormal", 0, 0, card.textWidth, true),
+            body = label(frame, "GameFontHighlight", 0, 0, card.textWidth, true),
         }
         block.body:SetWordWrap(true)
         block.body:SetSpacing(3)
@@ -1678,7 +1695,7 @@ local function cardSection(card, index, section, y)
     local frame, visual = block.frame, section.visual
     frame:ClearAllPoints()
     frame:SetPoint("TOPLEFT", CARD_PAGE_MARGIN, -y)
-    frame:SetWidth(CARD_TEXT_WIDTH)
+    frame:SetWidth(card.textWidth)
     frame:Show()
     local x, top, hasPortrait = 0, 0, false
     block.accent:SetShown(section.title ~= nil and not visual and not section.reading)
@@ -1696,11 +1713,11 @@ local function cardSection(card, index, section, y)
             block.fill, block.trim, block.paper = Skin.CardPanel(frame)
             block.icon = frame:CreateTexture(nil, "ARTWORK")
             block.icon:SetPoint("TOPLEFT", 12, -11)
-            block.kicker = label(frame, "GameFontDisableSmall", 50, -9, CARD_TEXT_WIDTH - 70, true)
+            block.kicker = label(frame, "GameFontDisableSmall", 50, -9, card.textWidth - 70, true)
             block.kicker:SetFont(Skin.FontPath(), 11, "")
             block.bar = CreateFrame("StatusBar", nil, frame)
             block.bar:SetPoint("BOTTOMLEFT", 50, 10)
-            block.bar:SetSize(CARD_TEXT_WIDTH - 62, 4)
+            block.bar:SetSize(card.textWidth - 62, 4)
             block.bar:SetMinMaxValues(0, 1)
             Skin.Bar(block.bar)
         end
@@ -1739,7 +1756,7 @@ local function cardSection(card, index, section, y)
         block.kicker:Hide()
         block.bar:Hide()
     end
-    local width = CARD_TEXT_WIDTH - x - (hasPortrait and 82 or visual and 12 or 0)
+    local width = card.textWidth - x - (hasPortrait and 82 or visual and 12 or 0)
     block.title:ClearAllPoints()
     block.title:SetPoint("TOPLEFT", x, -top)
     block.title:SetFont(Skin.FontPath(section.title), section.reading and 21 or visual and visual.kicker and 19 or 14, "")
@@ -1769,7 +1786,7 @@ local function cardActionLayout(control, action)
     if control.meter then control.meter:Hide() end
     if visual and not control.visualIcon then
         control.visualIcon = rowIcon(control, visual.icon, 20, 10)
-        control.subline = label(control, "GameFontDisableSmall", 38, 0, CARD_TEXT_WIDTH - 82, true)
+        control.subline = label(control, "GameFontDisableSmall", 38, 0, control:GetWidth() - 82, true)
         control.subline:SetFont(Skin.FontPath(), 11, "")
         control.subline:SetWordWrap(true)
         control.focusLine = control:CreateTexture(nil, "OVERLAY")
@@ -1788,7 +1805,7 @@ local function cardActionLayout(control, action)
             control.focusLine:Hide()
         end
         control.caption:SetPoint("LEFT", 9, 0)
-        control.caption:SetWidth(CARD_TEXT_WIDTH - (action.map and 99 or 82))
+        control.caption:SetWidth(control:GetWidth() - (action.map and 99 or 82))
         return math.max(action.height or (action.detail and 42 or 28),
             math.ceil(control.caption:GetStringHeight()) + 10)
     end
@@ -1801,15 +1818,18 @@ local function cardActionLayout(control, action)
     end
     control.focusLine:SetShown(visual.color ~= nil)
     if visual.color then control.focusLine:SetColorTexture(unpack(visual.color)) end
-    local width = CARD_TEXT_WIDTH - (visual.marker and 100 or 64)
+    local width = control:GetWidth() - (visual.marker and 100 or 64)
     control.caption:SetWidth(width)
     if visual.percent then
         control.subline:Hide()
         control.caption:SetPoint("TOPLEFT", 38, -7)
-        control.meter = control.meter or Skin.ChronicleMeter(control, 39, -28, CARD_TEXT_WIDTH - 114, 6)
+        local meterTop = math.max(28, math.ceil(control.caption:GetStringHeight()) + 12)
+        control.meter = control.meter or Skin.ChronicleMeter(control, 39, -28, control:GetWidth() - 114, 6)
+        control.meter:ClearAllPoints()
+        control.meter:SetPoint("TOPLEFT", 39, -meterTop)
         Skin.SetMeterProgress(control.meter, visual.percent)
         control.meter:Show()
-        return 44
+        return meterTop + 16
     end
     if not visual.detail then
         control.subline:Hide()
@@ -1940,26 +1960,31 @@ end
 
 local function prepareCard(title, subtitle, previous, page, quest, previewData, navigation, presentation)
     local host = presentation and presentation.host
+    local embedded = presentation and presentation.embedded
     if UI.settingsPanel then UI.settingsPanel:Hide() end
     local f
     if host then
-        f = host.page or createQuestCard(host)
+        f = host.page or createQuestCard(host, embedded)
         host.page = f
-        KH.Chronicle.ShowPage(host, previous, presentation.backLabel,
-            L("chronicle.title") .. " › " .. (presentation.path or title))
+        if not embedded then
+            KH.Chronicle.ShowPage(host, previous, presentation.backLabel,
+                L("chronicle.title") .. " › " .. (presentation.path or title))
+        end
     else
         f = UI.questCard or createQuestCard()
         UI.questCard = f
         f:SetFrameStrata("DIALOG")
     end
     f.refreshLibrary, f.collection, f.refreshChecklist = nil, previewData, nil
+    f.refreshReputations = nil
     if UI.textWindow then UI.textWindow:Hide() end
     local sidebar = presentation and presentation.sidebar
     local extra = sidebar and CARD_SIDEBAR_WIDTH or 0
-    local width = CARD_WIDTH + extra
-    local titleInset = sidebar and not presentation.plainTitle and CARD_INSET + 77 or CARD_INSET
+    local width = (embedded and host:GetWidth() or CARD_WIDTH) + extra
+    local inset = f.inset
+    local titleInset = sidebar and not presentation.plainTitle and inset + 77 or inset
     f:SetWidth(width)
-    f.footerRule:SetWidth(width - 2 * CARD_INSET)
+    f.footerRule:SetWidth(width - 2 * inset)
     if not host then
         f:SetScale(math.min(KH.settings.scale, (UIParent:GetWidth() - 24) / width,
             (UIParent:GetHeight() - 24) / CARD_HEIGHT))
@@ -1967,12 +1992,12 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
     if sidebar and not presentation.plainTitle then renderCardPortrait(f, presentation.portrait)
     elseif f.cover then f.cover:Hide() end
     f.TitleText:ClearAllPoints()
-    f.TitleText:SetPoint("TOPLEFT", titleInset, -13)
-    f.TitleText:SetWidth(width - titleInset - 54)
-    f.TitleText:SetFont(Skin.FontPath(title), CARD_TITLE_SIZE, "")
+    f.TitleText:SetPoint("TOPLEFT", titleInset, embedded and -12 or -13)
+    f.TitleText:SetWidth(width - titleInset - (embedded and previous and 175 or 54))
+    f.TitleText:SetFont(Skin.FontPath(title), embedded and 20 or CARD_TITLE_SIZE, "")
     f.TitleText:SetHeight(0)
     f.TitleText:SetText(title)
-    if f.TitleText:GetStringHeight() > 2 * (CARD_TITLE_SIZE + 4) then
+    if not embedded and f.TitleText:GetStringHeight() > 2 * (CARD_TITLE_SIZE + 4) then
         f.TitleText:SetFont(Skin.FontPath(title), 24, "")
     end
     local titleHeight = math.ceil(f.TitleText:GetStringHeight())
@@ -1980,7 +2005,7 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
     local metaTop = 13 + titleHeight + 6
     f.meta:ClearAllPoints()
     f.meta:SetPoint("TOPLEFT", titleInset, -metaTop)
-    f.meta:SetWidth(width - titleInset - CARD_INSET)
+    f.meta:SetWidth(width - titleInset - inset)
     f.meta:SetHeight(0)
     f.meta:SetText(subtitle)
     f.meta:SetShown(subtitle ~= "")
@@ -1991,7 +2016,7 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
         Skin.HeaderHeight(f, headerHeight)
         f.dragHandle:SetHeight(headerHeight - 5)
     end
-    local pageTop = headerHeight + 10
+    local pageTop = embedded and math.max(48, metaTop + metaHeight + 4) or headerHeight + 10
     if navigation then
         f.navigation = f.navigation or {}
         for i, item in ipairs(navigation) do
@@ -2009,14 +2034,16 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
             tab.selected:SetShown(item.selected)
             tab:Show()
         end
-        fitTabRow(f.navigation, CARD_INSET, -pageTop, CARD_PAGE_WIDTH + extra, 42)
+        -- Cards share tab controls, but the number of tabs varies by page.
+        for i = #navigation + 1, #f.navigation do f.navigation[i]:Hide() end
+        fitTabRow(f.navigation, inset, -pageTop, f.pageWidth + extra, 42, #navigation)
         pageTop = pageTop + 34
     elseif f.navigation then
         for _, tab in ipairs(f.navigation) do tab:Hide() end
     end
     f.scroll:ClearAllPoints()
-    f.scroll:SetPoint("TOPLEFT", CARD_INSET + extra, -pageTop)
-    f.scroll:SetPoint("BOTTOMRIGHT", -CARD_INSET - 22, CARD_BOTTOM)
+    f.scroll:SetPoint("TOPLEFT", inset + extra, -pageTop)
+    f.scroll:SetPoint("BOTTOMRIGHT", -inset - 22, CARD_BOTTOM)
     f.feedback:Hide()
     f.previous = previous
     f.quest = quest
@@ -2026,7 +2053,7 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
     f.afterDismiss = nil
     f.chainRequest = nil
     f.dungeonRun = nil
-    local showBack = previous ~= nil and not host
+    local showBack = previous ~= nil and (not host or embedded)
     if showBack then f.back:SetText(L("panel.back")) end
     f.back:SetShown(showBack)
     if quest then
@@ -2069,11 +2096,11 @@ local function drawCardContents(f, title, subtitle, sections, previewData, prese
             actionIndex = actionIndex + 1
             local control = f.actions[actionIndex]
             if not control then
-                control = button(f.content, "", 0, 0, CARD_TEXT_WIDTH, function(self) self.action() end, "action", 13)
+                control = button(f.content, "", 0, 0, f.textWidth, function(self) self.action() end, "action", 13)
                 Skin.CardAction(control)
                 control.caption:ClearAllPoints()
                 control.caption:SetPoint("LEFT", 9, 0)
-                control.caption:SetWidth(CARD_TEXT_WIDTH - 82)
+                control.caption:SetWidth(f.textWidth - 82)
                 control.caption:SetJustifyH("LEFT")
                 control.caption:SetWordWrap(true)
                 control.marker = label(control, "GameFontNormal", 0, 0, 57)
@@ -2081,13 +2108,24 @@ local function drawCardContents(f, title, subtitle, sections, previewData, prese
                 control.marker:SetPoint("RIGHT", -9, 0)
                 control.marker:SetJustifyH("RIGHT")
                 control.marker:SetFont(Skin.FontPath(), 13, "")
-                control.mapIcon = rowIcon(control, "pin", 15, CARD_TEXT_WIDTH - 81)
+                control.mapIcon = rowIcon(control, "pin", 15, f.textWidth - 81)
+                control:SetScript("OnEnter", function(self)
+                    if self.rewardItem and GameTooltip then
+                        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                        GameTooltip:SetHyperlink("item:" .. self.rewardItem)
+                        GameTooltip:Show()
+                    end
+                end)
+                control:SetScript("OnLeave", function(self)
+                    if self.rewardItem and GameTooltip then GameTooltip:Hide() end
+                end)
                 f.actions[actionIndex] = control
             end
             control:ClearAllPoints()
             control:SetPoint("TOPLEFT", CARD_PAGE_MARGIN, -y)
             local height = cardActionLayout(control, action)
             control.action = action.run
+            control.rewardItem = action.rewardItem
             control:Show()
             copy[#copy + 1] = action.label
             if action.visual and action.visual.detail then copy[#copy + 1] = action.visual.detail end
@@ -2110,7 +2148,7 @@ local function drawCardContents(f, title, subtitle, sections, previewData, prese
         for _, entry in ipairs(sidebar.entries) do copy[#copy + 1] = entry.label end
     end
     f.copyText = presentation and presentation.copyText or table.concat(copy, "\n")
-    f.content:SetHeight(math.max(CARD_HEIGHT - pageTop - CARD_BOTTOM, y))
+    f.content:SetHeight(math.max(f:GetHeight() - pageTop - CARD_BOTTOM, y))
     f.scroll:UpdateScrollChildRect()
 end
 
@@ -2425,6 +2463,159 @@ local function addLocation(sections, title, text, points, host)
     else addSection(sections, title, text) end
 end
 
+function UI.OpenReputations(host)
+    if InCombatLockdown() then
+        print(KH.displayName .. " · " .. L("rep.combat"))
+        return
+    end
+    if host then
+        if host.album.panel.page then host.album.panel.page:Hide() end
+        host.album.selectCategory("reputations")
+    else
+        UI.RenderReputations()
+    end
+end
+
+-- Only quest details use the full Chronicle page. Factions share the category panel.
+function UI.RenderReputations(host, selected, offset, filter, listOffset)
+    if InCombatLockdown() then return end
+    local panel = host and host.album.panel
+    local rep, sections = KH.Reputations, {}
+    local icon = C_Item and C_Item.GetItemIconByID or GetItemIcon
+    local featured, other = rep.List()
+    local title, subtitle = L("rep.title"), L("rep.intro")
+    local previous, card, tabs
+    filter = filter or "all"
+    local function open(id, scroll)
+        UI.RenderReputations(host, id, scroll, filter, listOffset)
+    end
+    local function summary(row)
+        local rank = rep.ranks[row.rank] or L("rep.unknown")
+        if row.total then return rank .. "   ·   " .. row.done .. " / " .. row.total end
+        return rank
+    end
+    local function list(rows)
+        local actions = {}
+        for _, row in ipairs(rows) do
+            local id = row.id
+            local marker = row.percent and (row.percent .. "% ›") or "›"
+            actions[#actions + 1] = {label = row.name .. "   ·   " .. summary(row),
+                visual = {icon = row.rank == 8 and "done" or "reputations", marker = marker, percent = row.percent,
+                    texture = row.rank ~= 8 and row.guide and icon and icon(row.guide.emblem)},
+                run = function()
+                    listOffset = card.scroll:GetVerticalScroll()
+                    open(id)
+                end}
+        end
+        return actions
+    end
+    local current
+    for _, group in ipairs({featured, other}) do
+        for _, row in ipairs(group) do if row.id == selected then current = row end end
+    end
+    if not current then
+        selected = nil
+        tabs = {}
+        for _, spec in ipairs({{"all","overall"}, {"world","zone"}, {"pvp","held"},
+            {"raids","dungeon"}, {"cities","mounts"}, {"more","books"}}) do
+            local key = spec[1]
+            tabs[#tabs + 1] = {label = L("rep." .. key), icon = spec[2], selected = filter == key,
+                run = function() UI.RenderReputations(host, nil, nil, key) end}
+        end
+        local visible = {}
+        for _, row in ipairs(featured) do
+            if filter == "all" or filter == row.guide.group then visible[#visible + 1] = row end
+        end
+        addSection(sections, L("rep.guides") .. "  ·  " .. #visible, nil, list(visible))
+        if filter == "all" or filter == "more" then
+            addSection(sections, L("rep.others"), L("rep.scope"), list(other))
+        end
+    else
+        local guide, vendor = current.guide, current.vendor
+        title, subtitle = current.name, L("rep.title")
+        previous = function() open(nil, listOffset) end
+        local hint = current.rank == 8 and L("rep.maximum")
+            or current.total and L("rep.next", current.total - current.done, rep.ranks[current.rank + 1])
+        addSection(sections, summary(current), hint, nil, {icon = current.rank == 8 and "done" or "reputations",
+            progress = current.total and current.done / current.total or current.rank == 8 and 1 or nil})
+        local quests = {}
+        local function returnToFaction()
+            if host then KH.Chronicle.ShowDashboard(host) else open(selected) end
+        end
+        for _, record in ipairs(KH.Adapter.ReputationQuests(selected)) do
+            local q = record.quest
+            quests[#quests + 1] = questAction(q, returnToFaction,
+                q.name .. "   ·   +" .. record.points, nil, nil, host, current.name)
+        end
+        addSection(sections, L("rep.active"), nil, quests)
+        if guide and guide.native then
+            local earning = L(guide.native == "Skyborne" and "rep.sky" or "rep.city")
+            addSection(sections, L("rep.how"), {earning, L("mounts.source." .. guide.hint)})
+        elseif guide or rep.otherHints[selected] then
+            addSection(sections, L("rep.how"), L("rep." .. (guide and guide.hint or rep.otherHints[selected])))
+        end
+        if vendor then
+            local location = vendor.title .. "  ·  " .. vendor.zone
+            if vendor.map then location = location .. (" %.1f, %.1f"):format(vendor.x, vendor.y) end
+            addLocation(sections, L("rep.vendor"), location, vendor.map and {vendor} or {}, panel)
+        end
+        if not guide then
+            addSection(sections, L("rep.rewards"), L("rep.noItems"))
+        else
+            addSection(sections, L("rep.rewards") .. "  ·  " .. #guide.rewards, L("rep.note"))
+            local function jump(label, index, iconKey)
+                return {label = label, icon = iconKey, selected = false, run = function()
+                    local y = index and card.sections[index].offset or 0
+                    card.scroll:SetVerticalScroll(math.min(y, card.scroll:GetVerticalScrollRange()))
+                end}
+            end
+            if #guide.rewards > 18 then tabs = {jump(L("rep.top"), nil, "overall")} end
+            local actions, last
+            for _, item in ipairs(guide.rewards) do
+                local rank, id, name = unpack(item)
+                if rank ~= last then
+                    local heading
+                    if rank == -1 then
+                        heading = L("rep.unconfirmed")
+                    elseif rank == 0 then
+                        heading = L("rep.exchange")
+                    elseif rep.NativeRiding(guide) then
+                        heading = L("rep.native")
+                    else
+                        local left = rep.Remaining(current, rank)
+                        local state = left == 0 and L("rep.unlocked") or left and L("rep.short", left) or L("rep.unknown")
+                        heading = rep.ranks[rank] .. "  ·  " .. state
+                    end
+                    actions, last = {}, rank
+                    sections[#sections + 1] = {title = heading, actions = actions}
+                    if tabs then
+                        tabs[#tabs + 1] = jump(rep.ranks[rank] or L("rep.unknownRank"), #sections, "pin")
+                    end
+                end
+                local label = item.level and (name .. "   ·   " .. L("rep.level", item.level)) or name
+                actions[#actions + 1] = {label = label, rewardItem = id,
+                    visual = {icon = "available", texture = icon and icon(id) or "Interface\\Icons\\INV_Misc_Bag_10",
+                        detail = item.quest and L("rep.quest", item.quest) or item.source},
+                    run = function()
+                        if SetItemRef then SetItemRef("item:" .. id, "[" .. name .. "]", "LeftButton") end
+                    end}
+            end
+        end
+    end
+    card = showCard(title, panel and current and "" or subtitle, sections, previous, nil, nil, nil, tabs,
+        {host = panel, embedded = panel ~= nil})
+    if offset then card.scroll:SetVerticalScroll(math.min(offset, card.scroll:GetVerticalScrollRange())) end
+    card.refreshReputations = function() open(selected, card.scroll:GetVerticalScroll()) end
+end
+
+function UI.RefreshReputations()
+    local function refresh(card)
+        if card and card:IsVisible() and card.refreshReputations then card.refreshReputations() end
+    end
+    refresh(UI.questCard)
+    if UI.ChronicleVisible() then refresh(UI.chronicle.album.panel.page) end
+end
+
 local function storyTitle(story)
     local translated = KH.Locale.Content("stories", story.key, story)
     return translated and translated.title or story.title .. " · Polski"
@@ -2503,6 +2694,13 @@ function UI.QuestDetails(q, previous, context, host, backLabel)
     for _, line in ipairs(detail.objectives) do steps[#steps + 1] = line end
     local stepsTitle = (q.status == "ready" or q.status == "done") and L("quest.objective") or L("quest.steps")
     local approach = lore and lore.approach
+    if approach and approach.entrance then
+        if q.status == "done" or (q.status == "ready" and not approach.turnInInside) then
+            approach = nil
+        elseif approach.hint and q.status ~= "active" then
+            table.insert(steps, 1, L(approach.hint))
+        end
+    end
     local map = approach and adapter.UiMap(approach.area)
     local label = lore and lore.firstStop and L(lore.firstStop.label) or map and L("map.objective")
     local actions = waypointActions(detail.waypoints.objectives, label, nil, host)
@@ -2529,7 +2727,7 @@ function UI.QuestDetails(q, previous, context, host, backLabel)
         addSection(sections, L(lore.searchAreas and "quest.search_areas" or "quest.unlock_steps"), nil, controls)
     end
     if q.status == "ready" then addQuestContext() else turnIn() end
-    if not sameEndpoint and not guidedStart then
+    if not sameEndpoint and not guidedStart and (not lore or not lore.maulItem or canTake) then
         addLocation(sections, L("quest.start"), start ~= "" and start or L("quest.no_start"),
             detail.waypoints.start, host)
     end

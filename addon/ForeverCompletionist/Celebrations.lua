@@ -8,7 +8,8 @@ local haveBaseline = false
 local function makeToast()
     local frame = CreateFrame("Frame", nil, UIParent)
     frame:SetSize(368, 88)
-    frame:SetPoint("TOP", UIParent, "TOP", 0, -158)
+    -- Keep the whole toast above the area used by the level-up banner.
+    frame:SetPoint("TOP", UIParent, "TOP", 0, -56)
     frame:SetFrameStrata("HIGH")
     frame:EnableMouse(false)
     Skin.AchievementFrame(frame)
@@ -86,7 +87,10 @@ local function announce(key, title, name, icon, percent)
 end
 
 function Alerts.Preview()
-    if KH.settings.alerts == false or InCombatLockdown() then return end
+    if KH.settings.alerts == false or InCombatLockdown() then
+        print(KH.displayName .. " · " .. L(KH.settings.alerts == false and "celebrate.preview_disabled" or "celebrate.preview_combat"))
+        return
+    end
     queue[#queue + 1] = {title = L("explore.complete"), name = KH.Books.ZoneName(1448),
         icon = Skin.CollectionIcon("exploration")}
     Alerts.Play()

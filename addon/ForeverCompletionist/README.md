@@ -1,6 +1,10 @@
 # Forever Completionist — postęp questów w WoW: Forever
 
-Wersja 0.25.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja 0.26.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+
+**Postęp → Reputacje** lub `/fc reputacje` otwiera listę frakcji. Ten sam widok znajdziesz w Kronice osiągnięć. Pasek pokazuje postęp w bieżącej randze. Na karcie frakcji znajdziesz też zadania z dziennika, za które Questie podaje dodatnią reputację. Rozwiń grupy w panelu reputacji gry, aby zobaczyć więcej frakcji na liście.
+
+Przewodniki obejmują 45 frakcji, po 33 na postać. Wybierz **Świat**, **PvP**, **Rajdy** lub **Miasta**. W zakładce **Inne** sprawdzisz postęp pozostałych frakcji widocznych w grze. Na dłuższych kartach kliknij rangę, żeby przejść do jej nagród. Najedź na przedmiot, aby sprawdzić opis. Osiągnięcie rangi nie gwarantuje dostępności przedmiotu. Wciąż mogą obowiązywać dodatkowe warunki, w tym zadania i etap udostępniania zawartości. Recepty z Hyjalu o niepotwierdzonej randze pokazujemy osobno.
 
 W zakładce **Kolekcje** kliknij nazwę bieżącej kolekcji. Zobaczysz osiem kafelków z postępem zbierania książek, petów, mountów, zabawek, przepisów kulinarnych, tabardów i kluczy oraz postęp eksploracji. Wybierz kafelek, aby otworzyć listę. Addon zapamiętuje ostatni wybór osobno dla każdej postaci.
 
@@ -23,6 +27,8 @@ Open a recipe to see the cooked item’s icon and use effect above the ingredien
 The generated cooking catalog draws on the recipe and trainer data in **SkillUp Forever 1.21.1** by cjber and contributors, including CMaNGOS data. The catalog can be regenerated with `python addon/build_cookbook.py <SkillUpForever-directory>`. Its license is included in `Licenses/Cooking-GPL.txt`. Source locations are queried in the installed Questie at runtime. [SkillUp Forever source](https://github.com/cjber/skillup-forever)
 
 ## Install and open
+
+Use **`/fc rep`** or choose **Reputations** in Progress or the Achievement Chronicle. Each bar tracks the current rank. Open a faction to see positive reputation rewards from quests in your log that Questie knows about. Browse 33 guides per character across **World**, **PvP**, **Raids** and **Cities**. **Other** lists the remaining factions visible in your reputation panel. On long cards, select a rank to jump to its items. Hover for tooltips. A met rank does not guarantee ownership or availability. Some items require a quest, currency or a later content phase. Hyjal recipes with unconfirmed ranks appear separately.
 
 1. Install the **WoW: Forever** editions of **Questie** and **QuestieDB**.
 2. Extract the `ForeverCompletionist` folder into `World of Warcraft\_forever_\Interface\AddOns` and enable the addons at character selection.
@@ -189,6 +195,15 @@ Pierwsza kontrola w grze: porównać kilka znanych ukończonych i aktywnych ques
 Kod testów jest w projekcie w `addon/tests`; do uruchomienia służy `python addon/tests/run.py` z pakietem `lupa` dostępnym w Pythonie lub `addon/.testdeps`. Folderów testowych nie należy kopiować do gry.
 
 ## Źródła integracji
+
+- Katalog reputacji 0.26.0 obejmuje 45 frakcji. Dane [Faction](https://wago.tools/db2/Faction/csv?build=1.60.1.71346) i [ItemSparse](https://wago.tools/db2/ItemSparse/csv?build=1.60.1.71346) pochodzą z klienta Forever 1.60.1.71346. Progi i warianty porównano z [Forever Tavern](https://forever-tavern.com/reputations/) i [Forever Wiki](https://www.foreverwiki.net/reputation/). Pominięto wpisy testowe, duplikaty i nagłówki stron konfliktu. Katalog obejmuje również przedmioty, których wymagania sprawdza sprzedawca lub zadanie. Uzupełnieniem były dane identyfikatorów i lokalizacji z lokalnych wersji Forever Dungeon Journal, AtlasLoot Classic, Mastercraft i GearQuest. Te dodatki nie są wymagane.
+- Frakcje Forever i ich zasięg opisuje [zestawienie WowFWiki](https://wowfwiki.com/wiki/Factions). Dodatkowe źródła dotyczą [Barkskin Burrow](https://wowfwiki.com/wiki/Barkskin_Burrow), [klanów centaurów](https://www.icy-veins.com/wow-forever/gelkis-magram-centaur-reputation-guide), [Merchant’s Favor](https://www.hardcorehelper.com/forever/guides/merchants-favor-reputation-guide), [Darkspear Islands](https://worldofwarcraft.blizzard.com/en-gb/news/24307308), [The Watchers](https://www.method.gg/wow-forever/the-watchers-reputation-guide-and-all-reputation-rewards-in-wow-forever) i [Guardians of Hyjal](https://www.method.gg/wow-forever/guardians-of-hyjal-reputation-guide-and-all-item-rewards-in-wow-forever).
+- Zasady jazdy i źródła wierzchowców opisują [przewodnik po wierzchowcach Forever](https://www.wowhead.com/forever/guide/collections/mounts-locations-appearances), [Wintersaber Trainers](https://www.zockify.com/forever/reputation/wintersaber-trainers/) i [Ravasaur Trainers](https://www.zockify.com/forever/reputation/ravasaur-trainers/).
+- [Paleniska w Shadow Hold](https://www.wowhead.com/forever/quest=5165/dousing-the-flames-of-protection), [wejście i przebieg tunelu](https://www.wowhead.com/tbc/quest=5165/dousing-the-flames-of-protection) oraz [ratunek w Jaedenar](https://utils.im/en/wowforever/quests/5202).
+
+- Progi nagród i sprzedawcy w WoW Forever dla [Timbermaw Hold](https://www.foreverwiki.net/reputation/timbermaw-hold/), [Argent Dawn](https://www.foreverwiki.net/reputation/argent-dawn/), [Cenarion Circle](https://www.foreverwiki.net/reputation/cenarion-circle/) i [Thorium Brotherhood](https://www.foreverwiki.net/reputation/thorium-brotherhood/).
+- [Nagrody Alterac Valley](https://www.gamesteed.org/guide/world-of-warcraft-forever-alterac-valley-reputation) i [sprzedawcy Don Julio’s Band](https://metabot.gg/en/wow-forever/items/don-julios-band).
+- [Brawl at the Maul](https://warcraft.wiki.gg/wiki/Brawl_at_the_Maul) i [Maul or Nothing!](https://db.icy-veins.com/wow-forever/quests/97271).
 
 Podstawą jest zainstalowany wariant Forever, nie baza standardowego Classica. Questie i jego dane pozostają osobną zależnością; paczka Kroniki ich nie zawiera.
 
