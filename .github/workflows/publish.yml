@@ -137,7 +137,8 @@ jobs:
             gh release upload "$TAG" "$ARCHIVE" --repo "$GITHUB_REPOSITORY"
           fi
           jq -r '.body // ""' release.json > published-notes.md
-          if grep -Eq '^\[CurseForge file\]\(https://www\.curseforge\.com/wow/addons/azeroth-quest-completionist/files/[0-9]+\)$' published-notes.md; then
+          # Releases from before the project URL changed also count as uploaded.
+          if grep -Eq '^\[CurseForge file\]\(https://www\.curseforge\.com/wow/addons/(forever|azeroth-quest)-completionist/files/[0-9]+\)[[:space:]]*$' published-notes.md; then
             echo 'already-uploaded=true' >> "$GITHUB_OUTPUT"
           fi
       - name: Upload beta or release to CurseForge
@@ -182,5 +183,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           FILE_ID: ${{ steps.curseforge.outputs.file-id }}
         run: |
-          printf '\n[CurseForge file](https://www.curseforge.com/wow/addons/azeroth-quest-completionist/files/%s)\n' "$FILE_ID" >> release-notes.md
+          printf '\n[CurseForge file](https://www.curseforge.com/wow/addons/forever-completionist/files/%s)\n' "$FILE_ID" >> release-notes.md
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file release-notes.md
