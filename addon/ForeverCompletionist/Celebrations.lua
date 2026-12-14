@@ -156,7 +156,13 @@ function Alerts.Quests(summary)
 end
 
 function Alerts.Collection(view, silent)
-    if KH.settings.alerts == false then return end
+    if KH.settings.alerts == false then
+        if KH.Characters.Tracks(view) then
+            local _, done, total = KH.UI.CollectionSnapshot(view)
+            KH.Characters.Collection(view, done, total)
+        end
+        return
+    end
     local prefs = KronikaAzerothPreferences
     local collection = KH.UI.collections[view]
     local scope = ""
@@ -183,13 +189,14 @@ function Alerts.Collection(view, silent)
             end
         end
     end
+    KH.Characters.Collection(view, done, total)
     if gained(view, done, total, scope) and done == total and not silent then
         announce(view, "celebrate.collection", title, Skin.CollectionIcon(view))
     end
 end
 
 function Alerts.Prime()
-    if KH.settings.alerts == false or not UnitFactionGroup or not UnitFactionGroup("player") then return end
+    if not UnitFactionGroup or not UnitFactionGroup("player") then return end
     Alerts.Collection("books", true)
     for view in pairs(KH.UI.collections) do Alerts.Collection(view, true) end
 end

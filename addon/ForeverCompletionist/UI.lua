@@ -62,6 +62,7 @@ local function playerName()
     end
     return name
 end
+UI.PlayerName = playerName
 
 -- Replace only our font faces. Never modify global game font objects.
 local function applyAddonFont(region)

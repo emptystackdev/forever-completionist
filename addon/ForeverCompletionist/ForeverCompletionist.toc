@@ -1,9 +1,9 @@
 ## Interface: 16001
 ## Title: Forever Completionist
-## Notes: Postep questow, eksploracji, reputacji, rzadkich przeciwnikow i kolekcji w WoW: Forever. Wymaga Questie.
-## Notes-enUS: Track quests, rare kills, faction rewards, reputations, exploration, cooking recipes, books, pets, mounts, toys, tabards and dungeon keys in WoW: Forever.
+## Notes: Porownuj postepy postaci w WoW: Forever. Sledz questy, eksploracje, reputacje, rzadkich przeciwnikow i kolekcje. Wymaga Questie.
+## Notes-enUS: Compare characters and track quests, rare kills, reputations, exploration, cooking recipes, books, pets, mounts, toys, tabards and dungeon keys in WoW: Forever.
 ## Author: emptystackdev
-## Version: 0.28.0
+## Version: 0.29.0
 ## OptionalDeps: Questie, QuestieDB, TomTom, ForeverRosettaStone, ForeverDungeonJournal, RareScanner
 ## SavedVariables: KronikaAzerothPreferences
 ## SavedVariablesPerCharacter: KronikaHordySettings
@@ -43,6 +43,7 @@ UI.lua
 RaidCards.lua
 Chronicle.lua
 AchievementAlbum.lua
+Characters.lua
 ExplorationData.lua
 Explorer.lua
 Rares.lua
