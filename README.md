@@ -4,6 +4,16 @@ Formerly **Azeroth Quest Completionist**.
 
 Find the last quest, undiscovered place or collectible in a zone in **World of Warcraft: Forever**. Open **`/fc`** for the compact window or **`/fc chronicle`** for the Chronicle. The original **`/aqc`** command also works. The interface and dungeon guides are available in English and Polish.
 
+## Character progress in 0.29.0
+
+Open **Chronicle → Characters** or type `/fc alts` outside combat. Sort by level or quest completion. Your current character stays at the top. Pick an alt to see their last zone, next quest milestone and how many zones and dungeons they’ve completed.
+
+![The Characters tab shows ten characters and a level 57 shaman with one quest left in both Durotar and Desolace](docs/images/characters.png)
+
+In this preview, Ireneusz has one quest left in **Durotar** and one in **Desolace**. The five bars below track exploration, rare kills, books, cooking recipes and dungeon keys for the selected character. The preview uses saved progress with sample names for the alts.
+
+Log in to each character once after updating and wait for the quest counter to load. The addon keeps the last confirmed totals locally. Each card shows when the quest totals were last checked. Browsing an alt leaves the current character’s quests and waypoints untouched.
+
 ## Raid preparation in 0.28.0
 
 Open **Instances → Raids** in the [compact window](docs/images/compact-raids.png), select **Raids** in the Achievement Chronicle or type `/fc raids` outside combat. Check which raids you can enter and select one to mark its entrance on the map. The previews below use sample character data.
@@ -65,7 +75,7 @@ Open **What’s left?** with **`/fc here`**. In the example below, the player ha
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.28.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.29.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Upgrading from the old addon folder? See [moving or resetting settings](addon/ForeverCompletionist/README.md#moving-or-resetting-settings).
 

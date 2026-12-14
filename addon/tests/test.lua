@@ -754,6 +754,7 @@ assert(loadfile(ADDON_PATH.."UI.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."RaidCards.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Chronicle.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."AchievementAlbum.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."Characters.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."ExplorationData.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Explorer.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Rares.lua"))("ForeverCompletionist",KH)
@@ -6869,6 +6870,175 @@ do
                 eq(ui.summary.total,total)
                 frame:Hide()
             end,lang)
+        end
+    end)
+end
+
+do
+    local function session(language, run)
+        local oldSettings, oldPrefs = KronikaHordySettings, KronikaAzerothPreferences
+        local guid, full, realm, zone = UnitGUID, UnitNameUnmodified, GetRealmName, GetRealZoneText
+        local level, class, race, side, clock = UnitLevel, UnitClass, UnitRace, UnitFactionGroup, time
+        local state = {guid = "Player-11-001", name = "Mira", surname = "Paprotnik", realm = "Realm A",
+            zone = "The Barrens", level = 56, faction = "Horde"}
+        UnitGUID = function(unit) if unit == "player" then return state.guid end end
+        UnitNameUnmodified = function() return state.name, state.surname end
+        GetRealmName = function() return state.realm end
+        GetRealZoneText = function() return state.zone end
+        UnitLevel = function() return state.level end
+        UnitFactionGroup = function() return state.faction end
+        UnitClass = function() return "Shaman", "SHAMAN" end
+        UnitRace = function() return "Troll" end
+        time = function() return 1797228000 end
+        KronikaAzerothPreferences = {locale = language, ultraCompletionist = false, collectionAccountWide = true}
+        local function login()
+            local addon, send = freshSession({visible = false, alerts = false})
+            send("PLAYER_LOGIN"); send("PLAYER_ENTERING_WORLD"); drain()
+            return addon, send
+        end
+        run(login, state, KronikaAzerothPreferences)
+        drain()
+        UnitGUID, UnitNameUnmodified, GetRealmName, GetRealZoneText = guid, full, realm, zone
+        UnitLevel, UnitClass, UnitRace, UnitFactionGroup, time = level, class, race, side, clock
+        KronikaHordySettings, KronikaAzerothPreferences = oldSettings, oldPrefs
+    end
+
+    test("Character snapshots work with alerts and windows off and keep only verified personal counts", function()
+        session("enUS", function(login, state, prefs)
+            local addon, send = login()
+            local c = prefs.characters[state.guid]
+            eq(c.name, "Mira Paprotnik"); eq(c.realm, "Realm A"); eq(c.level, 56)
+            eq(c.quests.done, addon.UI.overallSummary.done)
+            eq(c.quests.total, addon.UI.overallSummary.total)
+            eq(c.quests.rows, nil); eq(c.quests.zones, nil)
+            assert(not addon.UI.HasVisibleWindow())
+            local model = addon.Characters
+            local sample = {loaded=true,done=8,total=16,unknown=0,ultraCompletionist=true,zones={
+                {category="world",zoneName="Partial",done=1,total=3},
+                {category="world",zoneName="Near",done=9,total=10},
+                {category="world",zoneName="Closest",done=13,total=14},
+                {category="world",zoneName="New",done=0,total=6},
+                {category="world",zoneName="Finished",done=5,total=5},
+                {category="dungeons",zoneName="Dungeon",done=7,total=7},
+                {category="other",zoneName="Profession",done=8,total=8},
+                {category="dungeons",zoneName="Empty",done=0,total=0}}}
+            model.Quests(sample)
+            local q = c.quests
+            eq(q.done,8); eq(q.total,16); eq(q.ultra,true);eq(q.updated,time())
+            eq(q.world.done,1);eq(q.world.total,5);eq(q.dungeons.done,1);eq(q.dungeons.total,1)
+            eq(#q.near,2);eq(q.near[1].name,"Closest");eq(q.near[2].name,"Near")
+            sample.zones[3].done=14;eq(q.near[1].done,13)
+            sample.loaded=false;model.Quests(sample)
+            sample.loaded=true;sample.unknown=2;model.Quests(sample)
+            sample.unknown=0;sample.zones[5].unknown=1;model.Quests(sample)
+            eq(c.quests,q)
+            model.Collection("keys",4,10);model.Collection("keys",nil,nil)
+            model.Collection("mounts",1,2);model.Collection("toys",1,2)
+            model.Collection("companions",2,3);model.Collection("tabards",1,2)
+            eq(c.collections.keys.done,4)
+            for _, key in ipairs({"mounts","toys","companions","tabards"}) do eq(c.collections[key],nil) end
+            state.level=57; send("PLAYER_LEVEL_UP",57);drain();eq(c.level,57)
+            state.zone="Felwood";send("ZONE_CHANGED_NEW_AREA");drain();eq(c.zone,"Felwood")
+            send("QUEST_TURNED_IN",2);drain();eq(c.quests.done,addon.UI.overallSummary.done)
+            send("PLAYER_LOGOUT")
+        end)
+    end)
+
+    test("Characters recover after logging in during combat or waiting for a usable player GUID", function()
+        session("enUS", function(login, state, prefs)
+            inCombat=true
+            local addon, send = login()
+            inCombat=false
+            eq(prefs.characters,nil)
+            send("PLAYER_REGEN_ENABLED");drain()
+            local c=prefs.characters[state.guid]
+            eq(c.quests.done,addon.UI.overallSummary.done)
+            assert(c.collections.keys)
+            assert(not addon.UI.HasVisibleWindow())
+        end)
+        session("plPL", function(login, state, prefs)
+            state.guid="Creature-12-123"
+            local addon, send=login()
+            SlashCmdList.FOREVERCOMPLETIONIST("postacie");drain()
+            local p=addon.UI.chronicle.roster
+            assert(p.waiting:IsVisible() and not p.summary:IsVisible())
+            eq(prefs.characters,nil)
+            state.guid="Player-12-123"
+            send("ZONE_CHANGED_NEW_AREA");drain()
+            assert(not p.waiting:IsVisible() and p.summary:IsVisible())
+            eq(p.selected,state.guid)
+            eq(prefs.characters[state.guid].quests.total,addon.UI.overallSummary.total)
+            addon.UI.chronicle:Hide()
+        end)
+    end)
+
+    test("Characters sharing names stay separate and viewing an alt never switches live quest or collection data", function()
+        session("plPL", function(login, state, prefs)
+            local first = login()
+            first.Characters.Quests({loaded=true,done=11,total=100,zones={}})
+            first.Characters.Collection("keys",2,10)
+            local old = prefs.characters[state.guid]
+            state.guid="Player-12-007";state.realm="Realm B";state.faction="Alliance"
+            local addon = login()
+            local active = prefs.characters[state.guid]
+            assert(old~=active);eq(old.name,active.name);eq(old.faction,"Horde")
+            SlashCmdList.FOREVERCOMPLETIONIST("postacie");drain()
+            local f=addon.UI.chronicle
+            local p=f.roster
+            assert(p:IsVisible() and not f.progressHeader:IsVisible() and not f.album:IsVisible())
+            eq(p.selected,state.guid);eq(p.heading.text,"Postacie (2)")
+            eq(p.realm.text,"Realm B")
+            local live=addon.UI.overallSummary
+            p.rows[2].scripts.OnClick(p.rows[2]);eq(p.percent.text,"11%");eq(p.realm.text,"Realm A")
+            addon.Characters.Collection("keys",5,10)
+            addon.Characters.Quests({loaded=true,done=99,total=100,zones={}})
+            addon.Characters.Render(p)
+            eq(p.percent.text,"11%");eq(p.counters.keys.count.text,"2 / 10")
+            eq(active.collections.keys.done,5);eq(active.quests.done,99)
+            eq(addon.UI.overallSummary,live);eq(addon.settings.visible,false)
+            f.viewTabs.character.scripts.OnClick()
+            assert(not p:IsVisible() and f.dashboard:IsVisible() and f.progressHeader:IsVisible())
+            f.viewTabs.characters.scripts.OnClick()
+            eq(p.realm.text,"Realm A")
+            addon.UI.OpenRaids()
+            assert(f.album:IsVisible() and not p:IsVisible() and f.progressHeader:IsVisible())
+            SlashCmdList.FOREVERCOMPLETIONIST("alts")
+            assert(p:IsVisible() and not f.album:IsVisible())
+            state.name="Newname";addon.Characters.Identify();eq(active.name,"Newname Paprotnik")
+            eq(old.name,"Mira Paprotnik")
+            f:Hide()
+        end)
+    end)
+
+    test("Characters tab fits the Chronicle, changes pages and keeps the selected character when sorted", function()
+        for _,lang in ipairs({"plPL","enUS"}) do
+            session(lang, function(login, state, prefs)
+                local addon = login()
+                for i=1,12 do
+                    prefs.characters["Player-11-"..i]={name="Test "..i, level=i, quests={done=20-i,total=20}}
+                end
+                prefs.characters.bad="broken"
+                inCombat=true;SlashCmdList.FOREVERCOMPLETIONIST("characters")
+                assert(not addon.UI.ChronicleVisible())
+                inCombat=false;SlashCmdList.FOREVERCOMPLETIONIST("characters");drain()
+                local f=addon.UI.chronicle
+                local p=f.roster
+                eq(p.rows[1].id,state.guid);eq(p.rows[2].name.text,"Test 12")
+                assert(not p.prev.enabled and p.next.enabled)
+                p.next.scripts.OnClick()
+                eq(p.name.text,"Test 3");assert(p.prev.enabled and not p.next.enabled)
+                assert(not p.rows[4]:IsVisible());eq(p.rows[4].id,nil)
+                p.progress.scripts.OnClick()
+                eq(p.name.text,"Test 3");eq(p.rows[2].name.text,"Test 1")
+                eq(p.rows[1].id,state.guid);assert(p.rows[4].selected:IsVisible())
+                local a,b=bounds(f.viewTabs.character,f),bounds(f.viewTabs.characters,f)
+                assert(a.x+a.w<b.x and b.x+b.w<717)
+                local last,pager=bounds(p.rows[10],f),bounds(p.prev,f)
+                assert(last.y+last.h<pager.y and pager.y+pager.h<660)
+                local bar,count=bounds(p.counters.keys.bar,f),bounds(p.counters.keys.count,f)
+                assert(bar.x+bar.w<count.x and count.x+count.w<=884)
+                f:Hide()
+            end)
         end
     end)
 end

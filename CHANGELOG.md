@@ -1,5 +1,21 @@
 # Forever Completionist
 
+## 0.29.0
+
+### English
+
+- **Characters.** Open the third tab in the Chronicle or type `/fc alts` or `/fc characters` outside combat. Sort by level or quest completion. Your current character stays first.
+- **Where to go next.** Check the selected character’s last zone, next quest milestone and number of completed zones and dungeons. See how many quests remain in the two zones closest to 100%.
+- **Personal collections.** Compare exploration, rare kills, books, cooking recipes and dungeon keys. Browsing an alt leaves your active quest list and waypoints unchanged.
+- **First visit.** Log in to each character once after updating and let the quest counter load. The addon stores each character’s latest confirmed totals locally. The date on the card shows when quests were last checked.
+
+### Polski
+
+- **Postacie.** Otwórz trzecią zakładkę Kroniki albo wpisz `/fc postacie` lub `/fc alts` poza walką. Posortuj listę według poziomu lub procentu ukończonych questów. Aktualna postać zostaje na górze.
+- **Dokąd ruszyć dalej?** Sprawdź ostatnią strefę postaci, kolejny próg questów oraz liczbę ukończonych stref i dungeonów. W dwóch strefach najbliższych 100% zobaczysz, ile zadań zostało do końca.
+- **Kolekcje postaci.** Porównaj eksplorację, rzadkich przeciwników, książki, przepisy kulinarne i klucze. Podgląd innej postaci nie zmienia aktywnej listy questów ani punktów na mapie.
+- **Pierwsze logowanie.** Po aktualizacji wejdź raz na każdą postać i poczekaj na załadowanie licznika questów. Addon zapamięta lokalnie ostatnie potwierdzone wyniki. Data na karcie dotyczy ostatniego odczytu questów.
+
 ## 0.28.0
 
 ### English

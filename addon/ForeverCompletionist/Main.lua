@@ -7,6 +7,11 @@ local overallQueued, overallRunning, overallDirty = false, false, false
 local overallSignature, lastOverallAt
 local dungeonZone, dungeonLocationDirty
 local alerts = KH.Celebrations
+local characters, rosterDirty = KH.Characters, false
+
+local function needsOverall()
+    return rosterDirty or KH.UI.HasVisibleWindow() or alerts.NeedsScan()
+end
 
 local function refreshDungeonTracker(summary, snapshot)
     local ui = KH.UI
@@ -27,22 +32,25 @@ local function refreshDungeonTracker(summary, snapshot)
 end
 
 function KH.QueueOverallRefresh(force)
-    if not started or not (KH.UI.HasVisibleWindow() or alerts.NeedsScan()) then overallDirty = true; return end
+    if not started or not needsOverall() then overallDirty = true; return end
     if overallRunning then overallDirty = true; return end
     if overallQueued then return end
     overallQueued = true
     local delay = force and 0 or math.max(.8, lastOverallAt and 3 - (GetTime() - lastOverallAt) or 0)
     C_Timer.After(delay, function()
         overallQueued = false
-        if not (KH.UI.HasVisibleWindow() or alerts.NeedsScan()) then overallDirty = true; return end
+        if not needsOverall() then overallDirty = true; return end
         if InCombatLockdown() then overallDirty = true; pending = true; return end
         local ready, err = KH.Adapter.Ready()
         if not ready then KH.UI.UpdateOverall(nil, err); return end
         overallRunning, overallDirty = true, false
+        local recording = rosterDirty
+        rosterDirty = false
         KH.UI.SetOverallLoading()
         local function complete(summary, message)
             overallRunning = false
             if message == "combat" then
+                rosterDirty = rosterDirty or recording
                 overallDirty, pending = true, true
                 local waitingMessage = not KH.UI.overallSummary and L("loading.after_combat") or nil
                 KH.UI.UpdateOverall(KH.UI.overallSummary, waitingMessage)
@@ -50,9 +58,13 @@ function KH.QueueOverallRefresh(force)
             end
             lastOverallAt = GetTime()
             if summary and (summary.ultraCompletionist == true) ~= (KronikaAzerothPreferences.ultraCompletionist == true) then
+                rosterDirty = rosterDirty or recording
                 KH.QueueOverallRefresh(true)
                 return
             elseif summary then
+                -- A later quest log update can supply the missing completion flags.
+                if recording and not summary.loaded then rosterDirty = true end
+                characters.Quests(summary)
                 alerts.Quests(summary)
                 KH.UI.UpdateOverall(summary)
             else
@@ -73,6 +85,12 @@ function KH.Refresh(forceOverall)
         if not KH.UI.zoneReady then KH.UI.SetLoading(L("loading.first_after_combat")) end
         return
     end
+    -- UnitLevel may still report the old value during PLAYER_LEVEL_UP.
+    if (rosterDirty or dungeonLocationDirty or KH.UI.ChronicleVisible()) and characters.Identify() then
+        -- Login may have happened in combat, before the character was identifiable.
+        rosterDirty = true
+        alerts.Prime()
+    end
     local ready, err, state = KH.Adapter.Ready()
     if not ready then
         if state == "loading" then KH.UI.SetLoading(err) else KH.UI.Error(err) end
@@ -85,7 +103,7 @@ function KH.Refresh(forceOverall)
         KH.lastError = tostring(snapshot)
         KH.UI.Error(L("loading.log_error")); return
     end
-    if forceOverall or overallSignature ~= snapshot.signature
+    if forceOverall or rosterDirty or overallSignature ~= snapshot.signature
         or (not overallRunning and not overallQueued and (overallDirty or not KH.UI.overallSummary)) then
         overallSignature = snapshot.signature
         KH.QueueOverallRefresh(forceOverall)
@@ -124,8 +142,8 @@ function KH.QueueRefresh()
             KH.UI.RefreshReputations()
         end
         KH.UI.RefreshRaids()
-        if KH.UI.HasVisibleWindow() or KH.UI.DungeonRunVisible() or KH.UI.DungeonTrackerVisible()
-            or dungeonLocationDirty or alerts.NeedsScan() then KH.Refresh() end
+        if needsOverall() or KH.UI.DungeonRunVisible() or KH.UI.DungeonTrackerVisible()
+            or dungeonLocationDirty then KH.Refresh() end
     end)
 end
 
@@ -188,6 +206,7 @@ local function init()
             or type(p.x) ~= "number" or type(p.y) ~= "number" then s[key] = nil end
     end
     KH.settings = s; started = true
+    rosterDirty = characters.Identify()
     KH.DungeonKeys.Scan()
     KH.UI.Create()
     KH.UI.RefreshMinimapButton()
@@ -260,6 +279,7 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
         else print(L("command.scale_help")) end
     elseif command == "strefa" or command == "zone" then KH.UI.OpenZones()
     elseif command == "chronicle" or command == "kronika" then KH.UI.OpenChronicle()
+    elseif command == "alts" or command == "characters" or command == "postacie" then characters.Open()
     elseif command == "dungeon" or command == "dungeony" then
         if value == "auto" then
             KH.SetDungeonPlanAuto(not KH.settings.autoDungeonPlan)
@@ -345,6 +365,8 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     if event == "UPDATE_FACTION" or event == "QUEST_TURNED_IN" or event == "QUEST_ACCEPTED"
         or event == "QUEST_REMOVED" or event == "PLAYER_ENTERING_WORLD" then reputationsDirty = true end
     if event == "PLAYER_LOGIN" then init()
+    elseif event == "PLAYER_LOGOUT" then
+        if started then characters.Identify() end
     elseif event == "ADDON_LOADED" then
         if started and ... == "Blizzard_WorldMap" then KH.Books.RefreshMap()
         elseif ... == "Blizzard_LegacySystem" then KH.LegacyExploration.Attach() end
@@ -386,6 +408,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "PLAYER_ENTERING_WORLD" then
         dungeonLocationDirty = true
         if started then
+            if characters.Identify() then rosterDirty = true end
             KH.Explorer.Invalidate()
             KH.DungeonKeys.Scan()
             alerts.Prime()
@@ -421,6 +444,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
             and KH.DungeonGuide.NoteBossDefeat(KH.Adapter.CurrentDungeon(), encounter) then KH.QueueRefresh() end
     elseif event == "QUEST_TURNED_IN" then
         if started then alerts.NoteTurnIn(...) end
+        if started then rosterDirty = true end
         KH.Adapter.NoteTurnIn(...)
         KH.Books.NoteTurnIn(...)
         if started and KH.DungeonKeys.Scan(event, ...) then
@@ -438,10 +462,12 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         KH.Books.RefreshMap()
         KH.LegacyExploration.Attach()
     elseif event == "PLAYER_LEVEL_UP" or event == "UPDATE_FACTION" or event == "SKILL_LINES_CHANGED" then
+        if event == "PLAYER_LEVEL_UP" and started then rosterDirty = true end
         overallDirty = true; KH.QueueRefresh()
     else KH.QueueRefresh() end
 end)
 eventFrame:RegisterEvent("PLAYER_LOGIN")
+eventFrame:RegisterEvent("PLAYER_LOGOUT")
 eventFrame:RegisterEvent("ADDON_LOADED")
 eventFrame:RegisterEvent("CRITERIA_UPDATE")
 eventFrame:RegisterEvent("BAG_UPDATE_DELAYED")

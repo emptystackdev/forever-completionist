@@ -1,6 +1,10 @@
 # Forever Completionist — postęp questów w WoW: Forever
 
-Wersja 0.28.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja 0.29.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+
+Otwórz **Kronika → Postacie** lub wpisz `/fc postacie` albo `/fc alts` poza walką. Wybierz postać, żeby sprawdzić kolejny próg questów, dwie rozpoczęte strefy najbliższe 100%, ukończone strefy i dungeony oraz pięć kolekcji. Listę posortujesz według poziomu lub postępu questów.
+
+Po aktualizacji zaloguj się raz na każdą postać i poczekaj na załadowanie licznika questów. Addon zapisuje wyniki lokalnie. Podgląd pokazuje datę ostatniego odczytu questów i nie zmienia punktów na mapie aktualnej postaci.
 
 W małym oknie wybierz **Instancje → Rajdy**, a w Kronice osiągnięć wybierz **Rajdy**. Komenda `/fc rajdy` otwiera przygotowania do trzech rajdów na 60. poziomie. Kliknij rajd, żeby wskazać wejście na mapie. Od poziomu 55 karta Onyxii podpowiada kolejny quest Twojej frakcji. Sprawdza też, czy masz przy sobie Drakefire Amulet. W The Barrow Deeps brosza otwiera wewnętrzne drzwi. Karta śledzi odłamki, materiały i reputację u The Watchers.
 

@@ -176,7 +176,8 @@ local function createPortrait(frame, parent)
 end
 
 local function selectViewTab(frame, onDetailPage)
-    local active = KH.settings.chronicleView == "character" and "character" or "album"
+    local active = KH.settings.chronicleView
+    if not frame.viewTabs[active] then active = "album" end
     for key, tab in pairs(frame.viewTabs) do
         local selected = key == active
         tab.selected:SetShown(selected)
@@ -190,18 +191,25 @@ function Chronicle.ShowDashboard(frame)
     frame.pageBack:Hide()
     frame.pageTrail:Hide()
     local character = KH.settings.chronicleView == "character"
+    local characters = KH.settings.chronicleView == "characters"
     Skin.HeaderHeight(frame, 54)
     frame.TitleText:Hide()
     frame.dashboardHeader:Show()
+    frame.progressHeader:SetShown(not characters)
     frame.dashboard:SetShown(character)
-    frame.album:SetShown(not character)
+    frame.album:SetShown(not character and not characters)
+    if characters and not frame.roster then frame.roster = frame.createRoster() end
+    if frame.roster then frame.roster:SetShown(characters) end
     selectViewTab(frame, false)
-    if character then frame.loadPortrait() else KH.AchievementAlbum.Render(frame, true) end
+    if characters then KH.Characters.Render(frame.roster)
+    elseif character then frame.loadPortrait()
+    else KH.AchievementAlbum.Render(frame, true) end
 end
 
 function Chronicle.ShowPage(frame, previous, backLabel, breadcrumb)
     frame.dashboard:Hide()
     frame.album:Hide()
+    if frame.roster then frame.roster:Hide() end
     frame.dashboardHeader:Hide()
     selectViewTab(frame, true)
     frame.TitleText:Show()
@@ -371,6 +379,7 @@ function Chronicle.Create(label, button, rowIcon)
         frame.collectionPlaceholder = Skin.CollectionPlaceholder(shelf, frame.collections[collections[#collections].view], gap)
     end
     frame.album = album.Create(frame, text, button, collections)
+    frame.createRoster = function() return KH.Characters.Create(frame, text, button) end
     frame.viewTabs = {}
     local function viewTab(key, title, x, width)
         local tab = button(frame.dragHandle, L(title), x, -3, width, function()
@@ -383,7 +392,8 @@ function Chronicle.Create(label, button, rowIcon)
         frame.viewTabs[key] = tab
     end
     viewTab("album", "album.title", 261, 192)
-    viewTab("character", "album.character", 461, 151)
+    viewTab("character", "album.character", 457, 144)
+    viewTab("characters", "characters.tab", 605, 104)
     frame:Hide()
     return frame
 end
@@ -395,12 +405,14 @@ function Chronicle.RefreshCollections(frame, only)
         if not only or only == view then
             local tile = frame.collections[view]
             local entries, done, total = UI.CollectionSnapshot(view)
+            KH.Characters.Collection(view, done, total)
             tile.done, tile.total, tile.entries = done, total, entries
             tile.count:SetText(total and L("chronicle.fraction", done, total) or "—")
             setProgress(tile.bar, done, total)
         end
     end
     KH.AchievementAlbum.Render(frame)
+    KH.Characters.Render(frame.roster)
 end
 
 local function stopReward(frame)
@@ -528,4 +540,5 @@ function Chronicle.Refresh(frame, player, zoneID, zoneName, zone, overall, snaps
     frame.raidQuest:SetText(recommendRaid and quest.name or "")
     frame.album.summary, frame.album.snapshot = overall, snapshot
     KH.AchievementAlbum.Render(frame)
+    KH.Characters.Render(frame.roster)
 end
