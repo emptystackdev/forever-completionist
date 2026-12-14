@@ -1,5 +1,23 @@
 # Forever Completionist
 
+## 0.28.0
+
+### English
+
+- **Raid preparation.** Choose **Instances → Raids** in the compact window, open **Raids** in the Achievement Chronicle or type `/fc raids` outside combat. Check entry requirements, group sizes and entrance waypoints for The Barrow Deeps, Hyjal Summit and Onyxia’s Lair.
+- **Onyxia’s Lair.** Follow your faction’s quest chain from level 55. The guide remembers your place when you return from a quest and checks whether you have the Drakefire Amulet with you.
+- **The Barrow Deeps.** Track all five shards, crafting materials and your standing with The Watchers for the Brooch of the Wardens. You can enter the raid without the brooch. It opens the inner prison.
+- **Supplies.** Get a suggested packing list for any of the nine classes. Use automatic talent detection or choose a specialization. Visit the bank to refresh stored quantities. Only items you carry count as packed. Supplies are optional.
+- **Dungeon plans.** Find all 28 plans under **Instances → Dungeons**. Switch to Raids and back without losing your dungeon search.
+
+### Polski
+
+- **Przygotowanie do rajdów.** Wybierz **Instancje → Rajdy** w małym oknie, otwórz **Rajdy** w Kronice osiągnięć lub wpisz `/fc rajdy` poza walką. Sprawdź wymagania i wielkość grupy. Zaznacz na mapie wejścia do The Barrow Deeps, Hyjal Summit i Onyxia’s Lair.
+- **Onyxia’s Lair.** Od poziomu 55 zobaczysz kolejny quest swojej frakcji. Po powrocie z karty questa zachowasz miejsce na liście. Przewodnik sprawdzi też, czy masz przy sobie Drakefire Amulet.
+- **The Barrow Deeps.** Karta Brooch of the Wardens pokazuje pięć odłamków, brakujące materiały i wymaganą reputację u The Watchers. Do rajdu wejdziesz bez broszy. Przyda się do otwarcia wewnętrznego więzienia.
+- **Zapasy.** Każda z dziewięciu klas ma własne propozycje zapasów. Zostaw automatyczne wykrywanie talentów lub wybierz specjalizację ręcznie. Odwiedź bank, żeby odświeżyć zapamiętane ilości. Do spakowanych zapasów liczą się tylko przedmioty przy postaci. Zapasy są opcjonalne.
+- **Plany dungeonów.** Wszystkie 28 planów znajdziesz w zakładce **Instancje → Dungeony**. Po przejściu do rajdów i z powrotem zachowasz wyniki wyszukiwania dungeonów.
+
 ## 0.27.0
 
 ### English

@@ -22,49 +22,6 @@ local collections = {
     {view = "rares", title = "rares.tab"},
 }
 
--- Forever adds Blood and Thunder before Warlord's Command. The first three
--- skull quests are one stage and may be finished in any order.
--- https://www.wowhead.com/forever/guide/raids/onyxias-lair-attunement-guide
-local onyxia = {
-    Horde = {
-        stages = {98325, 4903, 4941, 4974, 6566, 6567, 6568, 6569, 6570, {6584, 6582, 6583}, 6585, 6601, 6602},
-    },
-    Alliance = {
-        stages = {4182, 4183, 4184, 4185, 4186, 4223, 4224, 4241, 4242, 4264, 4282, 4322, 6402, 6403, 6501, 6502},
-    },
-}
-local questPriority = {ready = 4, active = 3, available = 2, blocked = 1, unknown = 0, excluded = 0}
-
-local function readStage(stage, snapshot)
-    if type(stage) == "number" then
-        local quest = KH.Adapter.CardQuest(stage, snapshot)
-        return quest and quest.status == "done", quest
-    end
-    local done, nextQuest = true, nil
-    for _, id in ipairs(stage) do
-        local quest = KH.Adapter.CardQuest(id, snapshot)
-        if not quest or quest.status ~= "done" then
-            done = false
-            if quest and (not nextQuest or (questPriority[quest.status] or 0) > (questPriority[nextQuest.status] or 0)) then
-                nextQuest = quest
-            end
-        end
-    end
-    return done, nextQuest
-end
-
-local function attunementState(route, snapshot)
-    local done, lastQuest = readStage(route.stages[#route.stages], snapshot)
-    if done then return lastQuest, true end
-    local nextQuest = lastQuest
-    for index = #route.stages - 1, 1, -1 do
-        local stageDone, quest = readStage(route.stages[index], snapshot)
-        if stageDone then break end
-        nextQuest = quest
-    end
-    return nextQuest, false
-end
-
 local function setProgress(bar, done, total)
     bar:SetValue(total and total > 0 and done / total or 0)
     Skin.Progress(bar, total and total > 0 and done == total)
@@ -370,7 +327,7 @@ function Chronicle.Create(label, button, rowIcon)
 
     frame.openRaid = function()
         if not frame.route or not frame.quest or InCombatLockdown() then return end
-        UI.OpenAttunement(frame.route, frame.quest.id, function() Chronicle.ShowDashboard(frame) end, frame)
+        UI.RenderRaids(frame, "onyxia", false, nil, true)
     end
     frame.raid = button(links, "", 0, -41, JOURNAL_WIDTH, frame.openRaid, "action")
     Skin.CardAction(frame.raid)
@@ -555,13 +512,17 @@ function Chronicle.Refresh(frame, player, zoneID, zoneName, zone, overall, snaps
         or "chronicle.no_actionable"))
     frame.tasks:SetHeight(math.max(34, #rows * 43 - 2))
 
-    local route = level and level >= RAID_MINIMUM_LEVEL and onyxia[UnitFactionGroup("player")] or nil
+    local route = level and level >= RAID_MINIMUM_LEVEL and KH.RaidPrep.routes[UnitFactionGroup("player")] or nil
     if frame.route ~= route or UI.loading then frame.quest, frame.attuned = nil, false end
     frame.route = route
-    if route and snapshot then frame.quest, frame.attuned = attunementState(route, snapshot) end
+    if route and snapshot then
+        local chain = KH.RaidPrep.Chain(route, snapshot)
+        frame.quest, frame.attuned = chain.next, chain.finished
+        frame.recommendQuest = KH.RaidPrep.Recommend(chain)
+    end
     local quest = frame.quest
-    local recommendRaid = quest ~= nil and not frame.attuned and UI.zoneReady
-        and (questPriority[quest.status] or 0) >= questPriority.available
+    local recommendRaid = quest ~= nil and not frame.attuned and UI.zoneReady and frame.recommendQuest
+        and not KH.RaidPrep.Item(16309).ready
     frame.raid:SetShown(recommendRaid)
     frame.links:SetHeight(recommendRaid and 84 or 33)
     frame.raidQuest:SetText(recommendRaid and quest.name or "")

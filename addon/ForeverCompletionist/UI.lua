@@ -27,12 +27,14 @@ local QUEST_ISSUE_URL = "https://github.com/emptystackdev/forever-completionist/
 local ADDON_ISSUE_URL = "https://github.com/emptystackdev/forever-completionist/issues/new?template=addon-report.yml"
 local filters = {{"remaining", "quest.remaining"}, {"ready", "quest.ready_filter"}, {"done", "quest.done_filter"}, {"extra", "quest.outside_progress"}, {"all", "quest.all"}}
 local views = {{"zone", "zone.label"}, {"overall", "overview.tab"}, {"quests", "quest.tab"},
-    {"collections", "collections.tab", "books"}, {"dungeons", "dungeon.list", "dungeon"}}
+    {"collections", "collections.tab", "books"}, {"dungeons", "instances.title", "dungeon"}}
+local instanceViews = {{"dungeons", "dungeon.list", "dungeon"}, {"raids", "raid.title", "raids"}}
 local collectionViews = {{"books", "books.title"}, {"companions", "pets.tab"}, {"mounts", "mounts.tab"},
     {"toys", "toys.tab"}, {"recipes", "recipes.tab"}, {"tabards", "tabards.tab"}, {"keys", "keys.tab"},
     {"exploration", "explore.title"}, {"rares", "rares.tab"}}
 local viewLabel, collectionView = {}, {}
 for _, view in ipairs(views) do viewLabel[view[1]] = view[2] end
+for _, view in ipairs(instanceViews) do viewLabel[view[1]] = view[2] end
 for _, view in ipairs(collectionViews) do
     viewLabel[view[1]], collectionView[view[1]] = view[2], true
 end
@@ -414,7 +416,34 @@ function UI.SetZoneArt(texture, area, dungeon)
     texture:SetTexture(icon or (dungeon and "Interface\\Icons\\INV_Misc_Key_10" or Skin.CollectionIcon("exploration")))
 end
 
-local DUNGEON_ROWS = 10
+local DUNGEON_ROWS, INSTANCE_TAB_HEIGHT = 10, 32
+
+local function createInstances(body)
+    local panel = CreateFrame("Frame", nil, body)
+    panel:SetAllPoints()
+    UI.instancePanel, UI.instanceTabs = panel, {}
+    for i, spec in ipairs(instanceViews) do
+        local key = spec[1]
+        local b = button(panel, L(spec[2]), INSET + (i - 1) * (CONTENT_WIDTH / 2 + 3),
+            -113, CONTENT_WIDTH / 2 - 3, function() UI.ShowView(key) end, "tab", 13)
+        selectionMarker(b)
+        buttonIcon(b, spec[3])
+        local start = math.max(4, math.floor((b:GetWidth() - b.caption:GetUnboundedStringWidth() - 21) / 2))
+        b.icon:ClearAllPoints()
+        b.icon:SetPoint("LEFT", start, 0)
+        b.caption:ClearAllPoints()
+        b.caption:SetPoint("TOPLEFT", start + 21, 0)
+        b.caption:SetPoint("BOTTOMRIGHT", -3, 0)
+        UI.instanceTabs[i] = b
+    end
+    UI.dungeonPanel = CreateFrame("Frame", nil, panel)
+    UI.dungeonPanel:SetPoint("TOPLEFT", 0, -INSTANCE_TAB_HEIGHT)
+    UI.dungeonPanel:SetPoint("BOTTOMRIGHT", 0, 0)
+    UI.raidPanel = CreateFrame("Frame", nil, panel)
+    UI.raidPanel:SetPoint("TOPLEFT", INSET, -149)
+    UI.raidPanel:SetSize(CONTENT_WIDTH, 560)
+    UI.CreateDungeonList()
+end
 
 function UI.CreateDungeonList()
     local panel = UI.dungeonPanel
@@ -448,7 +477,7 @@ function UI.CreateDungeonList()
     for i = 1, DUNGEON_ROWS do
         local row = CreateFrame("Button", nil, panel)
         row:SetSize(width, 43)
-        row:SetPoint("TOPLEFT", INSET, -183 - (i - 1) * 49)
+        row:SetPoint("TOPLEFT", INSET, -183 - (i - 1) * 46)
         Skin.ListRow(row)
         local tile = CreateFrame("Frame", nil, row)
         tile:SetSize(42, 42)
@@ -482,7 +511,7 @@ function UI.CreateDungeonList()
     end
     UI.dungeonEmpty = label(panel, "GameFontHighlight", INSET, -197, width)
     UI.dungeonEmpty:SetText(L("search.no_matches"))
-    UI.dungeonPrev, UI.dungeonNext, UI.dungeonPages = mainPager(panel, 686, function()
+    UI.dungeonPrev, UI.dungeonNext, UI.dungeonPages = mainPager(panel, 686 - INSTANCE_TAB_HEIGHT, function()
         UI.dungeonPage = UI.dungeonPage - 1
         UI.RenderDungeons()
     end, function()
@@ -976,8 +1005,7 @@ function UI.Create()
     UI.overallPanel = CreateFrame("Frame", nil, body); UI.overallPanel:SetAllPoints()
     UI.questPanel = CreateFrame("Frame", nil, body); UI.questPanel:SetAllPoints()
     UI.bookPanel = CreateFrame("Frame", nil, body); UI.bookPanel:SetAllPoints()
-    UI.dungeonPanel = CreateFrame("Frame", nil, body); UI.dungeonPanel:SetAllPoints()
-    UI.CreateDungeonList()
+    createInstances(body)
     local z, o = UI.zonePanel, UI.overallPanel
     UI.zoneHeading = label(z, "GameFontNormal", INSET, -121, 68)
     UI.zoneHeading:SetText(L("zone.label"))
@@ -1097,14 +1125,23 @@ function UI.Layout()
     UI.frame:SetHeight((KH.settings.expanded or UI.globalQuery) and FULL_HEIGHT or COMPACT_HEIGHT)
     UI.zonePanel:SetShown(zone); UI.overallPanel:SetShown(overall); UI.questPanel:SetShown(quests)
     UI.bookPanel:SetShown(books)
+    local instances = view == "dungeons" or view == "raids"
+    UI.instancePanel:SetShown(instances)
     UI.dungeonPanel:SetShown(view == "dungeons")
+    UI.raidPanel:SetShown(view == "raids")
+    for i, b in ipairs(UI.instanceTabs) do
+        local selected = instanceViews[i][1] == view
+        b:SetEnabled(not selected)
+        b.selected:SetShown(selected)
+        Skin.SetIcon(b.icon, instanceViews[i][3], selected)
+    end
     for key, collection in pairs(UI.collections) do collection.panel:SetShown(key == view) end
-    local showActions = not browsingCollection and not UI.globalQuery and view ~= "dungeons"
+    local showActions = not browsingCollection and not UI.globalQuery and not instances
     UI.lock:SetShown(showActions); UI.refresh:SetShown(showActions)
     UI.details:SetShown(expanded and zone)
     for i, b in ipairs(UI.viewTabs) do
         local key, icon = views[i][1], views[i][3]
-        local selected = key == view or key == "collections" and browsingCollection
+        local selected = key == view or key == "collections" and browsingCollection or key == "dungeons" and instances
         b:SetEnabled(not selected); b.selected:SetShown(selected)
         Skin.SetIcon(b.icon, icon or key, selected)
     end
@@ -1166,6 +1203,7 @@ function UI.RenderOverall(snapshot)
     UI.RenderOverview()
     UI.RenderQuestList()
     UI.RenderDungeons()
+    UI.RenderCompactRaids(snapshot)
     renderCounters(UI.overallStats, s)
     local percent = knownPercent(s)
     Skin.SetMeterProgress(UI.overallBar, percent, Skin.NextMilestone(percent))
@@ -1686,6 +1724,102 @@ local function setCardIcon(texture, icon, art)
     end
 end
 
+-- Shared summary rows for the compact instance list and Chronicle cards.
+-- Keep counts in their own column and allow instructions to wrap below them.
+local function summaryRow(control, action, compact)
+    local width, visual = control:GetWidth(), action.visual
+    local left, right = 60, 25
+    local lineWidth = width - left - right
+    local row = control.summary
+    if not row then
+        row = CreateFrame("Frame", nil, control)
+        row:SetAllPoints()
+        control.summary = row
+        row.icon = Skin.FramedIcon(row, 7, -9, 46)
+        row.title = label(row, "GameFontNormal", left, -9, lineWidth, true)
+        row.title:SetFont(Skin.FontPath(), compact and 15 or 16, "")
+        row.title:SetWordWrap(true)
+        row.count = label(row, "GameFontHighlightSmall", left, -11, lineWidth, true)
+        row.count:SetFont(Skin.FontPath(), 12, "")
+        row.count:SetJustifyH("RIGHT")
+        row.meta = label(row, "GameFontDisableSmall", left, 0, lineWidth, true)
+        row.detail = label(row, "GameFontHighlightSmall", left + 18, 0, lineWidth - 18, true)
+        row.meta:SetFont(Skin.FontPath(), 12, "")
+        row.detail:SetFont(Skin.FontPath(), 12, "")
+        row.meta:SetWordWrap(true)
+        row.detail:SetWordWrap(true)
+        row.state = row:CreateTexture(nil, "ARTWORK")
+        row.state:SetSize(14, 14)
+        local arrow = label(row, "GameFontNormal", 0, 0, 12, true)
+        arrow:ClearAllPoints()
+        arrow:SetPoint("RIGHT", -7, 0)
+        arrow:SetText("›")
+    end
+    row:Show()
+    setCardIcon(row.icon, visual.icon, visual.art)
+    row.count:SetText(visual.count)
+    row.title:SetWidth(lineWidth - math.ceil(row.count:GetUnboundedStringWidth()) - 10)
+    row.title:SetText(action.label)
+    local y = 9 + math.max(18, math.ceil(row.title:GetStringHeight())) + (compact and 4 or 1)
+    row.meta:ClearAllPoints()
+    row.meta:SetPoint("TOPLEFT", left, -y)
+    row.meta:SetText(visual.meta)
+    y = y + math.ceil(row.meta:GetStringHeight()) + (compact and 6 or 4)
+    row.state:ClearAllPoints()
+    row.state:SetPoint("TOPLEFT", left, -y)
+    Skin.SetIcon(row.state, visual.icon, visual.icon == "blocked")
+    row.detail:ClearAllPoints()
+    row.detail:SetPoint("TOPLEFT", left + 18, -y)
+    row.detail:SetText(visual.detail)
+    y = y + math.max(15, math.ceil(row.detail:GetStringHeight())) + (compact and 10 or 6)
+    if visual.progress then
+        row.meter = row.meter or Skin.ChronicleMeter(row, left, 0, lineWidth, 5)
+        row.meter:ClearAllPoints()
+        row.meter:SetPoint("TOPLEFT", left, -y)
+        Skin.SetMeterProgress(row.meter, visual.progress)
+        row.meter:Show()
+        y = y + 16
+    elseif row.meter then row.meter:Hide() end
+    return y
+end
+
+function UI.RenderCompactRaids(snapshot)
+    local panel = UI.raidPanel
+    if not panel or KH.settings.view ~= "raids" or not panel:IsVisible() then return end
+    local rows, ready = UI.RaidOverview(UI.OpenRaids, snapshot)
+    local width = panel:GetWidth()
+    if not panel.rows then
+        panel.rows = {}
+        panel.title = label(panel, "GameFontNormal", 0, -2, width)
+        panel.title:SetFont(Skin.FontPath(), 16, "")
+        panel.meter = Skin.ChronicleMeter(panel, 2, -30, width - 4, 8)
+        panel.note = label(panel, "GameFontDisableSmall", 0, -50, width)
+        panel.note:SetFont(Skin.FontPath(), 12, "")
+        panel.note:SetWordWrap(true)
+        panel.note:SetText(L("raid.scope"))
+    end
+    panel.title:SetText(L("raid.access", ready))
+    Skin.SetMeterProgress(panel.meter, ready * 100 / 3)
+    local y = 64 + math.ceil(panel.note:GetStringHeight())
+    for i, action in ipairs(rows) do
+        local row = panel.rows[i]
+        if not row then
+            row = CreateFrame("Button", nil, panel)
+            row:SetWidth(width)
+            Skin.ListRow(row)
+            row:SetScript("OnClick", function(self) self.action() end)
+            panel.rows[i] = row
+        end
+        if i == #rows then y = y + 10 end
+        row.action = action.run
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", 0, -y)
+        local height = summaryRow(row, action, true)
+        row:SetHeight(height)
+        y = y + height + 8
+    end
+end
+
 local function cardSection(card, index, section, y)
     local block = card.sections[index]
     if not block then
@@ -1794,6 +1928,7 @@ end
 local function cardActionLayout(control, action)
     local visual = action.visual
     if control.meter then control.meter:Hide() end
+    if control.summary then control.summary:Hide() end
     if visual and not control.visualIcon then
         control.visualIcon = rowIcon(control, visual.icon, 20, 10)
         control.subline = label(control, "GameFontDisableSmall", 38, 0, control:GetWidth() - 82, true)
@@ -1803,6 +1938,15 @@ local function cardActionLayout(control, action)
         control.focusLine:SetPoint("TOPLEFT")
         control.focusLine:SetPoint("BOTTOMLEFT")
         control.focusLine:SetWidth(2)
+    end
+    if visual and visual.meta then
+        control:SetText("")
+        control.mapIcon:Hide()
+        control.marker:SetText("")
+        control.visualIcon:Hide()
+        control.subline:Hide()
+        control.focusLine:Hide()
+        return summaryRow(control, action)
     end
     control:SetText(action.label)
     control.mapIcon:SetShown(action.map == true)
@@ -1986,7 +2130,7 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
         f:SetFrameStrata("DIALOG")
     end
     f.refreshLibrary, f.collection, f.refreshChecklist = nil, previewData, nil
-    f.refreshReputations = nil
+    f.refreshReputations, f.refreshRaids = nil, nil
     if UI.textWindow then UI.textWindow:Hide() end
     local sidebar = presentation and presentation.sidebar
     local extra = sidebar and CARD_SIDEBAR_WIDTH or 0
@@ -2138,6 +2282,9 @@ local function drawCardContents(f, title, subtitle, sections, previewData, prese
             control.rewardItem = action.rewardItem
             control:Show()
             copy[#copy + 1] = action.label
+            if action.visual and action.visual.meta then
+                copy[#copy + 1] = action.visual.count .. "  ·  " .. action.visual.meta
+            end
             if action.visual and action.visual.detail then copy[#copy + 1] = action.visual.detail end
             control:SetHeight(height)
             y = y + height + 3
@@ -2493,6 +2640,9 @@ local function addLocation(sections, title, text, points, host)
     else addSection(sections, title, text) end
 end
 
+-- Shared card layout and navigation for pages loaded after UI.lua.
+UI.Cards = {Show = showCard, AddSection = addSection, AddLocation = addLocation, QuestAction = questAction}
+
 function UI.OpenReputations(host)
     if InCombatLockdown() then
         print(KH.displayName .. " · " .. L("rep.combat"))
@@ -2831,26 +2981,6 @@ function UI.RefreshQuestRewards(id, confirmed, itemID)
     end
     refresh(UI.questCard)
     if UI.ChronicleVisible() then refresh(UI.chronicle.page) end
-end
-
-function UI.OpenAttunement(route, highlighted, previous, host)
-    if InCombatLockdown() or not KH.Adapter.Ready() then return end
-    local snapshot, actions = KH.Adapter.Snapshot(), {}
-    local reopen = function() UI.OpenAttunement(route, highlighted, previous, host) end
-    for _, stage in ipairs(route.stages) do
-        for _, id in ipairs(type(stage) == "table" and stage or {stage}) do
-            local q = KH.Adapter.CardQuest(id, snapshot)
-            if q then
-                local state = KH.Adapter.CompletionCondition(q)
-                if id == highlighted and q.status ~= "done" then state = L("chain.current_prefix") .. state end
-                actions[#actions + 1] = questAction(q, reopen, nil, state, nil, host)
-            end
-        end
-    end
-    showCard(L("chronicle.onyxia"), "Drakefire Amulet", {{
-        title = L("chain.title"), actions = actions,
-        body = #actions == 0 and L("loading.waiting") or nil,
-    }}, previous, nil, nil, nil, nil, {host = host, backLabel = L("chronicle.back_overview")})
 end
 
 function UI.OpenChain(id, previous, host)

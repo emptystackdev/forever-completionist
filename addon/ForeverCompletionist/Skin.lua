@@ -48,6 +48,12 @@ local iconColors = {
 }
 
 function Skin.SetIcon(texture, key, selected)
+    if key == "raids" then
+        texture:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_8")
+        texture:SetTexCoord(0, 1, 0, 1)
+        texture:SetVertexColor(unpack(selected and palette.gold or palette.ivory))
+        return
+    end
     if key == "reputations" then
         texture:SetTexture(FACTION_BANNER)
         texture:SetTexCoord(2 / 32, 30 / 32, 2 / 32, 30 / 32)

@@ -3,7 +3,7 @@
 ## Notes: Postep questow, eksploracji, reputacji, rzadkich przeciwnikow i kolekcji w WoW: Forever. Wymaga Questie.
 ## Notes-enUS: Track quests, rare kills, faction rewards, reputations, exploration, cooking recipes, books, pets, mounts, toys, tabards and dungeon keys in WoW: Forever.
 ## Author: emptystackdev
-## Version: 0.27.0
+## Version: 0.28.0
 ## OptionalDeps: Questie, QuestieDB, TomTom, ForeverRosettaStone, ForeverDungeonJournal, RareScanner
 ## SavedVariables: KronikaAzerothPreferences
 ## SavedVariablesPerCharacter: KronikaHordySettings
@@ -38,7 +38,9 @@ Cooking.lua
 DungeonRunStages.lua
 DungeonGuide.lua
 QuestProgress.lua
+RaidPrep.lua
 UI.lua
+RaidCards.lua
 Chronicle.lua
 AchievementAlbum.lua
 ExplorationData.lua

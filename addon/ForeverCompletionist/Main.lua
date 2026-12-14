@@ -123,6 +123,7 @@ function KH.QueueRefresh()
             reputationsDirty = false
             KH.UI.RefreshReputations()
         end
+        KH.UI.RefreshRaids()
         if KH.UI.HasVisibleWindow() or KH.UI.DungeonRunVisible() or KH.UI.DungeonTrackerVisible()
             or dungeonLocationDirty or alerts.NeedsScan() then KH.Refresh() end
     end)
@@ -164,7 +165,8 @@ local function init()
     s.expanded = s.expanded == true; s.locked = s.locked == true
     if s.view ~= "overall" and s.view ~= "quests" and s.view ~= "books"
         and s.view ~= "companions" and s.view ~= "mounts" and s.view ~= "toys" and s.view ~= "recipes"
-        and s.view ~= "tabards" and s.view ~= "keys" and s.view ~= "exploration" and s.view ~= "rares" and s.view ~= "dungeons" then
+        and s.view ~= "tabards" and s.view ~= "keys" and s.view ~= "exploration" and s.view ~= "rares"
+        and s.view ~= "dungeons" and s.view ~= "raids" then
         s.view = "zone"
     end
     if s.view ~= "zone" then s.expanded = true end
@@ -177,6 +179,7 @@ local function init()
     end
     if type(s.firstTurnIns) ~= "table" then s.firstTurnIns = {} end
     if type(s.cookingLearned) ~= "table" then s.cookingLearned, s.cookingScanned = nil, nil end
+    if type(s.raidBank) ~= "table" then s.raidBank = nil end
     if type(s.zoneID) ~= "number" then s.zoneID = nil end
     local anchors = {CENTER=true,TOP=true,BOTTOM=true,LEFT=true,RIGHT=true,TOPLEFT=true,TOPRIGHT=true,BOTTOMLEFT=true,BOTTOMRIGHT=true}
     for _, key in ipairs({"position", "dungeonTrackerPosition", "chroniclePosition", "detailCardPosition"}) do
@@ -276,6 +279,7 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
     elseif command == "keys" or command == "klucze" then KH.UI.ShowCompact("keys")
     elseif command == "explore" or command == "eksploracja" then KH.UI.ShowCompact("exploration")
     elseif command == "rares" or command == "rare" or command == "rzadkie" then KH.UI.ShowCompact("rares")
+    elseif command == "raids" or command == "raid" or command == "rajdy" then KH.UI.OpenRaids()
     elseif command == "rep" or command == "reputations" or command == "reputacje" then
         KH.UI.OpenReputations(KH.UI.ChronicleVisible() and KH.UI.chronicle or nil)
     elseif command == "preview" then alerts.Preview()
@@ -345,6 +349,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         if started and ... == "Blizzard_WorldMap" then KH.Books.RefreshMap()
         elseif ... == "Blizzard_LegacySystem" then KH.LegacyExploration.Attach() end
     elseif event == "TRADE_SKILL_LIST_UPDATE" or event == "NEW_RECIPE_LEARNED" or event == "SPELLS_CHANGED" then
+        if started and event == "SPELLS_CHANGED" then KH.UI.RefreshRaids() end
         if started and event == "NEW_RECIPE_LEARNED" then KH.Cooking.NoteLearned(...) end
         refreshCooking()
     elseif event == "PARTY_KILL" then
@@ -400,6 +405,8 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "BAG_UPDATE_DELAYED" or event == "BANKFRAME_OPENED" or event == "BANKFRAME_CLOSED"
         or event == "PLAYERBANKSLOTS_CHANGED" or event == "PLAYER_EQUIPMENT_CHANGED" then
         if started then
+            KH.RaidPrep.BankEvent(event)
+            KH.UI.RefreshRaids()
             local changed = KH.DungeonKeys.Scan(event)
             if changed then alerts.Collection("keys"); KH.UI.RefreshCollection("keys") end
             if event == "BAG_UPDATE_DELAYED" then KH.UI.RefreshRecipeStep() end
@@ -423,6 +430,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         refreshLibrary()
         KH.QueueRefresh()
     elseif event == "PLAYER_REGEN_ENABLED" then
+        KH.UI.RefreshRaids()
         if reputationsDirty then KH.QueueRefresh() end
         if next(dirty) then collectionChanged(next(dirty)) end
         if started then alerts.Play() end
