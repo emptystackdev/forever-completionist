@@ -1,10 +1,14 @@
 # Forever Completionist — postęp questów w WoW: Forever
 
-Wersja 0.30.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja 0.30.1. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
 
-**Kronika → Statystyki** lub `/fc statystyki` (także `/fc stats`) poza walką. Kliknij licznik u góry, dzień na wykresie lub „Razem”, aby sprawdzić liczbę oddań, XP, pieniądze oraz pięć ostatnich questów w tym okresie. Strzałkami przejdziesz do poprzednich tygodni. Nazwy i karty questów wymagają danych Questie.
+Wpisz `/fc kronika`, żeby otworzyć Kronikę. Pod imieniem postaci znajdziesz cztery zakładki z ikonami i krótkimi opisami. Oznaczenie **NOWOŚĆ** znika po pierwszym otwarciu Statystyk na koncie.
 
-Po zalogowaniu addon automatycznie wczytuje wcześniejsze oddania z datą z dziennika Journey bieżącej postaci. Oznacza je jako **Historia z Questie**. Przy pierwszym imporcie opcjonalny RestedXP może uzupełnić XP, jeśli postać, ID questa i poziom jednoznacznie wskazują oddanie. Bez dat z Questie statystyki obejmują tylko oddania zarejestrowane przez Forever Completionist.
+**Kronika → Statystyki** lub `/fc statystyki` (także `/fc stats`) poza walką. Kliknij licznik u góry, dzień na wykresie lub „Razem”, aby sprawdzić liczbę oddań, XP, pieniądze i listę do pięciu questów. Strzałkami przejdziesz do poprzednich tygodni. Nazwy i karty questów wymagają danych Questie.
+
+Najedź na **ⓘ** przy wykresie, żeby sprawdzić, ile oddań wczytano dla tej postaci z każdego źródła. Od wersji 0.30 Forever Completionist sam zapisuje nowe oddania, XP i pieniądze. Wcześniejsze oddania z datą wczytuje automatycznie z Questie Journey. Opcjonalny RestedXP może uzupełnić XP przy jednoznacznym dopasowaniu.
+
+Od wersji 0.30.1 addon sprawdza też jednorazowo historię poziomów w RestedXP, również po wcześniejszym imporcie z Questie. Dodaje brakujący quest z XP, jeśli jego ID występuje tylko raz w RestedXP, a postać zaczęła i ukończyła poziom tego samego dnia według kalendarza gry, przed pierwszym dniem własnych zapisów addonu. Pomija ID obecne w historii oddań Questie lub w zapisach Forever Completionist. Takie wpisy mają datę i oznaczenie **RestedXP**. Dokładna godzina i kolejność oddań w obrębie poziomu pozostają nieznane.
 
 Przy pierwszym logowaniu po aktualizacji addon jednorazowo sprawdza zapisane sesje QuestieTrace danej postaci. Uzupełnia historyczne kwoty tylko wtedy, gdy ID questa i czas jednoznacznie wskazują oddanie. Kwota 0 oznacza potwierdzony brak wypłaty. Addon nie włącza nagrywania ani nie zmienia danych źródłowych.
 
@@ -52,9 +56,11 @@ The generated cooking catalog draws on the recipe and trainer data in **SkillUp 
 
 ## Install and open
 
-Open **Chronicle → Statistics** or type `/fc stats` or `/fc statistics` outside combat. Select a top counter, a day or the weekly total to see turn-ins, XP, money and up to five recent quests. Open available Questie cards directly from the list.
+Open **Chronicle → Statistics** or type `/fc stats` or `/fc statistics` outside combat. Select a top counter, a day or the weekly total to see turn-ins, XP, money and up to five quests. Open available Questie cards directly from the list.
 
-On login, Forever Completionist automatically imports earlier dated turn-ins from the current character’s Questie Journey and labels them **Questie history**. If RestedXP is enabled at import, it can supply XP when the character, quest ID and level identify a single turn-in. Without dates from Questie, only turn-ins recorded by Forever Completionist count.
+Hover over **ⓘ** next to the chart for this character’s imported totals by source. Since 0.30, Forever Completionist records new quest turn-ins, XP and money locally. It imports earlier dated turn-ins from Questie Journey automatically. RestedXP can supply XP for unambiguous matches.
+
+Starting in 0.30.1, a one-time check of RestedXP levels can also fill gaps after a previous Questie import. A quest must appear just once in RestedXP with an XP reward. The level must have started and ended on the same in-game calendar day before local tracking began. The addon skips quest IDs already recorded by Questie Journey or Forever Completionist. These entries show a date and a **RestedXP** label. Their exact times and order within a level are unknown.
 
 On the first login after updating, Forever Completionist checks this character’s saved QuestieTrace sessions once. It fills in past coin rewards only when the quest ID and time identify a single turn-in. Zero means a confirmed payout of zero. The import never starts a recording or changes the source data.
 

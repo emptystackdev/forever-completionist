@@ -3,10 +3,10 @@ local Stats = {recentLimit = 5}
 KH.Statistics = Stats
 
 -- Only actual turn-ins count. Completion flags do not provide dates or repeats.
-local totals = {"count", "xp", "money", "xpKnown", "moneyKnown", "historical", "rested", "traced"}
+local totals = {"count", "xp", "money", "xpKnown", "moneyKnown", "historical", "rested", "restedOnly", "traced"}
 local function bucket(count)
     return {count = count or 0, xp = 0, money = 0, xpKnown = 0, moneyKnown = 0,
-        historical = 0, rested = 0, traced = 0, recent = {}}
+        historical = 0, rested = 0, restedOnly = 0, traced = 0, recent = {}}
 end
 
 local session = bucket()
@@ -103,6 +103,7 @@ local function update(b, xp, money, entry)
         if entry.historical then
             b.historical = b.historical + 1
             if xp then b.rested = b.rested + 1 end
+            if entry.restedOnly then b.restedOnly = b.restedOnly + 1 end
         end
         table.insert(b.recent, 1, entry)
         b.recent[Stats.recentLimit + 1] = nil
@@ -126,9 +127,11 @@ end
 local function historyBuckets(events)
     local days = {}
     for _, row in ipairs(events) do
-        local key = dayKey(row.stamp)
+        local key = row.day or dayKey(row.stamp)
         if not days[key] then days[key] = bucket() end
-        local entry = {id = row.id, day = key, clock = date("%H:%M", row.stamp), historical = true}
+        local entry = {id = row.id, day = key, historical = true}
+        if row.day then entry.restedOnly = true
+        else entry.clock = date("%H:%M", row.stamp) end
         update(days[key], row.xp, nil, entry)
     end
     return days
@@ -187,7 +190,7 @@ local function combineHistory(d, events, pending)
         end
         days[key] = prepend(days[key], b)
     end
-    local first = dayKey(events[1].stamp)
+    local first = events[1].day or dayKey(events[1].stamp)
     local summary = {longest = 0, streak = 0, best = d.best, record = d.record,
         first = first < d.first and first or d.first}
     local keys = dates(summary.first)
@@ -223,6 +226,16 @@ local function importJourney(d)
     if not ok then checked = d; return end
     if not events then return end
     checked = d
+    -- Journey may first become available after a RestedXP-only import.
+    -- Do not count those IDs again when the original log is restored.
+    if d.archive.rested and #d.archive.rested > 0 and #events > 0 then
+        local taken, remaining = {}, {}
+        for _, row in ipairs(d.archive.rested) do taken[row.id] = true end
+        for _, row in ipairs(events) do
+            if not taken[row.id] then remaining[#remaining + 1] = row end
+        end
+        events = remaining
+    end
     if #events == 0 then return end
     if d.historyImported and not pending then
         -- Upgrade the early build's 28-day chart. Only restore the original
@@ -259,6 +272,23 @@ local function importJourney(d)
     return true
 end
 
+local function importRested(d)
+    local archive = d.archive
+    -- Older prototype totals may include unidentified hand-ins. Only extend
+    -- an archive whose original login boundary and every ID are known.
+    if archive.rested or not d.cutoff or #archive.live + #archive.questie ~= d.all.count then return end
+    local events = KH.ReadRestedHistory(archive, dayKey(d.cutoff))
+    if not events then return end
+    if #events > 0 then
+        local summary = combineHistory(d, events)
+        if not summary then return end
+        for k, v in pairs(summary) do d[k] = v end
+    end
+    -- The saved rows also serve as the per-character one-time import marker.
+    archive.rested = events
+    return #events > 0
+end
+
 local function addPayment(b, money)
     b.money = b.money + money
     b.moneyKnown = b.moneyKnown + 1
@@ -270,6 +300,11 @@ function Stats.LoadHistory()
     local d = state()
     local changed = importJourney(d)
     local archive = d.archive
+    if not archive.rested then
+        -- Optional addon data cannot prevent Journey, Trace or live tracking.
+        local ok, added = pcall(importRested, d)
+        if ok and added then changed = true end
+    end
     if checked == d and not archive.traceRead then
         KH.ReadQuestMoney(archive, function(payments)
             if KH.settings.statistics ~= d or d.archive ~= archive then return end

@@ -224,7 +224,7 @@ function Characters.Render(p)
 end
 
 function Characters.Create(frame, text, button)
-    local p = CreateFrame("Frame", nil, frame)
+    local p = CreateFrame("Frame", nil, frame.content)
     p:SetAllPoints()
     local function right(parent, font, x, y, width, size)
         local label = text(parent, font, x, y, width, size)

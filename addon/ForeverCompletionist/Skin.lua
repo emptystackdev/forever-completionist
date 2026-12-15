@@ -4,6 +4,7 @@ KH.Skin = Skin
 
 local ICON_ATLAS = "Interface\\AddOns\\" .. addonName .. "\\Media\\Icons.tga"
 local FACTION_BANNER = "Interface\\AddOns\\" .. addonName .. "\\Media\\Reputations.tga"
+local CHRONICLE_ICONS = "Interface\\AddOns\\" .. addonName .. "\\Media\\Chronicle.tga"
 
 local FONT_DIR = "Interface\\AddOns\\" .. addonName .. "\\Fonts\\"
 
@@ -39,7 +40,7 @@ local palette = {
 -- Zero-based cells in the 4 × 4 atlas drawn by addon/build_icons.py.
 local iconCells = {
     zone = 0, overall = 1, quests = 2, books = 3,
-    pin = 4, report = 5, ready = 6, available = 7,
+    pin = 4, report = 5, ready = 6, available = 7, info = 7,
     active = 8, done = 9, blocked = 10, dungeon = 11, held = 12, companions = 13, mounts = 14, search = 15,
 }
 local iconColors = {
@@ -47,7 +48,17 @@ local iconColors = {
     active = palette.ivory, done = {.45, .81, .45}, held = palette.ivory,
 }
 
+local chronicleCells = {album = 0, character = 1, characters = 2, statistics = 3}
+
 function Skin.SetIcon(texture, key, selected)
+    local index = chronicleCells[key]
+    if index then
+        local x, y = index % 2 * 32, math.floor(index / 2) * 32
+        texture:SetTexture(CHRONICLE_ICONS)
+        texture:SetTexCoord((x + 2) / 64, (x + 30) / 64, (y + 2) / 64, (y + 30) / 64)
+        texture:SetVertexColor(unpack(selected and palette.gold or palette.muted))
+        return
+    end
     if key == "raids" then
         texture:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_8")
         texture:SetTexCoord(0, 1, 0, 1)
@@ -64,12 +75,16 @@ function Skin.SetIcon(texture, key, selected)
     local column, row = cell % 4, math.floor(cell / 4)
     texture:SetTexture(ICON_ATLAS)
     -- Sample inside each cell's transparent padding.
-    texture:SetTexCoord((column * 32 + 2) / 128, (column * 32 + 30) / 128,
-        (row * 32 + 2) / 128, (row * 32 + 30) / 128)
+    local top, bottom = (row * 32 + 2) / 128, (row * 32 + 30) / 128
+    -- Flip the circled exclamation mark to get a dotted i.
+    if key == "info" then top, bottom = bottom, top end
+    texture:SetTexCoord((column * 32 + 2) / 128, (column * 32 + 30) / 128, top, bottom)
     texture:SetVertexColor(unpack(selected and palette.gold or iconColors[key] or palette.muted))
 end
 
 Skin.buttonThemes = {
+    section = {fill = palette.row, border = palette.brass, text = palette.ivory,
+        highlight = palette.gold, disabled = palette.gold},
     standard = {fill = palette.row, border = palette.brass, text = palette.ivory,
         highlight = palette.gold, disabled = palette.muted},
     primary = {fill = {.289, .188, .088}, border = palette.amber, text = palette.ivory,

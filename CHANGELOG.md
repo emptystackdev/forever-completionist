@@ -1,5 +1,21 @@
 # Forever Completionist
 
+## 0.30.1
+
+### English
+
+- **Chronicle navigation.** Four tabs below your character name put the Achievement Chronicle, Character sheet, Characters and Statistics in one row. Each has an icon and a short description. The New badge disappears across your account when you first open Statistics.
+- **Earlier quests.** RestedXP can now fill gaps even if you already imported Questie Journey. On login, Forever Completionist checks this character’s RestedXP history once. A quest needs a unique ID in that history, recorded XP and a level that started and ended on the same calendar day before local tracking began.
+- **No double counting.** Quest IDs already in Journey or the local archive are skipped. A dated RestedXP entry has no invented time or coin reward. Imports leave the current session, completion percentage and achievement alerts alone. Real repeat turn-ins still count.
+- **History details.** Hover over the info icon beside Quest activity to see how many turn-ins came from each source. Since 0.30, Forever Completionist saves new quest turn-ins and their rewards locally for each character.
+
+### Polski
+
+- **Menu Kroniki.** Pod imieniem postaci znajdziesz cztery zakładki z ikonami i krótkimi opisami. Są to Kronika osiągnięć, Karta postaci, Postacie i Statystyki. Oznaczenie Nowość znika na całym koncie po pierwszym otwarciu Statystyk.
+- **Starsze questy.** RestedXP może uzupełnić braki również po wcześniejszym imporcie z Questie Journey. Po zalogowaniu addon jednorazowo sprawdza historię poziomów tej postaci. Wczytuje questy z zapisanym XP, których ID występuje w niej tylko raz, jeśli postać zaczęła i ukończyła poziom tego samego dnia przed rozpoczęciem własnych zapisów addonu.
+- **Bez podwójnego liczenia.** Import pomija ID obecne już w historii oddań Journey lub lokalnym archiwum. Wpisy z RestedXP pokazują datę bez dopisywania godziny i pieniędzy. Import nie zmienia bieżącej sesji ani procentu ukończenia i nie wywołuje powiadomień. Prawdziwe powtórki nadal się liczą.
+- **Źródła historii.** Najedź na ikonę informacji przy wykresie Oddane questy, żeby zobaczyć liczbę oddań z każdego źródła. Od wersji 0.30 Forever Completionist sam zapisuje nowe oddania i nagrody na tym komputerze, osobno dla każdej postaci.
+
 ## 0.30.0
 
 ### English

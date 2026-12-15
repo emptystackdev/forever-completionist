@@ -3,7 +3,7 @@
 ## Notes: Sprawdz statystyki przygody i porownuj postepy postaci w WoW: Forever. Sledz questy, eksploracje, reputacje i kolekcje. Wymaga Questie.
 ## Notes-enUS: View your adventure statistics and compare characters in WoW: Forever. Track quests, rare kills, reputations, exploration and collections.
 ## Author: emptystackdev
-## Version: 0.30.0
+## Version: 0.30.1
 ## OptionalDeps: Questie, QuestieDB, TomTom, ForeverRosettaStone, ForeverDungeonJournal, RareScanner
 ## SavedVariables: KronikaAzerothPreferences
 ## SavedVariablesPerCharacter: KronikaHordySettings
