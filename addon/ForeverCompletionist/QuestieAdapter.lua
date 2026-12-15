@@ -464,6 +464,13 @@ function A.ReadQuest(id, snapshot)
         breadcrumb = breadcrumb, explanation = explanation}
 end
 
+-- Historical rows need a title only. Build the full card on click.
+function A.QuestTitle(id)
+    if not db then return end
+    local name = query(id, "name")
+    if type(name) == "string" and name ~= "" then return name end
+end
+
 function A.CardQuest(id, snapshot)
     local name = query(id, "name")
     if type(name) ~= "string" or name == "" then return nil end

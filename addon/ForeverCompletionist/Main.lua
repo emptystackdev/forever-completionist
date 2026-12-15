@@ -97,6 +97,9 @@ function KH.Refresh(forceOverall)
         KH.UI.UpdateOverall(nil, err)
         return
     end
+    if KH.Statistics.LoadHistory() and KH.UI.chronicle then
+        KH.StatisticsPanel.Render(KH.UI.chronicle.statistics)
+    end
     KH.Rares.Start()
     local readOK, snapshot = pcall(KH.Adapter.Snapshot)
     if not readOK then
@@ -206,6 +209,7 @@ local function init()
             or type(p.x) ~= "number" or type(p.y) ~= "number" then s[key] = nil end
     end
     KH.settings = s; started = true
+    KH.Statistics.Start()
     rosterDirty = characters.Identify()
     KH.DungeonKeys.Scan()
     KH.UI.Create()
@@ -280,6 +284,7 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
     elseif command == "strefa" or command == "zone" then KH.UI.OpenZones()
     elseif command == "chronicle" or command == "kronika" then KH.UI.OpenChronicle()
     elseif command == "alts" or command == "characters" or command == "postacie" then characters.Open()
+    elseif command == "stats" or command == "statistics" or command == "statystyki" then KH.StatisticsPanel.Open()
     elseif command == "dungeon" or command == "dungeony" then
         if value == "auto" then
             KH.SetDungeonPlanAuto(not KH.settings.autoDungeonPlan)
@@ -443,8 +448,11 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         if (event == "BOSS_KILL" or select(5, ...) == 1)
             and KH.DungeonGuide.NoteBossDefeat(KH.Adapter.CurrentDungeon(), encounter) then KH.QueueRefresh() end
     elseif event == "QUEST_TURNED_IN" then
-        if started then alerts.NoteTurnIn(...) end
-        if started then rosterDirty = true end
+        if started then
+            KH.Statistics.TurnIn(...)
+            alerts.NoteTurnIn(...)
+            rosterDirty = true
+        end
         KH.Adapter.NoteTurnIn(...)
         KH.Books.NoteTurnIn(...)
         if started and KH.DungeonKeys.Scan(event, ...) then

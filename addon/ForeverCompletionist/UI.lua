@@ -331,12 +331,12 @@ end
 
 function UI.CreateOverviewList()
     local f = UI.overallPanel
-    UI.worldLore = button(f, L("lore.zones"), INSET + 155, -246, 112, function() UI.OpenWorldLore() end)
-    UI.overviewHideCompleted = preferenceCheck(f, L("overview.hide_completed"), INSET + 272, -248, 102, function(checked)
-        KronikaAzerothPreferences.hideCompletedOverview = checked
-        UI.overviewPage = 1
-        UI.RenderOverview()
-    end)
+    UI.worldLore = button(f, L("lore.zones"), INSET + 155, -246, 112,
+        function() UI.OpenWorldLore() end, "standard", 12)
+    UI.reputations = button(f, L("rep.title"), INSET + 273, -246, CONTENT_WIDTH - 273,
+        function() UI.OpenReputations() end, "standard", 12)
+    buttonIcon(UI.worldLore, "books")
+    buttonIcon(UI.reputations, "reputations")
     Skin.Divider(f, INSET, -282, CONTENT_WIDTH)
     UI.overviewTabs = {}
     for i, spec in ipairs(overviewGroups) do
@@ -347,8 +347,13 @@ function UI.CreateOverviewList()
         selectionMarker(b); UI.overviewTabs[i] = b
     end
     fitTabRow(UI.overviewTabs, INSET, -294, CONTENT_WIDTH, 12)
-    UI.overviewSearch = edit(f, INSET + 6, -328, CONTENT_WIDTH - 12, L("overview.search_zone"), function(text)
+    UI.overviewSearch = edit(f, INSET + 6, -328, CONTENT_WIDTH - 150, L("overview.search_zone"), function(text)
         UI.overviewQuery, UI.overviewPage = text, 1; UI.RenderOverview()
+    end)
+    UI.overviewHideCompleted = preferenceCheck(f, L("overview.hide_completed"), INSET + CONTENT_WIDTH - 128, -328, 105, function(checked)
+        KronikaAzerothPreferences.hideCompletedOverview = checked
+        UI.overviewPage = 1
+        UI.RenderOverview()
     end)
     UI.overviewRows = {}
     for i = 1, OVERVIEW_ROWS do
@@ -1054,9 +1059,7 @@ function UI.Create()
     end)
     UI.overallBar:SetScript("OnLeave", UI.HideTooltip)
     UI.overallStats = counters(o, -174)
-    UI.overallExtras = label(o, "GameFontDisableSmall", INSET, -212, CONTENT_WIDTH - 111)
-    UI.reputations = button(o, L("rep.title"), INSET + CONTENT_WIDTH - 105, -206, 105,
-        function() UI.OpenReputations() end, "primary")
+    UI.overallExtras = label(o, "GameFontDisableSmall", INSET, -212, CONTENT_WIDTH)
     UI.CreateOverviewList()
     UI.CreateQuestList()
     UI.CreateBookList()

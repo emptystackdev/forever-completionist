@@ -4,7 +4,21 @@ Formerly **Azeroth Quest Completionist**.
 
 Find the last quest, undiscovered place or collectible in a zone in **World of Warcraft: Forever**. Open **`/fc`** for the compact window or **`/fc chronicle`** for the Chronicle. The original **`/aqc`** command also works. The interface and dungeon guides are available in English and Polish.
 
-## Character progress in 0.29.0
+## Statistics in 0.30.0
+
+Open **Chronicle → Statistics** or type `/fc stats` outside combat. Page back to the first recorded day to compare quest turn-ins, XP and money week by week. Select a day, week, session or record to revisit the latest five quests in that period. See your longest streak alongside the percentage of quests, zones and dungeons completed on this character.
+
+![Statistics in the Chronicle showing 111 quests turned in over seven days and the five most recent quests](docs/images/statistics.png)
+
+*Interface preview with sample data. The shaman turned in 11 quests today, including 8 this session. Select **XP** or **Money** to compare rewards over the same week.*
+
+The addon automatically includes dated turn-ins from this character’s **Questie Journey** when available. The **Questie history** label identifies imported activity. RestedXP can supply XP for unambiguous matches. A one-time check of saved **QuestieTrace** sessions can recover past coin rewards for the same character. A plus sign marks a partial sum and a dash means no data.
+
+Forever Completionist records new rewards directly from the game. Repeat turn-ins count toward activity. Your completion percentage still follows the Chronicle’s usual rules.
+
+Each character’s archive is stored locally in WoW’s SavedVariables. Before moving to a new PC, close the game and back up the `_forever_/WTF/Account` folder. Reinstalling the addon alone cannot restore the timeline.
+
+## Character progress
 
 Open **Chronicle → Characters** or type `/fc alts` outside combat. Sort by level or quest completion. Your current character stays at the top. Pick an alt to see their last zone, next quest milestone and how many zones and dungeons they’ve completed.
 
@@ -75,7 +89,7 @@ Open **What’s left?** with **`/fc here`**. In the example below, the player ha
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.29.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.30.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Upgrading from the old addon folder? See [moving or resetting settings](addon/ForeverCompletionist/README.md#moving-or-resetting-settings).
 
