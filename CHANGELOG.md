@@ -1,5 +1,29 @@
 # Forever Completionist
 
+## 0.30.0
+
+### English
+
+- **Statistics.** Open the new tab beside Characters in the Chronicle or type `/fc stats` outside combat. Select today, this session, your best day or your character’s total.
+- **Questie history.** Earlier dated turn-ins from Questie Journey appear automatically. RestedXP can supply historical XP for unambiguous matches. Imported activity is labeled and stays out of the current session.
+- **Earlier daily counts.** If Questie confirms the exact number of turn-ins on a day saved without quest IDs, Statistics fills in the quest names and available XP without counting them again.
+- **Layout.** Reputations now sits beside Zone stories in Progress. Hide completed moves next to search. The Chronicle header has room for the full addon name.
+- **Local quest archive.** Each character keeps a separate record of every new turn-in alongside imported history. Browse weekly charts back to the first recorded day. Select a day or week to see its five most recent turn-ins and open their quest cards.
+- **Records and progress.** Check active days, your current streak and your longest streak. The footer shows quest completion and how many zones and dungeons have reached 100%.
+- **Quest money.** On the first login with this update, each character can recover past payouts from saved QuestieTrace sessions. Only unambiguous matches with Questie Journey count. The addon records new rewards directly from the game.
+- **Counting rules.** Statistics include repeat turn-ins. The Chronicle keeps its usual completion rules. A dash means no data and a plus sign indicates a partial total.
+
+### Polski
+
+- **Statystyki.** Otwórz zakładkę obok Postaci w Kronice lub wpisz `/fc statystyki` poza walką. Wybierz dzisiejszy dzień, bieżącą sesję, rekord dnia lub sumę dla postaci.
+- **Historia z Questie.** Wcześniejsze oddania z datą z Questie Journey pojawiają się automatycznie. RestedXP może uzupełnić XP dla jednoznacznie dopasowanych oddań. Historia ma własne oznaczenie i nie zwiększa licznika bieżącej sesji.
+- **Starsze liczniki dzienne.** Jeśli Questie potwierdzi dokładną liczbę oddań z dnia zapisanego bez ID questów, Statystyki uzupełnią nazwy i dostępne XP bez ponownego naliczania oddań.
+- **Układ.** W zakładce Postęp przycisk Reputacje jest teraz obok Historii krain, a opcja Ukryj ukończone obok wyszukiwarki. Nagłówek Kroniki mieści pełną nazwę addonu.
+- **Lokalne archiwum questów.** Każda postać zachowuje wszystkie nowe oddania osobno od historii z Questie. Wykres można przewijać tygodniami aż do pierwszego zapisanego dnia. Wybierz dzień lub tydzień, aby zobaczyć pięć ostatnich oddań i otworzyć karty questów.
+- **Rekordy i postęp.** Sprawdź liczbę aktywnych dni, bieżącą i najdłuższą serię. Na dole zobaczysz postęp questów oraz liczbę stref i dungeonów ukończonych w 100%.
+- **Pieniądze z questów.** Przy pierwszym logowaniu każdej postaci po aktualizacji addon sprawdza zapisane sesje QuestieTrace. Uzupełnia tylko kwoty jednoznacznie dopasowane do historii Questie Journey. Nowe nagrody zapisuje bezpośrednio z gry.
+- **Zasady liczenia.** Statystyki obejmują powtórki. Zasady liczenia procentów w Kronice pozostają bez zmian. Kreska oznacza brak danych, a plus niepełną sumę.
+
 ## 0.29.0
 
 ### English

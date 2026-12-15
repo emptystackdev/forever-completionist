@@ -1,6 +1,16 @@
 # Forever Completionist — postęp questów w WoW: Forever
 
-Wersja 0.29.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja 0.30.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+
+**Kronika → Statystyki** lub `/fc statystyki` (także `/fc stats`) poza walką. Kliknij licznik u góry, dzień na wykresie lub „Razem”, aby sprawdzić liczbę oddań, XP, pieniądze oraz pięć ostatnich questów w tym okresie. Strzałkami przejdziesz do poprzednich tygodni. Nazwy i karty questów wymagają danych Questie.
+
+Po zalogowaniu addon automatycznie wczytuje wcześniejsze oddania z datą z dziennika Journey bieżącej postaci. Oznacza je jako **Historia z Questie**. Przy pierwszym imporcie opcjonalny RestedXP może uzupełnić XP, jeśli postać, ID questa i poziom jednoznacznie wskazują oddanie. Bez dat z Questie statystyki obejmują tylko oddania zarejestrowane przez Forever Completionist.
+
+Przy pierwszym logowaniu po aktualizacji addon jednorazowo sprawdza zapisane sesje QuestieTrace danej postaci. Uzupełnia historyczne kwoty tylko wtedy, gdy ID questa i czas jednoznacznie wskazują oddanie. Kwota 0 oznacza potwierdzony brak wypłaty. Addon nie włącza nagrywania ani nie zmienia danych źródłowych.
+
+Liczy się każde oddanie, również powtórka. Przy nowych oddaniach XP i pieniądze podaje gra. Plus oznacza niepełną sumę, kreska brak danych. Dzień zmienia się o lokalnej północy. Zalogowanie lub `/reload` rozpoczyna nową sesję. Serię przedłuża przynajmniej jedno oddanie dziennie. Wykres możesz przewijać tygodniami aż do pierwszego zapisanego dnia.
+
+**Przenoszenie historii na inny komputer.** WoW zapisuje archiwum osobno dla każdej postaci w `_forever_/WTF/Account/<konto>/<serwer>/<postać>/SavedVariables/ForeverCompletionist.lua`. Wpisy z Questie i własne oddania są przechowywane oddzielnie. Przy zamkniętej grze skopiuj folder `_forever_/WTF/Account`, aby zachować też dane konta i Questie. Jeśli na nowym komputerze są już zapisy, zrób ich kopię przed przeniesieniem. Podmiana pliku nie scala historii.
 
 Otwórz **Kronika → Postacie** lub wpisz `/fc postacie` albo `/fc alts` poza walką. Wybierz postać, żeby sprawdzić kolejny próg questów, dwie rozpoczęte strefy najbliższe 100%, ukończone strefy i dungeony oraz pięć kolekcji. Listę posortujesz według poziomu lub postępu questów.
 
@@ -41,6 +51,16 @@ Open a recipe to see the cooked item’s icon and use effect above the ingredien
 The generated cooking catalog draws on the recipe and trainer data in **SkillUp Forever 1.21.1** by cjber and contributors, including CMaNGOS data. The catalog can be regenerated with `python addon/build_cookbook.py <SkillUpForever-directory>`. Its license is included in `Licenses/Cooking-GPL.txt`. Source locations are queried in the installed Questie at runtime. [SkillUp Forever source](https://github.com/cjber/skillup-forever)
 
 ## Install and open
+
+Open **Chronicle → Statistics** or type `/fc stats` or `/fc statistics` outside combat. Select a top counter, a day or the weekly total to see turn-ins, XP, money and up to five recent quests. Open available Questie cards directly from the list.
+
+On login, Forever Completionist automatically imports earlier dated turn-ins from the current character’s Questie Journey and labels them **Questie history**. If RestedXP is enabled at import, it can supply XP when the character, quest ID and level identify a single turn-in. Without dates from Questie, only turn-ins recorded by Forever Completionist count.
+
+On the first login after updating, Forever Completionist checks this character’s saved QuestieTrace sessions once. It fills in past coin rewards only when the quest ID and time identify a single turn-in. Zero means a confirmed payout of zero. The import never starts a recording or changes the source data.
+
+Activity includes repeat turn-ins. The game supplies XP and money for new turn-ins. A plus sign marks a partial sum and a dash means missing data. The day changes at local midnight. A login or `/reload` starts a new session. Turn in at least one quest per day to keep your streak. Browse the chart week by week back to the first recorded day.
+
+**Moving to another computer.** WoW stores the archive for each character in `_forever_/WTF/Account/<account>/<realm>/<character>/SavedVariables/ForeverCompletionist.lua`. The archive keeps Questie entries separate from new turn-ins. With the game closed, copy `_forever_/WTF/Account` to preserve account settings and Questie history too. Back up any existing saves on the destination PC first. Replacing a file does not merge histories.
 
 Open **Instances → Raids** in the compact window, choose **Raids** in the Achievement Chronicle or type **`/fc raids`** outside combat. Check entry requirements, mark entrances on the map and follow your faction’s Onyxia chain from level 55. The Barrow Deeps card tracks the optional inner prison key separately from raid access.
 

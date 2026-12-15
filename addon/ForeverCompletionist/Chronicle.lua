@@ -192,16 +192,20 @@ function Chronicle.ShowDashboard(frame)
     frame.pageTrail:Hide()
     local character = KH.settings.chronicleView == "character"
     local characters = KH.settings.chronicleView == "characters"
+    local statistics = KH.settings.chronicleView == "statistics"
     Skin.HeaderHeight(frame, 54)
     frame.TitleText:Hide()
     frame.dashboardHeader:Show()
-    frame.progressHeader:SetShown(not characters)
+    frame.progressHeader:SetShown(not characters and not statistics)
     frame.dashboard:SetShown(character)
-    frame.album:SetShown(not character and not characters)
+    frame.album:SetShown(not character and not characters and not statistics)
+    if statistics and not frame.statistics then frame.statistics = frame.createStatistics() end
+    if frame.statistics then frame.statistics:SetShown(statistics) end
     if characters and not frame.roster then frame.roster = frame.createRoster() end
     if frame.roster then frame.roster:SetShown(characters) end
     selectViewTab(frame, false)
-    if characters then KH.Characters.Render(frame.roster)
+    if statistics then KH.StatisticsPanel.Render(frame.statistics)
+    elseif characters then KH.Characters.Render(frame.roster)
     elseif character then frame.loadPortrait()
     else KH.AchievementAlbum.Render(frame, true) end
 end
@@ -210,6 +214,7 @@ function Chronicle.ShowPage(frame, previous, backLabel, breadcrumb)
     frame.dashboard:Hide()
     frame.album:Hide()
     if frame.roster then frame.roster:Hide() end
+    if frame.statistics then frame.statistics:Hide() end
     frame.dashboardHeader:Hide()
     selectViewTab(frame, true)
     frame.TitleText:Show()
@@ -380,20 +385,22 @@ function Chronicle.Create(label, button, rowIcon)
     end
     frame.album = album.Create(frame, text, button, collections)
     frame.createRoster = function() return KH.Characters.Create(frame, text, button) end
+    frame.createStatistics = function() return KH.StatisticsPanel.Create(frame, text, button) end
     frame.viewTabs = {}
     local function viewTab(key, title, x, width)
         local tab = button(frame.dragHandle, L(title), x, -3, width, function()
             KH.settings.chronicleView = key
             Chronicle.ShowDashboard(frame)
-        end, "tab", 16)
+        end, "tab", 14)
         tab:SetHeight(39)
         tab.selected = Skin.Selected(tab)
         tab.selected:SetWidth(width - 26)
         frame.viewTabs[key] = tab
     end
-    viewTab("album", "album.title", 261, 192)
-    viewTab("character", "album.character", 457, 144)
-    viewTab("characters", "characters.tab", 605, 104)
+    viewTab("album", "album.title", 232, 174)
+    viewTab("character", "album.character", 409, 124)
+    viewTab("characters", "characters.tab", 536, 93)
+    viewTab("statistics", "stats.tab", 632, 83)
     frame:Hide()
     return frame
 end
@@ -539,6 +546,7 @@ function Chronicle.Refresh(frame, player, zoneID, zoneName, zone, overall, snaps
     frame.links:SetHeight(recommendRaid and 84 or 33)
     frame.raidQuest:SetText(recommendRaid and quest.name or "")
     frame.album.summary, frame.album.snapshot = overall, snapshot
+    KH.StatisticsPanel.Render(frame.statistics)
     KH.AchievementAlbum.Render(frame)
     KH.Characters.Render(frame.roster)
 end

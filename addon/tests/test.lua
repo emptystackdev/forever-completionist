@@ -755,6 +755,9 @@ assert(loadfile(ADDON_PATH.."RaidCards.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Chronicle.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."AchievementAlbum.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Characters.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."StatisticsHistory.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."Statistics.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."StatisticsPanel.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."ExplorationData.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Explorer.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Rares.lua"))("ForeverCompletionist",KH)
@@ -1941,7 +1944,12 @@ end)
 
 test("overview controls fit the frame without overlap",function()
     local ui=KH.UI;ui.ShowView("overall")
-    local controls={ui.overviewSearch,ui.overviewPrev,ui.overviewNext,ui.overviewFoot,ui.overallBar,ui.lock,ui.refresh}
+    local controls={ui.overviewSearch,ui.overviewPrev,ui.overviewNext,ui.overviewFoot,ui.overallBar,ui.lock,ui.refresh,
+        ui.overallExtras,ui.worldLore,ui.reputations,ui.overviewHideCompleted,ui.overviewHideCompleted.captionButton}
+    local extras,rep,lore=bounds(ui.overallExtras,ui.frame),bounds(ui.reputations,ui.frame),bounds(ui.worldLore,ui.frame)
+    assert(rep.y==lore.y and rep.x>=lore.x+lore.w+5 and rep.y>=extras.y+extras.h+8)
+    local search,filter=bounds(ui.overviewSearch,ui.frame),bounds(ui.overviewHideCompleted,ui.frame)
+    assert(search.y==filter.y and search.x+search.w+8<=filter.x)
     for _,group in ipairs({ui.viewTabs,ui.overviewTabs,ui.overviewRows}) do
         for _,w in ipairs(group) do table.insert(controls,w) end
     end
@@ -6902,6 +6910,458 @@ do
         UnitLevel, UnitClass, UnitRace, UnitFactionGroup, time = level, class, race, side, clock
         KronikaHordySettings, KronikaAzerothPreferences = oldSettings, oldPrefs
     end
+
+    local function statsSession(language, run)
+        session(language, function(login)
+            local old = date
+            local current = 1797336000
+            time = function() return current end
+            date = function(format, stamp) return os.date("!" .. format, stamp or current) end
+            local function advance(days) current = current + days * 86400 end
+            run(login, advance)
+            date = old
+        end)
+    end
+
+    test("Statistics count real repeat turn-ins, capture rewards and reset only the session on reload", function()
+        statsSession("enUS", function(login, advance)
+            local a, send = login()
+            local s = a.Statistics.Read()
+            eq(s.today.count,0);eq(s.tracked,1);eq(s.active,0)
+            send("QUEST_TURNED_IN",1,500,10998)
+            send("QUEST_TURNED_IN",1,0,0)
+            send("QUEST_TURNED_IN",1,nil,nil)
+            send("QUEST_LOG_UPDATE");send("PLAYER_ENTERING_WORLD");drain()
+            s=a.Statistics.Read()
+            eq(s.today.count,3);eq(s.today.xp,500);eq(s.today.xpKnown,2)
+            eq(s.today.money,10998);eq(s.today.moneyKnown,2)
+            eq(s.session.count,3);eq(s.all.count,3);eq(s.streak,1);eq(s.best.count,3)
+            eq(s.week[7].data.count,3);eq(s.sum.count,3);eq(s.sum.xpKnown,2)
+            local archive=a.settings.statistics.archive
+            eq(archive.version,1);eq(#archive.live,3);eq(#archive.questie,0)
+            eq(archive.live[1].id,1);eq(archive.live[1].stamp,time());eq(archive.live[1].level,56)
+            eq(archive.live[1].xp,500);eq(archive.live[1].money,10998)
+            eq(archive.live[2].xp,0);eq(archive.live[2].money,0)
+            eq(archive.live[3].xp,nil);eq(archive.live[3].money,nil)
+            local r, log = freshSession(a.settings)
+            log("PLAYER_LOGIN");log("PLAYER_ENTERING_WORLD");drain()
+            s=r.Statistics.Read()
+            eq(s.today.count,3);eq(s.session.count,0);eq(s.all.money,10998)
+            log("QUEST_TURNED_IN",1,700,25);drain()
+            eq(r.Statistics.Read().session.count,1);eq(r.Statistics.Read().today.count,4)
+            eq(#r.settings.statistics.archive.live,4)
+            local alt = login()
+            eq(alt.Statistics.Read().all.count,0);eq(alt.Statistics.Read().best.count,0)
+            eq(#alt.settings.statistics.archive.live,0)
+        end)
+    end)
+
+    test("Statistics retain every active day and every turn-in beyond the first four weeks", function()
+        statsSession("enUS", function(login, advance)
+            local a=login()
+            local stats=a.Statistics
+            local original=date("%Y-%m-%d")
+            for i=1,9 do stats.TurnIn(i,100,1) end
+            local s=stats.Read()
+            eq(#s.today.recent,5);eq(s.today.recent[1].id,9);eq(s.today.recent[5].id,5)
+            for i=1,32 do advance(1);stats.TurnIn(60+i,25,2) end
+            s=stats.Read()
+            eq(s.pages,5);eq(s.tracked,7);eq(s.active,7);eq(s.streak,33);eq(s.longest,33)
+            eq(s.best.count,9);eq(s.record,original);eq(s.best.xp,900)
+            eq(s.best.recent[1].id,9);eq(s.all.count,41)
+            eq(s.sum.count,7);eq(s.sum.money,14);eq(s.sum.xp,175)
+            eq(s.sum.recent[1].id,92);eq(s.sum.recent[5].id,88)
+            eq(stats.Read(2).sum.recent[1].id,85)
+            eq(stats.Read(12).page,5);eq(stats.Read(-1).page,1)
+            local first=stats.Read(5)
+            eq(first.tracked,5);eq(first.active,5);eq(first.sum.count,13);eq(first.sum.xp,1000)
+            eq(first.week[3].day,original);eq(first.week[3].data.count,9)
+            local n=0
+            for _ in pairs(a.settings.statistics.days) do n=n+1 end
+            eq(n,33);eq(a.settings.statistics.days[original].count,9)
+            eq(#a.settings.statistics.archive.live,41);eq(a.settings.statistics.archive.live[1].id,1)
+            advance(1);eq(stats.Read().streak,33);eq(stats.Read().today.count,0)
+            advance(1);eq(stats.Read().streak,0)
+            stats.TurnIn(1,0,0);eq(stats.Read().streak,1);eq(stats.Read().longest,33)
+        end)
+    end)
+
+    test("Statistics migrate only recorded counts once and do not invent rewards or unlock goals", function()
+        statsSession("plPL", function(login)
+            local yesterday = date("%Y-%m-%d",time()-86400)
+            local today = date("%Y-%m-%d")
+            local old={days={[yesterday]=4,[today]=1},total=23,best=9,earned={world=5},goals={{name="Keep"}}}
+            local a,send=freshSession({adventure=old,visible=false})
+            send("PLAYER_LOGIN");send("PLAYER_ENTERING_WORLD");drain()
+            local s=a.Statistics.Read()
+            eq(s.all.count,23);eq(s.today.count,1);eq(s.tracked,2);eq(s.best.count,9);eq(s.record,nil)
+            eq(s.all.xpKnown,0);eq(s.today.moneyKnown,0);eq(s.streak,2)
+            eq(a.Goals,nil);eq(a.GoalsPanel,nil);eq(old.goals[1].name,"Keep")
+            send("QUEST_TURNED_IN",1,100,0);drain()
+            local nextAddon,again=freshSession(a.settings)
+            again("PLAYER_LOGIN");again("PLAYER_ENTERING_WORLD");drain()
+            s=nextAddon.Statistics.Read()
+            eq(s.all.count,24);eq(s.all.xpKnown,1);eq(s.today.count,2)
+            eq(s.today.moneyKnown,1);eq(s.today.money,0);eq(s.session.count,0)
+            eq(#nextAddon.settings.statistics.archive.live,1)
+            eq(old.total,23)
+        end)
+    end)
+
+    local function journey(id, stamp, level)
+        return {Event="Quest", SubType="Complete", Quest=id, Timestamp=stamp, Level=level or 12}
+    end
+
+    test("Statistics import only dated Journey turn-ins once and label sources per period", function()
+        for _,lang in ipairs({"plPL","enUS"}) do
+            statsSession(lang, function(login)
+                local db,rxp=Questie.db,RXPCTrackingData
+                local now, guid = time(),UnitGUID("player")
+                local log={journey(1,now-30),journey(2,now-86400),journey(1,now-30),
+                    journey(2,now-86390),journey(3,now-86200),journey(4,now-86400*35),
+                    journey(1,now-86400*36,11),journey(6,now+1),journey(0,now-99),
+                    journey(7,"unknown"),false,{Event="Quest", SubType="Accept", Quest=1, Timestamp=now-20}}
+                Questie.db={char={guid=guid,journey=log}}
+                RXPCTrackingData={profileKeys={["Mira Paprotnik"]="active",Mira="active"},profiles={
+                    previous={trackedGuid=guid,levels={[12]={quests={A={[1]=100}}}}},
+                    active={trackedGuid=guid,levels={
+                        [11]={quests={A={[1]=200}}},
+                        [12]={quests={A={[1]=340,[2]=120,[3]=90,[42]=123},B={[3]=90}}}}},
+                    alt={trackedGuid="Player-11-222",levels={[12]={quests={A={[4]=300}}}}}}}
+                local a,send=login()
+                local s=a.Statistics.Read()
+                eq(s.all.count,6);eq(s.all.historical,6);eq(s.all.xpKnown,2);eq(s.all.xp,540)
+                eq(s.all.moneyKnown,0);eq(s.session.count,0);eq(s.today.count,1);eq(s.sum.historical,4)
+                eq(s.sum.rested,1);eq(s.today.rested,1);eq(s.streak,2);eq(s.longest,2)
+                eq(s.best.count,3);eq(s.pages,6);eq(s.all.recent[1].id,1);eq(#s.all.recent,5)
+                eq(a.settings.statistics.days[s.first].count,1)
+                local archive=a.settings.statistics.archive
+                eq(#archive.questie,6);eq(#archive.live,0)
+                eq(archive.questie[1].stamp,now-86400*36);eq(archive.questie[1].level,11)
+                eq(archive.questie[1].xp,200);eq(archive.questie[1].money,nil);eq(archive.questie[1].index,nil)
+                eq(archive.questie[3].xp,nil);eq(archive.questie[4].xp,nil)
+                eq(a.Statistics.Read(6).sum.count,2);eq(a.Statistics.Read(6).sum.xpKnown,1)
+                eq(log[1].xp,nil);eq(log[1].Timestamp,now-30)
+                SlashCmdList.FOREVERCOMPLETIONIST("stats");drain()
+                local p=a.UI.chronicle.statistics
+                eq(p.cards.all.source,nil)
+                eq(p.cards.all.caption.text,lang=="plPL" and "Od 09.11.2026" or "Since 2026-11-09")
+                eq(p.cards.all.value.text,"6")
+                assert(p.note.text:find("Questie") and p.note.text:find("RestedXP"))
+                assert(p.recent[1].meta.text:find("Questie"))
+                p.cards.session.scripts.OnClick()
+                assert(not p.note.text:find("Questie"))
+                p.cards.all.scripts.OnClick()
+                eq(p.values.xp.text,"540+");eq(p.values.money.text,"—")
+                a.UI.chronicle:Hide()
+                send("QUEST_TURNED_IN",1,500,160)
+                log[#log+1]=journey(1,now)
+                a.Refresh();drain()
+                s=a.Statistics.Read()
+                eq(s.all.count,7);eq(s.all.historical,6);eq(s.session.count,1);eq(s.today.count,2)
+                eq(s.all.recent[1].historical,nil);eq(s.all.money,160)
+                local nextAddon,reload=freshSession(a.settings)
+                reload("PLAYER_LOGIN");drain()
+                s=nextAddon.Statistics.Read()
+                eq(s.session.count,0);eq(s.all.count,7);eq(s.all.xp,1040);eq(s.all.rested,2)
+                eq(#nextAddon.settings.statistics.archive.questie,6)
+                eq(#nextAddon.settings.statistics.archive.live,1)
+                Questie.db,RXPCTrackingData=db,rxp
+            end)
+        end
+    end)
+
+    test("Statistics read QuestieTrace once per character, including zero money, and keep live rewards separate", function()
+        statsSession("enUS", function(login)
+            local db,trace,core=Questie.db,QuestieTraceCharacter,QuestieTraceCore
+            local now=time()
+            Questie.db={char={guid=UnitGUID("player"),journey={journey(887,now-120),journey(890,now-100)}}}
+            local a=login()
+            -- Upgrade an archive that was imported before Trace support.
+            local archive=a.settings.statistics.archive
+            archive.traceRead=nil
+            local calls=0
+            local sessions={{encoded="bad"},{encoded="valid"}}
+            QuestieTraceCharacter={sessions=sessions}
+            QuestieTraceCore={DecodeExportPayload=function(key)
+                calls=calls+1
+                if key=="bad" then error("no decoder") end
+                return {functions={GetServerTime={{v=now-148,t=2}}},events={
+                    {e="QUEST_TURNED_IN",t=32,a={887,750,500}},
+                    {e="QUEST_TURNED_IN",t=50,a={890,100,0}},
+                    {e="QUEST_TURNED_IN",t=150,a={9,123,9999}}}}
+            end}
+            local b,send=freshSession(a.settings)
+            send("PLAYER_LOGIN");eq(calls,0)
+            b.Statistics.LoadHistory()
+            inCombat=true;flush();eq(calls,0);inCombat=false
+            send("QUEST_TURNED_IN",9,123,70)
+            drain()
+            eq(calls,2);eq(#sessions,2);eq(sessions[2].encoded,"valid")
+            eq(archive.traceRead,true);eq(#archive.questie,2);eq(archive.questie[1].money,500)
+            eq(archive.questie[2].money,0);eq(archive.live[1].money,70)
+            local s=b.Statistics.Read()
+            eq(s.today.count,3);eq(s.today.moneyKnown,3);eq(s.today.money,570);eq(s.today.traced,2)
+            eq(s.sum.money,570);eq(s.sum.traced,2);eq(s.best.money,570);eq(s.all.money,570)
+            eq(s.session.money,70);eq(s.session.count,1);eq(s.session.traced,0)
+            SlashCmdList.FOREVERCOMPLETIONIST("stats");drain()
+            assert(b.UI.chronicle.statistics.note.text:find("QuestieTrace"))
+            sessions[3]={encoded="later"}
+            local reloaded,again=freshSession(b.settings)
+            again("PLAYER_LOGIN");drain()
+            again("QUEST_TURNED_IN",9,123,90);drain()
+            eq(calls,2);eq(reloaded.Statistics.Read().all.money,660)
+            eq(reloaded.Statistics.Read().session.money,90)
+            Questie.db,QuestieTraceCharacter,QuestieTraceCore=db,trace,core
+        end)
+    end)
+
+    test("Statistics reject ambiguous, stale and inconsistent payouts and leave unavailable data unknown", function()
+        statsSession("plPL", function(login)
+            local db,trace,core,rxp=Questie.db,QuestieTraceCharacter,QuestieTraceCore,RXPCTrackingData
+            local now,guid=time(),UnitGUID("player")
+            Questie.db={char={guid=guid,journey={journey(1,now-100),journey(1,now-96),journey(2,now-80),
+                journey(3,now-70),journey(4,now-60),journey(5,now-50),journey(6,now-30),journey(7,now-20)}}}
+            RXPCTrackingData={profiles={active={trackedGuid=guid,levels={[12]={quests={A={[4]=200}}}}}}}
+            QuestieTraceCharacter={sessions={{encoded="a"},{encoded="b"},{encoded="no clock"}}}
+            local function payout(t,id,m) return {e="QUEST_TURNED_IN",t=t,a={id,100,m}} end
+            QuestieTraceCore={DecodeExportPayload=function(key)
+                local res={functions={GetServerTime={{v=now-100,t=0}}}}
+                if key=="no clock" then return {events={payout(50,5,111)}} end
+                res.events=key=="a" and {payout(2,1,1),payout(20,2,2),payout(37,3,3),payout(40,4,4),
+                    payout(50,5,-5),payout(70,6,nil),payout(80,7,700)}
+                    or {payout(21,2,2),{e="QUEST_ACCEPTED",t=80,a={7,100,90}}}
+                return res
+            end}
+            local a=login()
+            local s=a.Statistics.Read()
+            eq(s.all.money,700);eq(s.all.moneyKnown,1);eq(s.all.count,8);eq(s.today.traced,1)
+            eq(s.today.xp,200);eq(s.best.money,700);eq(s.session.count,0)
+            SlashCmdList.FOREVERCOMPLETIONIST("stats");drain()
+            assert(a.UI.chronicle.statistics.values.money.text:find("+",1,true))
+            QuestieTraceCore=nil
+            local other=login()
+            eq(other.Statistics.Read().all.moneyKnown,0)
+            eq(other.settings.statistics.archive.traceRead,true)
+            Questie.db,QuestieTraceCharacter,QuestieTraceCore,RXPCTrackingData=db,trace,core,rxp
+        end)
+    end)
+
+    test("Statistics protect the login boundary when Questie becomes ready after a live turn-in", function()
+        statsSession("enUS", function(login)
+            local db,register=Questie.db,Questie.API.RegisterOnReady
+            local ready
+            Questie.API.RegisterOnReady=function(fn) ready=fn end
+            Questie.API.isReady=false
+            local now=time()
+            local a,send=login()
+            send("QUEST_TURNED_IN",8,75,31)
+            Questie.db={char={guid=UnitGUID("player"),journey={
+                journey(8,now),journey(7,now-600),journey(6,now-86400)}}}
+            Questie.API.isReady=true
+            ready();drain()
+            local s=a.Statistics.Read()
+            eq(s.today.count,2);eq(s.session.count,1);eq(s.streak,2);eq(s.all.count,3)
+            eq(s.today.recent[1].id,8);eq(s.today.recent[2].id,7);eq(s.all.recent[1].id,8)
+            eq(s.all.xpKnown,1);eq(s.best.money,31);eq(s.best.historical,1)
+            eq(#a.settings.statistics.archive.live,1);eq(#a.settings.statistics.archive.questie,2)
+            Questie.db,Questie.API.RegisterOnReady=db,register
+        end)
+    end)
+
+    test("History ignores foreign characters and never dates RestedXP rows or duplicates prototype days", function()
+        statsSession("enUS", function(login)
+            local db,rxp=Questie.db,RXPCTrackingData
+            local now,guid=time(),UnitGUID("player")
+            RXPCTrackingData={profiles={active={trackedGuid=guid,levels={[12]={quests={A={[1]=30}}}}}}}
+            Questie.db={char={guid=guid}}
+            eq(login().Statistics.Read().all.count,0)
+            Questie.db.char={guid="Player-11-444",journey={journey(1,now-86400),journey(2,now-120)}}
+            eq(login().Statistics.Read().all.count,0)
+            Questie.db.char.guid=guid
+            RXPCTrackingData.profiles.active.trackedGuid="Player-11-444"
+            local a,send=freshSession({visible=false,adventure={days={[date("%Y-%m-%d")]=1},total=1,best=1}})
+            send("PLAYER_LOGIN");drain()
+            local s=a.Statistics.Read()
+            eq(s.all.count,2);eq(s.all.historical,2);eq(s.all.xpKnown,0);eq(s.streak,2);eq(s.today.count,1)
+            eq(s.today.recent[1].id,2)
+            Questie.db,RXPCTrackingData=db,rxp
+        end)
+    end)
+
+    test("Statistics backfill a counted day after an earlier import only on an exact Journey match", function()
+        statsSession("enUS", function()
+            local db,rxp=Questie.db,RXPCTrackingData
+            local now,guid,today=time(),UnitGUID("player"),date("%Y-%m-%d")
+            local rows={journey(5,now-86400),journey(887,now-65,16)}
+            Questie.db={char={guid=guid,journey=rows}}
+            local xp={[887]=750,[895]=1150,[97253]=1050,[890]=100,[1492]=440,[892]=100}
+            RXPCTrackingData={profiles={active={trackedGuid=guid,levels={[16]={quests={Barrens=xp}}}}}}
+            local old={days={[today]=6},total=6,best=6}
+            local a,send=freshSession({visible=false,adventure=old})
+            send("PLAYER_LOGIN");drain()
+            local d=a.settings.statistics
+            eq(d.all.count,7);eq(#d.archive.questie,1);eq(d.days[today].xpKnown,0)
+            for i,id in ipairs({895,97253,890,1492,892}) do
+                rows[#rows+1]=journey(id,now-60+(i==4 and 3 or i),16)
+            end
+            rows[#rows+1]=rows[2]
+            for i=1,2 do
+                local nextAddon,again=freshSession(a.settings)
+                again("PLAYER_LOGIN");drain()
+                local s=nextAddon.Statistics.Read()
+                eq(s.today.count,6);eq(s.today.xpKnown,6);eq(s.today.xp,3590);eq(s.today.moneyKnown,0)
+                eq(s.all.count,7);eq(s.all.xp,3590);eq(s.all.historical,7);eq(s.session.count,0)
+                eq(s.best.xp,3590);eq(s.sum.xp,3590);eq(s.all.recent[1].id,892);eq(#s.today.recent,5)
+                eq(#d.archive.questie,7);eq(d.archive.questie[5].id,890);eq(d.archive.questie[6].id,1492)
+                eq(old.total,6);eq(old.days[today],6)
+            end
+            Questie.db,RXPCTrackingData=db,rxp
+        end)
+    end)
+
+    test("Statistics preserve same-day live rewards and reject excess Journey entries on a counted day", function()
+        statsSession("enUS", function()
+            local db,rxp=Questie.db,RXPCTrackingData
+            local now,guid,today=time(),UnitGUID("player"),date("%Y-%m-%d")
+            RXPCTrackingData={profiles={active={trackedGuid=guid,levels={[12]={quests={A={[1]=30,[2]=90}}}}}}}
+            Questie.db=nil
+            local a,send=freshSession({visible=false,adventure={days={[today]=1},total=1,best=1}})
+            send("PLAYER_LOGIN");drain()
+            send("QUEST_TURNED_IN",2,100,70);drain()
+            local rows={journey(1,now-120),journey(2,now),journey(3,now-40)}
+            Questie.db={char={guid=guid,journey=rows}}
+            a.Statistics.LoadHistory()
+            eq(a.Statistics.Read().today.xp,100);eq(#a.settings.statistics.archive.questie,0)
+            rows[3]=nil
+            local nextAddon,again=freshSession(a.settings)
+            again("PLAYER_LOGIN");drain()
+            local s=nextAddon.Statistics.Read()
+            eq(s.today.count,2);eq(s.today.xp,130);eq(s.today.money,70);eq(s.today.moneyKnown,1)
+            eq(s.today.recent[1].id,2);eq(s.today.recent[2].id,1);eq(s.all.rested,1)
+            eq(#a.settings.statistics.archive.live,1);eq(#a.settings.statistics.archive.questie,1)
+            Questie.db,RXPCTrackingData=db,rxp
+        end)
+    end)
+
+    test("Statistics recover a pre-archive import without counting it again or importing live turn-ins", function()
+        statsSession("enUS",function(login, advance)
+            local db=Questie.db
+            local now=time()
+            local rows={journey(1,now-400*86400),journey(2,now-60)}
+            Questie.db={char={guid=UnitGUID("player"),journey=rows}}
+            local a=login()
+            local d=a.settings.statistics
+            d.archive=nil
+            d.days[d.first]=nil
+            rows[3]=journey(3,now)
+            advance(1)
+            local nextAddon,send=freshSession(a.settings)
+            send("PLAYER_LOGIN");drain()
+            local s=nextAddon.Statistics.Read(99)
+            eq(s.pages,58);eq(s.sum.count,1);eq(s.all.count,2);eq(s.session.count,0)
+            eq(#d.archive.questie,2);eq(#d.archive.live,0);eq(d.days[d.first].count,1)
+            send("QUEST_TURNED_IN",4,200,101);drain()
+            Questie.db=nil
+            local again,load=freshSession(a.settings)
+            load("PLAYER_LOGIN");drain()
+            eq(again.Statistics.Read().all.count,3);eq(again.Statistics.Read(58).sum.count,1)
+            eq(#d.archive.questie,2);eq(#d.archive.live,1);eq(d.archive.live[1].money,101)
+            Questie.db=db
+        end)
+    end)
+
+    test("Statistics allow paging to an old, isolated day and back in the Chronicle", function()
+        statsSession("plPL",function(login, advance)
+            local a=login()
+            local start=date("%Y-%m-%d")
+            a.Statistics.TurnIn(1,500,130)
+            advance(42)
+            SlashCmdList.FOREVERCOMPLETIONIST("stats");drain()
+            local f=a.UI.chronicle
+            local p=f.statistics
+            for i=1,6 do assert(p.prev.enabled);p.prev.scripts.OnClick() end
+            eq(p.index,7);assert(not p.prev.enabled);eq(p.values.xp.text,"500")
+            eq(p.rows[7].key,start);eq(p.recent[1].questID,1)
+            p.cards.today.scripts.OnClick()
+            eq(p.index,1);eq(p.values.count.text,"0");assert(not p.next.enabled)
+            f:Hide()
+        end)
+    end)
+
+    test("A partial Journey cannot replace an older import or change its totals", function()
+        statsSession("enUS",function(login)
+            local db=Questie.db
+            local now=time()
+            local rows={journey(1,now-90*86400),journey(2,now-120)}
+            Questie.db={char={guid=UnitGUID("player"),journey=rows}}
+            local a=login()
+            local d=a.settings.statistics
+            d.archive=nil
+            d.days[d.first]=nil
+            rows[2]=nil
+            local b,send=freshSession(a.settings)
+            send("PLAYER_LOGIN");drain()
+            eq(#d.archive.questie,0);eq(b.Statistics.Read().all.count,2)
+            send("QUEST_TURNED_IN",3,0,500);drain()
+            eq(#d.archive.live,1);eq(d.archive.live[1].money,500);eq(b.Statistics.Read().all.count,3)
+            Questie.db=db
+        end)
+    end)
+
+    test("Statistics switch periods, open quest cards and return to the same chart in both languages", function()
+        for _,lang in ipairs({"plPL","enUS"}) do
+            statsSession(lang,function(login,advance)
+                local a,send=login()
+                local command=lang=="plPL" and "statystyki" or "stats"
+                inCombat=true;SlashCmdList.FOREVERCOMPLETIONIST(command)
+                assert(not a.UI.ChronicleVisible())
+                inCombat=false
+                a.Statistics.TurnIn(1,101,0)
+                advance(8)
+                send("QUEST_TURNED_IN",1,1250,350)
+                send("QUEST_TURNED_IN",1)
+                SlashCmdList.FOREVERCOMPLETIONIST(command);drain()
+                local f=a.UI.chronicle
+                local p=f.statistics
+                local function click(b) b.scripts.OnClick(b) end
+                assert(p:IsVisible() and not f.progressHeader:IsVisible() and not f.album:IsVisible())
+                assert(not f.album.tabs.goals)
+                eq(p.values.xp.text,"1 250+");eq(p.cards.today.value.text,"2")
+                eq(p.cards.all.value.text,"3");eq(p.recent[1].questID,1)
+                assert(p.prev.enabled and not p.next.enabled and p.tabs.count.line:IsVisible())
+                click(p.tabs.xp);click(p.prev)
+                eq(p.index,2);eq(p.selection,"sum");eq(p.values.xp.text,"101")
+                eq(p.recent[1].title.text,"Done");assert(not p.prev.enabled)
+                click(p.recent[1])
+                assert(not p:IsVisible() and f.pageBack:IsVisible())
+                click(f.pageBack)
+                eq(p.index,2);eq(p.metric,"xp");assert(p:IsVisible())
+                click(p.next);click(p.rows[6])
+                assert(p.empty:IsVisible());eq(p.values.money.text,"—")
+                click(p.week);eq(p.values.count.text,"2")
+                click(p.cards.session);eq(p.values.count.text,"3")
+                click(p.cards.today);eq(p.index,1);eq(p.selection,"today")
+                advance(1);p.scripts.OnUpdate(p,16)
+                eq(p.cards.today.value.text,"0");eq(p.rows[6].key,date("%Y-%m-%d",time()-86400))
+                click(f.viewTabs.characters);assert(f.roster:IsVisible() and not p:IsVisible())
+                click(f.viewTabs.album);assert(f.album:IsVisible() and not p:IsVisible())
+                click(f.viewTabs.character);assert(f.dashboard:IsVisible() and not p:IsVisible())
+                click(f.viewTabs.statistics);assert(p:IsVisible() and not f.dashboard:IsVisible())
+                local prev=bounds(f.character,f)
+                for _,key in ipairs({"album","character","characters","statistics"}) do
+                    local tab=bounds(f.viewTabs[key],f)
+                    assert(prev.x+prev.w<tab.x);prev=tab
+                end
+                local brand,close=bounds(f.brand,f),bounds(f.CloseButton,f)
+                assert(prev.x+prev.w+4<=brand.x and brand.x+brand.w+8<=close.x)
+                assert(f.brand:GetUnboundedStringWidth()<=brand.w)
+                local recent,footer=bounds(p.recent[5],f),bounds(p.summary.quests.bar,f)
+                assert(recent.y+recent.h<footer.y and footer.y+footer.h<660)
+                f:Hide()
+            end)
+        end
+    end)
 
     test("Character snapshots work with alerts and windows off and keep only verified personal counts", function()
         session("enUS", function(login, state, prefs)
