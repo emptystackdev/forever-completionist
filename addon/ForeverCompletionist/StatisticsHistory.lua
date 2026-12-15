@@ -95,6 +95,78 @@ function KH.ReadQuestHistory(cutoff, firstDay)
     return events
 end
 
+-- RestedXP records the game's calendar at level boundaries, not at each
+-- hand-in. Keep the calendar day without manufacturing a turn-in time.
+local function calendarMinute(t)
+    if type(t) ~= "table" then return end
+    local y, m, d, h, min = t.year, t.month, t.monthDay, t.hour, t.minute
+    if not positive(y) or y < 2004 or y > 9999 or not positive(m) or m > 12
+        or not positive(d) or not (h == 0 or positive(h)) or h > 23
+        or not (min == 0 or positive(min)) or min > 59 then return end
+    local leap = y % 4 == 0 and (y % 100 ~= 0 or y % 400 == 0)
+    local days = {31, leap and 29 or 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31}
+    if d > days[m] then return end
+    return ("%04d-%02d-%02d"):format(y, m, d), h * 60 + min
+end
+
+local function levelDay(t, boundary)
+    if type(t) ~= "table" then return end
+    local first, start = calendarMinute(t.dateStarted)
+    local last, finish = calendarMinute(t.dateFinished)
+    if first and first == last and start <= finish and first < boundary then return first end
+end
+
+function KH.ReadRestedHistory(archive, boundary)
+    local guid = UnitGUID and UnitGUID("player")
+    if (issecretvalue and issecretvalue(guid)) or type(guid) ~= "string" or guid == "" then return end
+    local char = Questie and Questie.db and Questie.db.char
+    if type(char) ~= "table" or char.guid ~= guid then return end
+    local levels = restedLevels(guid)
+    if not levels or not next(levels) then return end
+
+    -- Reserve IDs across the entire character, including changed levels,
+    -- missing dates and rows no longer present in the current Journey.
+    local candidates = {}
+    for _, list in ipairs({archive.questie, archive.live}) do
+        for _, row in ipairs(list) do
+            if not positive(row.id) then return end
+            candidates[row.id] = false
+        end
+    end
+    for _, row in pairs(char.journey or {}) do
+        if type(row) == "table" and row.Event == "Quest" and row.SubType == "Complete"
+            and positive(row.Quest) then candidates[row.Quest] = false end
+    end
+    for level, record in pairs(levels) do
+        if type(record) == "table" and type(record.quests) == "table" then
+            local day = positive(level) and levelDay(record.timestamp, boundary)
+            for _, quests in pairs(record.quests) do
+                if type(quests) == "table" then
+                    for id, xp in pairs(quests) do
+                        -- A second occurrence anywhere makes the ID ambiguous,
+                        -- even when the other level has no usable date.
+                        if positive(id) then
+                            if candidates[id] == nil and day and positive(xp) then
+                                candidates[id] = {id = id, level = level, day = day, xp = xp}
+                            else
+                                candidates[id] = false
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    local events = {}
+    for _, row in pairs(candidates) do if row then events[#events + 1] = row end end
+    table.sort(events, function(a, b)
+        if a.day ~= b.day then return a.day < b.day end
+        if a.level ~= b.level then return a.level < b.level end
+        return a.id < b.id
+    end)
+    return events
+end
+
 -- Only saved, per-character QuestieTrace sessions contain the original copper
 -- amounts. Journey timestamps and the trace's server clock can differ slightly.
 local function matchPayments(session, byID, payments)

@@ -4591,7 +4591,8 @@ test("Achievement album ranks goals, awards confirmed completions, pages and reo
     assert(albumTab.selected:IsShown() and not albumTab.enabled)
     assert(characterTab.enabled and not characterTab.selected:IsShown())
     local first, second = bounds(albumTab, frame), bounds(characterTab, frame)
-    assert(first.y == second.y and first.y + first.h < 54)
+    assert(first.y == second.y and first.y > 54)
+    assert(first.y + first.h < bounds(frame.progressHeader,frame).y)
     assert(first.x + first.w < second.x and second.x + second.w < bounds(frame.CloseButton, frame).x)
     local zones = {}
     for i = 1, 7 do
@@ -7047,6 +7048,18 @@ do
                 eq(p.cards.all.source,nil)
                 eq(p.cards.all.caption.text,lang=="plPL" and "Od 09.11.2026" or "Since 2026-11-09")
                 eq(p.cards.all.value.text,"6")
+                local info,f=p.historyInfo,a.UI.chronicle
+                local title,icon,prev=bounds(p.historyTitle,f),bounds(info,f),bounds(p.prev,f)
+                assert(title.x+title.w<icon.x and icon.x+icon.w<prev.x)
+                assert(info.icon.uv[3]>info.icon.uv[4])
+                info.scripts.OnEnter(info)
+                assert(a.UI.tooltip:IsShown())
+                eq(ForeverCompletionistTooltipTextLeft1.text,lang=="plPL" and "Skąd pochodzą statystyki?" or "Where do these stats come from?")
+                assert(ForeverCompletionistTooltipTextLeft2.text:find("Questie Journey",1,true))
+                assert(ForeverCompletionistTooltipTextLeft3.text:find("0.30",1,true))
+                eq(ForeverCompletionistTooltipTextLeft4.text,a.Locale.Text("stats.historyCount","6"))
+                info.scripts.OnLeave(info)
+                assert(not a.UI.tooltip:IsShown())
                 assert(p.note.text:find("Questie") and p.note.text:find("RestedXP"))
                 assert(p.recent[1].meta.text:find("Questie"))
                 p.cards.session.scripts.OnClick()
@@ -7169,7 +7182,176 @@ do
         end)
     end)
 
-    test("History ignores foreign characters and never dates RestedXP rows or duplicates prototype days", function()
+    local function restedLevel(day, quests, last)
+        local function boundary(d, hour)
+            return {year=2026,month=12,monthDay=d,hour=hour,minute=0}
+        end
+        return {quests={A=quests},timestamp={dateStarted=boundary(day,0),dateFinished=boundary(last or day,17)}}
+    end
+
+    test("RestedXP imports one dated row per unique missing quest and labels days without invented times", function()
+        for _,lang in ipairs({"plPL","enUS"}) do
+            statsSession(lang,function(login)
+                local db,rxp=Questie.db,RXPCTrackingData
+                local guid,now=UnitGUID("player"),time()
+                local log={journey(1,now-86400,12),journey(1,now-86400,12),journey(2,now-86400,11),
+                    journey(3,now-86400,12),journey(3,now-86390,12),journey(7,"unknown")}
+                Questie.db={char={guid=guid,journey=log}}
+                local levels={
+                    [11]=restedLevel(13,{[8]=81,[9]=91}),
+                    [12]=restedLevel(14,{[1]=100,[2]=200,[3]=300,[4]=400,[5]=500,[6]=600,[7]=700}),
+                    [13]=restedLevel(14,{[6]=600,[10]=0,[11]=-50})}
+                levels[12].quests.B={[5]=500}
+                RXPCTrackingData={profiles={active={trackedGuid=guid,levels=levels}}}
+                local a=login()
+                local d,s=a.settings.statistics,a.Statistics.Read()
+                eq(#d.archive.questie,4);eq(#d.archive.rested,3);eq(#d.archive.live,0)
+                eq(s.all.count,7);eq(s.all.historical,7);eq(s.all.restedOnly,3)
+                eq(s.all.xp,672);eq(s.all.xpKnown,4);eq(s.all.moneyKnown,0)
+                eq(s.best.count,5);eq(s.sum.count,7);eq(s.sum.restedOnly,3);eq(s.streak,2)
+                eq(s.session.count,0);eq(s.today.count,0)
+                eq(d.archive.rested[1].id,8);eq(d.archive.rested[2].id,9);eq(d.archive.rested[3].id,4)
+                eq(d.archive.rested[1].stamp,nil);eq(d.days["2026-12-13"].recent[1].clock,nil)
+                eq(levels[11].quests.A[8],81);eq(#log,6)
+                SlashCmdList.FOREVERCOMPLETIONIST("stats");drain()
+                local p=a.UI.chronicle.statistics
+                p.cards.all.scripts.OnClick()
+                assert(p.note.text:find("Questie 4",1,true) and p.note.text:find("RestedXP 3",1,true))
+                p.historyInfo.scripts.OnEnter(p.historyInfo)
+                eq(ForeverCompletionistTooltipTextLeft5.text,"Questie 4  ·  RestedXP 3")
+                p.historyInfo.scripts.OnLeave(p.historyInfo)
+                p.rows[5].scripts.OnClick(p.rows[5])
+                eq(p.values.count.text,"2");eq(p.values.xp.text,"172");eq(p.values.money.text,"—")
+                eq(p.listHeading.text,a.Locale.Text("stats.recorded"))
+                assert(p.recent[1].meta.text:find("RestedXP") and not p.recent[1].meta.text:find(":"))
+                Questie.db,RXPCTrackingData=db,rxp
+            end)
+        end
+    end)
+
+    test("RestedXP upgrade keeps archived IDs, live repeats and payouts through repeated reloads", function()
+        statsSession("enUS",function(login,advance)
+            local db,rxp=Questie.db,RXPCTrackingData
+            local now,guid=time(),UnitGUID("player")
+            Questie.db={char={guid=guid,journey={journey(1,now-86400*2)}}}
+            RXPCTrackingData=nil
+            local a,send=login()
+            send("QUEST_TURNED_IN",2,100,10);send("QUEST_TURNED_IN",2,120,20);drain()
+            local d=a.settings.statistics
+            -- A 0.30.0 save, including a Journey row no longer in the source.
+            d.all.restedOnly=nil;d.best.restedOnly=nil
+            for _,b in pairs(d.days) do b.restedOnly=nil end
+            Questie.db.char.journey={journey(3,now-86400,11)}
+            local levels={[10]=restedLevel(13,{[1]=10,[2]=20,[3]=30,[4]=40}),
+                [11]=restedLevel(15,{[5]=50})}
+            RXPCTrackingData={profiles={active={trackedGuid=guid,levels=levels}}}
+            advance(3)
+            for i=1,3 do
+                local instance,again=freshSession(a.settings)
+                again("PLAYER_LOGIN");again("PLAYER_ENTERING_WORLD");drain()
+                for j=1,10 do instance.Statistics.LoadHistory() end
+                local s=instance.Statistics.Read()
+                eq(s.all.count,4);eq(s.all.xp,260);eq(s.all.money,30);eq(s.all.moneyKnown,2)
+                eq(s.all.restedOnly,1);eq(s.all.historical,2);eq(s.session.count,0)
+                eq(#d.archive.rested,1);eq(d.archive.rested[1].id,4)
+                eq(#d.archive.questie,1);eq(#d.archive.live,2);eq(s.best.count,2)
+                levels[10].quests.A[6]=600
+            end
+            Questie.db,RXPCTrackingData=db,rxp
+        end)
+    end)
+
+    test("RestedXP rejects ambiguous days, reversed times, malformed dates and incomplete levels", function()
+        statsSession("enUS",function(login)
+            local db,rxp=Questie.db,RXPCTrackingData
+            local guid=UnitGUID("player")
+            Questie.db={char={guid=guid,journey={}}}
+            local levels={[1]=restedLevel(2,{[1]=1},3),[2]=restedLevel(4,{[2]=2}),
+                [3]=restedLevel(5,{[3]=3}),[4]=restedLevel(6,{[4]=4}),
+                [5]=restedLevel(7,{[5]=5}),[6]=restedLevel(8,{[6]=6}),
+                [7]=restedLevel(9,{[7]=7}),[8]=restedLevel(15,{[8]=8}),
+                [9]=restedLevel(16,{[9]=9}),[10]=restedLevel(14,{[10]=10,[11]=11}),
+                [11]=restedLevel(14,{[11]=11},15)}
+            levels[2].timestamp.dateStarted=nil
+            levels[3].timestamp.dateFinished=nil
+            levels[4].timestamp.dateStarted.hour=19
+            levels[5].timestamp.dateFinished.minute=60
+            levels[6].timestamp.dateStarted.year="2026"
+            for _,t in pairs(levels[7].timestamp) do t.year=2025;t.month=2;t.monthDay=29 end
+            RXPCTrackingData={profiles={active={trackedGuid=guid,levels=levels}}}
+            local a=login()
+            eq(a.Statistics.Read().all.count,1);eq(a.Statistics.Read().all.xp,10)
+            eq(a.settings.statistics.archive.rested[1].day,"2026-12-14")
+            Questie.db,RXPCTrackingData=db,rxp
+        end)
+    end)
+
+    test("History arriving after a RestedXP-only start cannot duplicate earlier quests", function()
+        statsSession("plPL",function(login)
+            local db,rxp=Questie.db,RXPCTrackingData
+            local guid=UnitGUID("player")
+            Questie.db={char={guid=guid}}
+            RXPCTrackingData={profiles={active={trackedGuid=guid,levels={[11]=restedLevel(14,{[1]=150})}}}}
+            local a=login()
+            eq(a.Statistics.Read().all.count,1)
+            Questie.db.char.journey={journey(1,time()-86400,11),journey(2,time()-2*86400,10)}
+            for i=1,2 do
+                local b,again=freshSession(a.settings)
+                again("PLAYER_LOGIN");drain()
+                eq(b.Statistics.Read().all.count,2);eq(b.Statistics.Read().all.xp,150)
+                eq(#b.settings.statistics.archive.questie,1);eq(#b.settings.statistics.archive.rested,1)
+                eq(b.settings.statistics.archive.questie[1].id,2)
+            end
+            Questie.db,RXPCTrackingData=db,rxp
+        end)
+    end)
+
+    test("RestedXP respects delayed Journey, live hand-ins during loading, and the original cutoff day", function()
+        statsSession("enUS",function(login)
+            local db,rxp,register=Questie.db,RXPCTrackingData,Questie.API.RegisterOnReady
+            local guid,now,ready=UnitGUID("player"),time()
+            Questie.API.RegisterOnReady=function(fn) ready=fn end
+            Questie.API.isReady=false
+            Questie.db=nil
+            RXPCTrackingData={profiles={active={trackedGuid=guid,levels={
+                [10]=restedLevel(13,{[1]=100,[2]=200,[3]=300,[4]=400}),
+                [11]=restedLevel(15,{[5]=500})}}}}
+            local a,send=login()
+            send("QUEST_TURNED_IN",1,150,20)
+            Questie.db={char={guid=guid,journey={journey(2,now-86400,10),journey(3,now,11)}}}
+            Questie.API.isReady=true
+            ready();drain()
+            local s=a.Statistics.Read()
+            eq(s.all.count,3);eq(s.all.xp,750);eq(s.all.money,20)
+            eq(s.session.count,1);eq(s.session.xp,150);eq(s.today.count,1)
+            eq(s.all.historical,2);eq(s.all.restedOnly,1)
+            eq(a.settings.statistics.archive.rested[1].id,4)
+            Questie.db,RXPCTrackingData,Questie.API.RegisterOnReady=db,rxp,register
+        end)
+    end)
+
+    test("RestedXP rejects a reused name, ambiguous profiles and pre-archive counters", function()
+        statsSession("enUS",function(login)
+            local db,rxp=Questie.db,RXPCTrackingData
+            local guid=UnitGUID("player")
+            Questie.db={char={guid=guid,journey={}}}
+            local p={trackedGuid=guid,levels={[11]=restedLevel(14,{[1]=150})}}
+            RXPCTrackingData={profiles={active=p,other=p}}
+            eq(login().Statistics.Read().all.count,0)
+            RXPCTrackingData.profiles.other=nil
+            p.trackedGuid="wrong"
+            eq(login().Statistics.Read().all.count,0)
+            p.trackedGuid=guid;Questie.db.char.guid="wrong"
+            eq(login().Statistics.Read().all.count,0)
+            Questie.db.char.guid=guid
+            local a,send=freshSession({visible=false,adventure={days={["2026-12-14"]=1},total=1,best=1}})
+            send("PLAYER_LOGIN");drain()
+            eq(a.Statistics.Read().all.count,1);eq(a.Statistics.Read().all.xpKnown,0)
+            Questie.db,RXPCTrackingData=db,rxp
+        end)
+    end)
+
+    test("History ignores foreign characters, undated RestedXP rows and duplicate prototype days", function()
         statsSession("enUS", function(login)
             local db,rxp=Questie.db,RXPCTrackingData
             local now,guid=time(),UnitGUID("player")
@@ -7309,6 +7491,56 @@ do
         end)
     end)
 
+    test("Chronicle gives each section a separate button and marks Statistics once across characters", function()
+        for _,lang in ipairs({"plPL","enUS"}) do
+            session(lang,function(login,state,prefs)
+                local a=login()
+                local ui=a.UI
+                assert(ui.chronicleButton.new:IsShown())
+                ui.OpenChronicle()
+                local f=ui.chronicle
+                local stats=f.viewTabs.statistics
+                assert(stats.badge:IsVisible() and not f.statistics and not prefs.seenStatistics)
+                local first=bounds(f.viewTabs.album,f)
+                local drag,brand,close=bounds(f.dragHandle,f),bounds(f.brand,f),bounds(f.CloseButton,f)
+                assert(drag.y+drag.h<first.y and brand.y+brand.h<first.y and close.y+close.h<first.y)
+                assert(brand.x+brand.w+8<=close.x and f.brand:GetUnboundedStringWidth()<=brand.w)
+                assert(bounds(f.character,f).x+bounds(f.character,f).w<brand.x)
+                local last,icons=0,{}
+                for _,key in ipairs({"album","character","characters","statistics"}) do
+                    local t=f.viewTabs[key]
+                    local b,c,h,icon=bounds(t,f),bounds(t.caption,f),bounds(t.hint,f),bounds(t.icon,f)
+                    assert(last<b.x and b.w==first.w and b.y==first.y and b.h==first.h)
+                    last=b.x+b.w
+                    assert(icon.x+icon.w<c.x and c.x==h.x and c.y+c.h<h.y and h.y+h.h<b.y+b.h)
+                    assert(c.x+c.w<=last and h.x+h.w<=last and t.hint.text==a.Locale.Text("chronicle.nav."..key))
+                    assert(t.icon.texture:find("Chronicle.tga",1,true))
+                    local uv=table.concat(t.icon.uv,",")
+                    assert(not icons[uv]);icons[uv]=true
+                    if key=="statistics" then
+                        assert(c.x+c.w<bounds(t.badge,f).x and t.badge:IsVisible())
+                    end
+                    t.scripts.OnClick(t)
+                    for other,tab in pairs(f.viewTabs) do
+                        eq(tab.selected:IsShown(),other==key)
+                        eq(tab.band:IsShown(),other==key)
+                    end
+                    local top=key=="statistics" and f.statistics.cards.today or key=="characters" and f.roster.summary or f.progressHeader
+                    assert(top:IsVisible() and first.y+first.h<bounds(top,f).y)
+                end
+                eq(last,f.width-first.x)
+                assert(prefs.seenStatistics and not stats.badge:IsShown() and not ui.chronicleButton.new:IsShown())
+                f:Hide()
+                state.guid="Player-2-00000099"
+                local alt=login()
+                alt.UI.OpenChronicle()
+                assert(not alt.UI.chronicleButton.new:IsShown() and not alt.UI.chronicle.viewTabs.statistics.badge:IsShown())
+                assert(not alt.UI.chronicle.statistics)
+                alt.UI.chronicle:Hide()
+            end)
+        end
+    end)
+
     test("Statistics switch periods, open quest cards and return to the same chart in both languages", function()
         for _,lang in ipairs({"plPL","enUS"}) do
             statsSession(lang,function(login,advance)
@@ -7316,6 +7548,7 @@ do
                 local command=lang=="plPL" and "statystyki" or "stats"
                 inCombat=true;SlashCmdList.FOREVERCOMPLETIONIST(command)
                 assert(not a.UI.ChronicleVisible())
+                assert(a.UI.chronicleButton.new:IsShown())
                 inCombat=false
                 a.Statistics.TurnIn(1,101,0)
                 advance(8)
@@ -7326,15 +7559,23 @@ do
                 local p=f.statistics
                 local function click(b) b.scripts.OnClick(b) end
                 assert(p:IsVisible() and not f.progressHeader:IsVisible() and not f.album:IsVisible())
+                assert(not f.viewTabs.statistics.badge:IsShown() and not a.UI.chronicleButton.new:IsShown())
                 assert(not f.album.tabs.goals)
                 eq(p.values.xp.text,"1 250+");eq(p.cards.today.value.text,"2")
                 eq(p.cards.all.value.text,"3");eq(p.recent[1].questID,1)
+                p.historyInfo.scripts.OnEnter(p.historyInfo)
+                eq(ForeverCompletionistTooltipTextLeft4.text,a.Locale.Text("stats.historyCount","0"))
+                p.historyInfo.scripts.OnHide(p.historyInfo)
+                assert(not a.UI.tooltip:IsShown())
                 assert(p.prev.enabled and not p.next.enabled and p.tabs.count.line:IsVisible())
                 click(p.tabs.xp);click(p.prev)
                 eq(p.index,2);eq(p.selection,"sum");eq(p.values.xp.text,"101")
                 eq(p.recent[1].title.text,"Done");assert(not p.prev.enabled)
                 click(p.recent[1])
                 assert(not p:IsVisible() and f.pageBack:IsVisible())
+                local nav,back,card=bounds(f.viewTabs.album,f),bounds(f.pageBack,f),bounds(f.page,f)
+                assert(nav.y+nav.h<back.y and back.y+back.h<card.y and card.y+card.h<f.height)
+                assert(f.viewTabs.statistics.enabled and f.viewTabs.statistics.selected:IsVisible())
                 click(f.pageBack)
                 eq(p.index,2);eq(p.metric,"xp");assert(p:IsVisible())
                 click(p.next);click(p.rows[6])
@@ -7348,16 +7589,8 @@ do
                 click(f.viewTabs.album);assert(f.album:IsVisible() and not p:IsVisible())
                 click(f.viewTabs.character);assert(f.dashboard:IsVisible() and not p:IsVisible())
                 click(f.viewTabs.statistics);assert(p:IsVisible() and not f.dashboard:IsVisible())
-                local prev=bounds(f.character,f)
-                for _,key in ipairs({"album","character","characters","statistics"}) do
-                    local tab=bounds(f.viewTabs[key],f)
-                    assert(prev.x+prev.w<tab.x);prev=tab
-                end
-                local brand,close=bounds(f.brand,f),bounds(f.CloseButton,f)
-                assert(prev.x+prev.w+4<=brand.x and brand.x+brand.w+8<=close.x)
-                assert(f.brand:GetUnboundedStringWidth()<=brand.w)
                 local recent,footer=bounds(p.recent[5],f),bounds(p.summary.quests.bar,f)
-                assert(recent.y+recent.h<footer.y and footer.y+footer.h<660)
+                assert(recent.y+recent.h<footer.y and footer.y+footer.h<f.height-40)
                 f:Hide()
             end)
         end
@@ -7492,9 +7725,9 @@ do
                 eq(p.name.text,"Test 3");eq(p.rows[2].name.text,"Test 1")
                 eq(p.rows[1].id,state.guid);assert(p.rows[4].selected:IsVisible())
                 local a,b=bounds(f.viewTabs.character,f),bounds(f.viewTabs.characters,f)
-                assert(a.x+a.w<b.x and b.x+b.w<717)
+                assert(a.x+a.w<b.x and b.x+b.w<bounds(f.viewTabs.statistics,f).x)
                 local last,pager=bounds(p.rows[10],f),bounds(p.prev,f)
-                assert(last.y+last.h<pager.y and pager.y+pager.h<660)
+                assert(last.y+last.h<pager.y and pager.y+pager.h<f.height-40)
                 local bar,count=bounds(p.counters.keys.bar,f),bounds(p.counters.keys.count,f)
                 assert(bar.x+bar.w<count.x and count.x+count.w<=884)
                 f:Hide()

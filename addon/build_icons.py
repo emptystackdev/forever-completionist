@@ -78,6 +78,29 @@ banner = [
     [(12, 8), (15, 11.5), (12, 15), (9, 11.5), (12, 8)],
 ]
 
+# Chronicle destinations. Keep these out of the existing compact icon atlas.
+chronicle = [
+    [  # Medal
+        [(6, 14), (3, 22), (8, 20), (10, 22), (12, 16),
+         (14, 22), (16, 20), (21, 22), (18, 14)],
+        circle(12, 9, 7), [(12, 6), (15, 9), (12, 12), (9, 9), (12, 6)],
+    ],
+    [  # Character
+        circle(12, 7, 4.5),
+        [(3, 21), (4, 17), (7, 15), (10, 14), (14, 14), (17, 15),
+         (20, 17), (21, 21), (3, 21)],
+    ],
+    [  # Roster
+        circle(9, 8, 4),
+        [(2, 20), (3, 16), (6, 14), (12, 14), (15, 16), (16, 20), (2, 20)],
+        [(16, 4), (18, 5), (19, 8), (18, 11), (16, 12)],
+        [(18, 14), (21, 16), (22, 20), (20, 20)],
+    ],
+    [  # Daily activity
+        [(2, 21), (22, 21)], [(5, 17), (5, 12)], [(12, 17), (12, 4)], [(19, 17), (19, 8)],
+    ],
+]
+
 CELL = 32
 SAMPLES = 4
 RADIUS = 1.08
@@ -120,3 +143,4 @@ if __name__ == "__main__":
     target.parent.mkdir(exist_ok=True)
     target.write_bytes(rasterize())
     target.with_name("Reputations.tga").write_bytes(rasterize([banner], 1))
+    target.with_name("Chronicle.tga").write_bytes(rasterize(chronicle, 2))

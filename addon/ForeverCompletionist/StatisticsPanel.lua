@@ -131,6 +131,10 @@ local function selectedPeriod(p, d)
     return d.today, heading("today")
 end
 
+local function importCounts(total, rested)
+    return "Questie " .. number(total - rested) .. "  ·  RestedXP " .. number(rested)
+end
+
 local function drawDetail(p, d)
     local b, name = selectedPeriod(p, d)
     p.heading:SetText(name)
@@ -139,7 +143,12 @@ local function drawDetail(p, d)
     local note = L(partial and "stats.partial" or "stats.note")
     if (b.historical or 0) > 0 then
         local sources = heading("source") .. "  " .. number(b.historical)
-        if (b.traced or 0) > 0 then
+        if (b.restedOnly or 0) > 0 then
+            sources = importCounts(b.historical, b.restedOnly)
+            if (b.traced or 0) > 0 then
+                sources = sources .. "  ·  " .. heading("money") .. " (QuestieTrace) " .. number(b.traced)
+            end
+        elseif (b.traced or 0) > 0 then
             sources = "Questie " .. number(b.historical)
             if b.rested > 0 then sources = sources .. "  ·  XP (RestedXP) " .. number(b.rested) end
             sources = sources .. "  ·  " .. heading("money") .. " (QuestieTrace) " .. number(b.traced)
@@ -149,6 +158,7 @@ local function drawDetail(p, d)
         note = sources .. "\n" .. note
     end
     p.note:SetText(note)
+    p.listHeading:SetText(heading((b.restedOnly or 0) > 0 and "recorded" or "recent"))
     p.empty:SetShown(#b.recent == 0)
     p.empty:SetText(L(b.count > 0 and "stats.noHistory" or "stats.empty"))
     for i, r in ipairs(p.recent) do
@@ -158,7 +168,8 @@ local function drawDetail(p, d)
         if entry then
             local title = KH.Adapter.QuestTitle(entry.id)
             r.title:SetText(title or ("#" .. entry.id))
-            r.meta:SetText(dayName(entry.day) .. "   ·   " .. entry.clock .. (entry.historical and "   ·   Questie" or ""))
+            local detail = entry.restedOnly and "RestedXP" or (entry.clock .. (entry.historical and "   ·   Questie" or ""))
+            r.meta:SetText(dayName(entry.day) .. "   ·   " .. detail)
             r.link:SetShown(title ~= nil)
             r:SetEnabled(title ~= nil)
         end
@@ -169,6 +180,8 @@ function Panel.Render(p)
     if not p or not p:IsVisible() then return end
     local d = Stats.Read(p.index)
     p.index, p.today = d.page, d.date
+    p.imported = d.all.historical or 0
+    p.restedOnly = d.all.restedOnly or 0
     drawDetail(p, d)
     p.cards.all.caption:SetText(totalTitle(d))
     for _, s in ipairs(cards) do
@@ -183,7 +196,7 @@ function Panel.Render(p)
 end
 
 function Panel.Create(frame, text, button)
-    local p = CreateFrame("Frame", nil, frame)
+    local p = CreateFrame("Frame", nil, frame.content)
     p:SetAllPoints()
     p.host, p.index, p.selection, p.metric = frame, 1, "today", "count"
     p.cards, p.tabs, p.rows, p.values, p.recent, p.summary = {}, {}, {}, {}, {}, {}
@@ -221,7 +234,27 @@ function Panel.Create(frame, text, button)
     end
 
     local left, right = page(20, -152, 468, 420), page(500, -152, 384, 420)
-    label(left, GOLD, 15, -16, 200, 17):SetText(heading("history"))
+    p.historyTitle = label(left, GOLD, 15, -16, 164, 17)
+    p.historyTitle:SetText(heading("history"))
+    p.historyTitle:SetWidth(math.min(164, math.ceil(p.historyTitle:GetUnboundedStringWidth()) + 2))
+    local info = CreateFrame("Frame", nil, left)
+    p.historyInfo = info
+    info:SetSize(24, 24)
+    info:SetPoint("LEFT", p.historyTitle, "RIGHT", 4, 0)
+    info:EnableMouse(true)
+    info.icon = info:CreateTexture(nil, "ARTWORK")
+    info.icon:SetPoint("CENTER")
+    info.icon:SetSize(21, 21)
+    Skin.SetIcon(info.icon, "info", true)
+    info:SetScript("OnEnter", function(self)
+        UI.ShowTooltip(self, heading("historyTitle"), {
+            heading("historyImport"), heading("historyLocal"),
+            L("stats.historyCount", number(p.imported or 0)),
+            importCounts(p.imported or 0, p.restedOnly or 0),
+        })
+    end)
+    info:SetScript("OnLeave", UI.HideTooltip)
+    info:SetScript("OnHide", UI.HideTooltip)
     local function move(n)
         p.index = p.index + n
         selectBucket(p, "sum")
@@ -274,7 +307,7 @@ function Panel.Create(frame, text, button)
         p.values[key] = label(right, LIGHT, x, -71, w, i == 3 and 14 or 17)
     end
     Skin.Divider(right, 16, -106, 352)
-    label(right, GOLD, 17, -119, 342, 15):SetText(heading("recent"))
+    p.listHeading = label(right, GOLD, 17, -119, 342, 15)
     for i = 1, Stats.recentLimit do
         local r = button(right, "", 13, -145 - (i - 1) * 45, 358, function(self)
             if not self.questID or InCombatLockdown() or not KH.Adapter.Ready() then return end

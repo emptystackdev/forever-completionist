@@ -975,6 +975,17 @@ function UI.Create()
         function() UI.OpenChronicle() end, "standard", 12)
     UI.chronicleButton:SetHeight(HEADER_ACTION_HEIGHT)
     buttonIcon(UI.chronicleButton, "books")
+    UI.chronicleButton.new = Skin.Selected(UI.chronicleButton)
+    UI.chronicleButton.new:SetWidth(90)
+    UI.chronicleButton.new:SetShown(KH.Chronicle.HasNewStatistics())
+    UI.chronicleButton:SetScript("OnEnter", function(self)
+        local lines = {L("chronicle.nav.summary")}
+        if KH.Chronicle.HasNewStatistics() then
+            lines[1] = L("chronicle.nav.new") .. "  ·  " .. L("chronicle.nav.tip")
+        end
+        UI.ShowTooltip(self, L("chronicle.open"), lines)
+    end)
+    UI.chronicleButton:SetScript("OnLeave", UI.HideTooltip)
     UI.bugReport = button(f, "", HEADER_REPORT_X, HEADER_ACTION_Y, 23,
         function() UI.OpenBugReport() end, "quiet")
     rowIcon(UI.bugReport, "report", 17, 3)
@@ -1500,7 +1511,7 @@ local function createQuestCard(host, embedded)
     if host then
         f = CreateFrame("Frame", nil, host)
         if embedded then f:SetPoint("TOPLEFT", host, "TOPLEFT")
-        else f:SetPoint("TOP", host, "TOP", 0, -117) end
+        else f:SetPoint("TOP", host.content, "TOP", 0, -106) end
         f.TitleText = label(f, "GameFontNormal", CARD_INSET, -13)
         f.TitleText:SetJustifyH("LEFT")
     else
@@ -2400,7 +2411,11 @@ function UI.RefreshMinimapButton()
             if key == "RightButton" then UI.ToggleCompact() else UI.OpenChronicle() end
         end)
         button:SetScript("OnEnter", function(self)
-            UI.ShowTooltip(self, KH.displayName, {L("minimap.open"), L("minimap.compact"), L("minimap.drag")})
+            local lines = {L("minimap.open"), L("minimap.compact"), L("minimap.drag")}
+            if KH.Chronicle.HasNewStatistics() then
+                lines[#lines + 1] = L("chronicle.nav.new") .. "  ·  " .. L("chronicle.nav.tip")
+            end
+            UI.ShowTooltip(self, KH.displayName, lines)
         end)
         button:SetScript("OnLeave", UI.HideTooltip)
         Minimap:HookScript("OnSizeChanged", function() anchorLauncher(button) end)

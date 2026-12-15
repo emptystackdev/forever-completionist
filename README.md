@@ -4,15 +4,21 @@ Formerly **Azeroth Quest Completionist**.
 
 Find the last quest, undiscovered place or collectible in a zone in **World of Warcraft: Forever**. Open **`/fc`** for the compact window or **`/fc chronicle`** for the Chronicle. The original **`/aqc`** command also works. The interface and dungeon guides are available in English and Polish.
 
-## Statistics in 0.30.0
+## New in 0.30.1
 
-Open **Chronicle → Statistics** or type `/fc stats` outside combat. Page back to the first recorded day to compare quest turn-ins, XP and money week by week. Select a day, week, session or record to revisit the latest five quests in that period. See your longest streak alongside the percentage of quests, zones and dungeons completed on this character.
+Open `/fc chronicle` to see four tabs below your character name. Use **Achievement Chronicle** to find unfinished zones, **Character sheet** to plan your next quest, **Characters** to compare alts and **Statistics** to review your week. The **New** badge clears across your account the first time you open Statistics.
+
+## Quest statistics
+
+Open **Chronicle → Statistics** or type `/fc stats` outside combat. Page back to the first recorded day to compare quest turn-ins, XP and money week by week. Select a day, week, session or record to revisit up to five quests in that period. See your longest streak alongside the percentage of quests, zones and dungeons completed on this character.
 
 ![Statistics in the Chronicle showing 111 quests turned in over seven days and the five most recent quests](docs/images/statistics.png)
 
 *Interface preview with sample data. The shaman turned in 11 quests today, including 8 this session. Select **XP** or **Money** to compare rewards over the same week.*
 
-The addon automatically includes dated turn-ins from this character’s **Questie Journey** when available. The **Questie history** label identifies imported activity. RestedXP can supply XP for unambiguous matches. A one-time check of saved **QuestieTrace** sessions can recover past coin rewards for the same character. A plus sign marks a partial sum and a dash means no data.
+Hover over the **info icon** beside Quest activity to see how many turn-ins came from each source. **Questie Journey** supplies dated turn-ins. **RestedXP** can supply matching XP. A one-time check of saved **QuestieTrace** sessions can recover past coin rewards. A plus sign marks a partial sum and a dash means no data.
+
+**Started questing before you installed Questie?** As of 0.30.1, the addon also checks this character’s RestedXP history once, even after an earlier Questie import. It can recover a missing quest and its XP if the level started and ended on the same in-game calendar day before local tracking began. It skips ambiguous IDs and quests already in Journey or your archive. These entries show the day and a RestedXP label because the exact time is unknown.
 
 Forever Completionist records new rewards directly from the game. Repeat turn-ins count toward activity. Your completion percentage still follows the Chronicle’s usual rules.
 
@@ -89,7 +95,7 @@ Open **What’s left?** with **`/fc here`**. In the example below, the player ha
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.30.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.30.1** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Upgrading from the old addon folder? See [moving or resetting settings](addon/ForeverCompletionist/README.md#moving-or-resetting-settings).
 
@@ -101,7 +107,9 @@ Drag the lower-right corner to resize the main window. The addon remembers the s
 
 Left-click the book beside the minimap or type `/fc chronicle`. The **Achievement Chronicle** shows your next milestone, the zones closest to 100% and the goals you’ve already finished. Expand a row to see which quests are left. Click a dungeon row to open its plan.
 
-![Ten completed zones and one quest left in Durotar. Seven more quests will bring Ireneusz to 50% overall.](docs/images/achievement-chronicle.png)
+![Chronicle navigation with four tabs, nine completed zones and one quest left in Durotar and Desolace](docs/images/achievement-chronicle.png)
+
+*Interface preview with sample progress. In the Zones list, expand Durotar or Desolace to see the last missing quest.*
 
 Switch to **Character sheet** to see your current zone’s progress under the character model, turn-ins and available quests on the right, and your collections below them. Both tabs use the same progress bar. You can read zone histories and quest cards here, then use **Back** to return.
 
