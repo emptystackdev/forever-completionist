@@ -145,6 +145,8 @@ function methods:SetTexture(path) self.texture=path end
 function methods:GetTexture() return self.texture end
 function methods:SetTexCoord(...) self.uv={...} end
 function methods:SetVertexColor(...) self.vertexColor={...} end
+function methods:SetBlendMode(mode) self.blendMode=mode end
+function methods:SetAlpha(a) assert(a>=0 and a<=1);self.alpha=a end
 function methods:SetTextColor(...) self.textColor={...} end
 function methods:SetJustifyH(value) self.justifyH=value end
 function methods:SetWordWrap(value) self.wordWrap=value end
@@ -763,6 +765,9 @@ assert(loadfile(ADDON_PATH.."Explorer.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Rares.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."LegacyExploration.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Celebrations.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."AchievementCatalog.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."Achievements.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."AchievementPanel.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Main.lua"))("ForeverCompletionist",KH)
 test("slash commands register when obsolete quest event is rejected",function()
     eq(SLASH_FOREVERCOMPLETIONIST1,"/fc");eq(SLASH_FOREVERCOMPLETIONIST2,"/kh");eq(SLASH_FOREVERCOMPLETIONIST3,"/kronika")
@@ -5640,7 +5645,10 @@ test("Explorer reads live criteria, filters by place, never fakes a pin and refr
     eq(bounds(toast, UIParent).y, 56)
     toast.scripts.OnUpdate(toast,4.1); assert(toast:IsShown())
     eq(bounds(toast, UIParent).y, 56)
-    toast.scripts.OnUpdate(toast,4.1); eq(toast:IsShown(),false)
+    -- World exploration and first full collection share one medal banner.
+    eq(toast.name.text,addon.Locale.Text("aw.exploration_all").."  (+1)")
+    toast.scripts.OnUpdate(toast,4.1); assert(toast:IsShown())
+    toast.scripts.OnUpdate(toast,3); eq(toast:IsShown(),false)
     ui.OpenChronicle()
     local chron=ui.chronicle
     eq(chron.collections.exploration.total,45)
@@ -5736,6 +5744,41 @@ test("Celebrations require confirmed gains, respect filters, wait for combat and
     a.Toggle(false); a.Preview();eq(toast:IsShown(),false)
     a.Toggle(true);a.Preview();eq(toast:IsShown(),true)
     a.Toggle(false);eq(toast:IsShown(),false)
+end)
+
+test("Achievement toasts breathe twice, fade over seven seconds and reset for queued normal alerts", function()
+    local addon,send=freshSession({})
+    send("PLAYER_LOGIN");drain()
+    local a=addon.Celebrations
+    a.Preview(true)
+    local f=a.frame
+    local function step(dt) f.scripts.OnUpdate(f,dt) end
+    local name=f.name.text
+    eq(f.alpha,0);eq(f.rimLight.alpha,0);eq(f.iconLight.alpha,0)
+    eq(f.glow:IsShown(),false);eq(f.iconLight.blendMode,"ADD")
+    a.Preview()
+    step(.125);eq(f.alpha,.5)
+    step(1.125)
+    local peak,icon=f.rimLight.alpha,f.iconLight.alpha
+    assert(peak>.5 and peak<.6 and icon>.3 and icon<.4)
+    eq(f.alpha,1)
+    step(1.25);assert(f.rimLight.alpha<.001 and f.iconLight.alpha<.001)
+    step(1.25)
+    assert(f.rimLight.alpha>0 and f.rimLight.alpha<peak)
+    assert(f.iconLight.alpha>0 and f.iconLight.alpha<icon)
+    step(1.25);eq(f.alpha,1);eq(f.rimLight.alpha,0);eq(f.iconLight.alpha,0)
+    step(1.25);eq(f.alpha,1);eq(f.name.text,name)
+    step(.375);eq(f.alpha,.5);eq(f.name.text,name)
+    step(.375)
+    assert(f:IsShown() and f.name.text~=name and f.glow:IsShown())
+    eq(f.alpha,1);eq(f.rimLight.alpha,0);eq(f.iconLight.alpha,0)
+    step(4);assert(not f:IsShown() and not f.scripts.OnUpdate)
+    a.Achievement("Another medal",123,5)
+    step(1.25);eq(f.rimLight.alpha,peak)
+    a.Toggle(false);assert(not f:IsShown() and not f.scripts.OnUpdate)
+    a.Toggle(true);a.Preview()
+    eq(f.alpha,1);eq(f.rimLight.alpha,0);eq(f.iconLight.alpha,0)
+    step(4);assert(not f:IsShown())
 end)
 
 test("Pending turn-ins outside the quest index stop requesting background scans", function()
@@ -7491,7 +7534,259 @@ do
         end)
     end)
 
-    test("Chronicle gives each section a separate button and marks Statistics once across characters", function()
+    local function medalModel()
+        local a = {Locale = KH.Locale, UI = {collections = {}}, settings = {statistics = {
+            archive = {questie = {}, rested = {}, live = {}}, best = {count = 0}, longest = 0}},
+            RaidPrep = KH.RaidPrep, Adapter = {UiMap = function(id) return 100 + id end},
+            Celebrations = {}, Reputations = {}}
+        local notices = {}
+        a.Celebrations.Achievement = function(name, icon, points)
+            notices[#notices + 1] = {name = name, icon = icon, points = points}
+        end
+        for _, name in ipairs({"AchievementCatalog", "Achievements"}) do
+            assert(loadfile(ADDON_PATH .. name .. ".lua"))("ForeverCompletionist", a)
+        end
+        a.Achievements.History()
+        return a, a.Achievements, a.settings.achievements, notices
+    end
+
+    local function medalSummary()
+        return {loaded = true, unknown = 0, total = 2401, done = 1221,
+            raidFlags = {}, rows = {}, zones = {
+            {category="world", zoneID=14, continent="kalimdor", zoneName="Durotar", done=54, total=55},
+            {category="world", zoneID=12, continent="eastern", zoneName="Elwynn", done=10, total=10},
+            {category="world", zoneID=17, continent="kalimdor", zoneName="Barrens", done=9, total=11},
+            {category="dungeons", zoneID=33, zoneName="Dungeon", done=5, total=5},
+            {category="other", zoneID=-1, zoneName="Other", done=1, total=1}}}
+    end
+
+    test("Achievement catalog has 80 stable medals, unique icons, translations and three secrets", function()
+        local before = KH.Locale.Current()
+        for _, lang in ipairs({"enUS", "plPL"}) do
+            KH.Locale.Set(lang)
+            local _, model = medalModel()
+            local book = model.Read()
+            eq(book.total,80);eq(book.maximum,1750);eq(book.points,0)
+            local ids, icons, hidden = {}, {}, 0
+            for i, row in ipairs(book.rows) do
+                local spec = KH.AchievementCatalog[i]
+                assert(not ids[row.id] and not icons[spec[5]])
+                ids[row.id], icons[spec[5]] = true, true
+                local locale = KH.LocaleBundles[lang].strings
+                assert(locale["aw."..row.id] and locale["aw.how."..(spec[6] and row.id or row.metric)])
+                assert(not row.description:find("%%d"))
+                if row.hidden then
+                    hidden = hidden + 1
+                    eq(row.details,nil);eq(row.done,nil);eq(row.total,nil)
+                    eq(row.name,locale["aw.secret"])
+                end
+            end
+            eq(hidden,3)
+        end
+        KH.Locale.Set(before)
+    end)
+
+    test("Old progress is silent, unavailable or empty data awards nothing, continents use only the correct quest groups", function()
+        local a, m, ids, notices = medalModel()
+        local s=medalSummary()
+        s.unknown=2;m.Quests(s);eq(next(ids),nil)
+        s.unknown=0;s.zones[1].loaded=false;m.Quests(s);eq(next(ids),nil)
+        s.zones[1].loaded=true;m.Quests(s)
+        eq(ids.quests_1000,0);eq(ids.eastern_all,0);eq(ids.kalimdor_all,nil)
+        eq(ids.dungeons_all,0);eq(ids.quests_all,nil);eq(ids.world_5,nil)
+        m.Collection("keys",{},0,0,true);eq(ids.keys_all,nil)
+        m.Collection("keys",{},5,10,true);m.Collection("books",{},14,40,true)
+        eq(ids.bookkeys_all,0);eq(#notices,0)
+        local score=m.Read().points
+        for _=1,15 do m.Quests(s);m.Collection("books",{},14,40,true) end
+        eq(score,m.Read().points);eq(#notices,0)
+        local alt, other=medalModel()
+        eq(other.Read().points,0)
+        alt.settings.achievements=ids
+        other.Quests(s);eq(other.Read().points,score)
+        s.zones[1].done=55;s.zones[3].done=11
+        s.ultraCompletionist=true;m.TurnIn(99);m.Quests(s)
+        eq(ids.loremaster_all,0);eq(#notices,0)
+    end)
+
+    test("One real turn-in can unlock several medals but shows one banner, once, and only for the correct faction", function()
+        session("enUS",function(_,state)
+            local a,m,ids,notices=medalModel()
+            local s=medalSummary()
+            s.done=99;s.raidFlags[6502]=true;m.Quests(s)
+            eq(ids.onyxia_1,nil);eq(#notices,0)
+            state.level=60
+            local race=UnitRace
+            UnitRace=function() return "Troll","Troll" end
+            a.Adapter.Index=function() return {[14]={[5]=true}} end
+            m.TurnIn(5)
+            s.done=100;s.zones[1].done=55;s.rows={{id=5,group="main",progressStatus="done"}}
+            s.raidFlags[6602],s.raidFlags[97252]=true,true
+            m.Quests(s)
+            eq(ids.quests_100,time());eq(ids.home_1,time());eq(ids.raid_all,time())
+            eq(#notices,1);eq(notices[1].points,135)
+            m.TurnIn(5);m.Quests(s);eq(#notices,1)
+            local _,nextModel,other=medalModel()
+            state.faction="Alliance"
+            s.raidFlags[6502]=nil;nextModel.Quests(s)
+            eq(other.home_1,nil);eq(other.onyxia_1,nil)
+            s.raidFlags[6502]=true;nextModel.Quests(s);eq(other.onyxia_1,0)
+            UnitRace=race
+        end)
+    end)
+
+    test("Mixed challenges match the same outdoor zone and require documented rare kills", function()
+        local a,m,ids=medalModel()
+        local s=medalSummary()
+        m.Quests(s)
+        local rare={{id=12, name="Elwynn", total=1, mobs={{status="account"}}},
+            {id=33, name="Dungeon", dungeon=true,total=1,mobs={{status="journal"}}}}
+        local explored={{map=114,name="Durotar",status="owned",done=5,total=5}}
+        m.Collection("exploration",explored,5,10,true)
+        for _, state in ipairs({"account","seen","manual","unknown","kill"}) do
+            rare[1].mobs[1].status=state
+            m.Collection("rares",rare,2,2,true)
+            eq(ids.perfect_1,nil)
+            if state~="kill" then eq(ids.hunting_1,nil);eq(ids.rares_all,nil) end
+        end
+        eq(ids.hunting_1,0);eq(ids.rares_all,0)
+        explored[1].map=112;m.Collection("exploration",explored,5,10,true)
+        eq(ids.perfect_1,0)
+    end)
+
+    test("Collection toggles cannot create achievements and city reputation never treats missing data as exalted", function()
+        session("plPL",function(_,_,prefs)
+            local a,m,ids=medalModel()
+            a.UI.collections.mounts={paidPreference="shop",provider={List=function(paid,_,_,wide)
+                assert(not wide and not paid)
+                return {},{owned=4,target=28,ready=true}
+            end}}
+            prefs.shop=true
+            m.Collection("mounts",{},35,35,true)
+            eq(ids.mounts_5,nil);eq(ids.mounts_all,nil)
+            local city={group="cities"}
+            local rows={{name="A",guide=city,rank=8},{name="B",guide=city}}
+            a.Reputations.List=function() return rows,{{name="C",rank=7}} end
+            m.Reputations(true);eq(ids.cities_all,nil);eq(ids.exalted_1,0)
+            rows[2].rank=8;m.Reputations();eq(ids.cities_all,time())
+        end)
+    end)
+
+    test("History and real turn-ins combine exactly once for daily, streak and cross-zone challenges",function()
+        statsSession("enUS",function()
+            local a,m,ids,notices=medalModel()
+            local stats=a.settings.statistics
+            stats.longest=7;stats.best.count=50
+            local s=medalSummary()
+            s.rows={{id=11,zoneOrSort=14},{id=12,zoneOrSort=17},{id=13,zoneOrSort=12}}
+            for i=1,23 do stats.archive.questie[i]={stamp=time(),id=11} end
+            stats.archive.rested[1]={day=date("%Y-%m-%d"),id=12}
+            stats.archive.live[1]={stamp=time()-86400,id=13}
+            m.History();m.Quests(s)
+            eq(ids.streak_7,0);eq(ids.best_50,0);eq(ids.busy_1,nil)
+            m.History();m.Quests(s);eq(ids.busy_1,nil);eq(#notices,0)
+            stats.archive.live[2]={stamp=time(),id=13}
+            m.TurnIn(13);m.Quests(s)
+            eq(ids.busy_1,time());eq(#notices,1)
+            m.Quests(s);eq(#notices,1)
+        end)
+    end)
+
+    test("Achievement tabs, filter, criteria, shortcut, return path and preview work in PL and EN",function()
+        for _,lang in ipairs({"plPL","enUS"}) do
+            statsSession(lang,function(login)
+                local a,send=login()
+                local slash=SlashCmdList.FOREVERCOMPLETIONIST
+                local function click(button) button.scripts.OnClick(button) end
+                inCombat=true;slash("ach");eq(a.UI.chronicle,nil);inCombat=false
+                slash(lang=="enUS" and "achievements" or "osiagniecia");drain()
+                local f=a.UI.chronicle
+                local p=f.achievements
+                assert(p:IsVisible() and p.overview:IsVisible() and not f.album:IsVisible())
+                assert(not f.viewTabs.achievements.badge:IsShown() and f.viewTabs.statistics.badge:IsShown())
+                click(p.nav.collection);click(p.next);eq(p.page,2)
+                click(p.list.filters.missing);eq(p.page,1);eq(p.filter,"missing")
+                click(p.nav.hidden);eq(p.filter,"all")
+                assert(not p.list.cards[1].enabled and not p.list.cards[1].bar:IsShown())
+                a.Achievements.Quests(medalSummary())
+                click(p.nav.world);click(p.next)
+                local card=p.list.cards[2]
+                eq(card.row.id,"world_10")
+                click(card);eq(p.detail.lines[1].label.text,"Durotar")
+                local target
+                local real=a.UI.OpenChronicleZone
+                a.UI.OpenChronicleZone=function(host,id,filter)
+                    eq(host,f);eq(filter,"remaining");target=id
+                end
+                click(p.detail.lines[1]);eq(target,14);a.UI.OpenChronicleZone=real
+                click(p.detail.back);eq(p.page,2)
+                click(f.viewTabs.statistics);assert(not p:IsVisible())
+                slash("ach");assert(p:IsVisible())
+                a.Celebrations.Toggle(true)
+                local score=a.Achievements.Read().points
+                slash("preview ach")
+                local toast=a.Celebrations.frame
+                assert(toast and toast:IsShown());eq(toast.name.text,a.Locale.Text("aw.world_10"))
+                eq(a.Achievements.Read().points,score)
+                toast.scripts.OnUpdate(toast,7.1);inCombat=true
+                a.Celebrations.Achievement("Later",123,5);assert(not toast:IsShown())
+                inCombat=false;send("PLAYER_REGEN_ENABLED");eq(toast.name.text,"Later")
+                a.Celebrations.Toggle(false);assert(not toast:IsShown())
+                f:Hide()
+            end)
+        end
+    end)
+
+    test("All 80 medals and 1750 points are reachable without making The Forever Completionist depend on secrets",function()
+        session("enUS",function(_,state)
+            local a,m,ids,notices=medalModel()
+            local s = {loaded=true,done=2399,total=2400,unknown=0,zones={},rows={},raidFlags={[6602]=true,[97252]=true}}
+            local exp,rare,cities={},{},{}
+            local race=UnitRace
+            UnitRace=function()return "Troll","Troll" end
+            state.level=60
+            a.Adapter.Index=function() return {[14]={[1]=true}} end
+            for i=1,10 do
+                local area = 13+i
+                local name = "Zone "..i
+                s.zones[#s.zones+1]={zoneID=area,category="world",continent=i<5 and "kalimdor" or "eastern",
+                    zoneName=name,done=i==1 and 9 or 10,total=10}
+                s.zones[#s.zones+1]={zoneID=i+100,category="dungeons",zoneName=name,done=10,total=10}
+                s.rows[i]={id=i,zoneOrSort=area,group="main",progressStatus="done"}
+                exp[i]={map=100+area,name=name,done=30,total=30,status="owned"}
+                rare[i]={id=area,name=name,total=10,mobs={}}
+                for j=1,10 do rare[i].mobs[j]={status="kill"} end
+                if i<=5 then cities[i]={name=name,rank=8,guide={group="cities"}} end
+            end
+            a.Reputations.List=function() return cities,{} end
+            m.Reputations(true)
+            local stats=a.settings.statistics
+            stats.best.count,stats.longest=65,30
+            for i=1,65 do stats.archive.live[i]={stamp=time(),id=i%7+1} end
+            m.History();m.Quests(s)
+            for _,key in ipairs({"mounts","companions","toys","tabards"}) do
+                a.UI.collections[key]={provider={List=function()return {},{ready=true,owned=55,target=55} end}}
+                m.Collection(key,{},55,55,true)
+            end
+            for _,key in ipairs({"books","recipes","keys"}) do m.Collection(key,{},130,130,true) end
+            m.Collection("rares",rare,100,100,true)
+            m.Collection("exploration",exp,300,300,true)
+            eq(#notices,0);eq(ids.perfect_1,0);eq(ids.perfect_10,nil)
+            eq(ids.forever_all,nil);eq(ids.home_1,nil)
+            s.zones[1].done=10;s.done=2400
+            m.TurnIn(1);m.Quests(s)
+            local full=m.Read()
+            eq(full.earned,80);eq(full.points,1750);eq(#notices,1)
+            for _, row in ipairs(full.rows) do assert(row.earned and row.ratio==1,row.id) end
+            ids.forever_all,ids.home_1=nil,nil
+            local other,b=medalModel()
+            other.settings.achievements=ids
+            b.History();eq(b.Read().earned,79);eq(ids.forever_all,0)
+            UnitRace=race
+        end)
+    end)
+
+    test("Chronicle gives five tabs distinct icons and marks each new feature once across characters", function()
         for _,lang in ipairs({"plPL","enUS"}) do
             session(lang,function(login,state,prefs)
                 local a=login()
@@ -7507,7 +7802,7 @@ do
                 assert(brand.x+brand.w+8<=close.x and f.brand:GetUnboundedStringWidth()<=brand.w)
                 assert(bounds(f.character,f).x+bounds(f.character,f).w<brand.x)
                 local last,icons=0,{}
-                for _,key in ipairs({"album","character","characters","statistics"}) do
+                for _,key in ipairs({"album","character","characters","statistics","achievements"}) do
                     local t=f.viewTabs[key]
                     local b,c,h,icon=bounds(t,f),bounds(t.caption,f),bounds(t.hint,f),bounds(t.icon,f)
                     assert(last<b.x and b.w==first.w and b.y==first.y and b.h==first.h)
@@ -7517,19 +7812,20 @@ do
                     assert(t.icon.texture:find("Chronicle.tga",1,true))
                     local uv=table.concat(t.icon.uv,",")
                     assert(not icons[uv]);icons[uv]=true
-                    if key=="statistics" then
-                        assert(c.x+c.w<bounds(t.badge,f).x and t.badge:IsVisible())
+                    if key=="statistics" or key=="achievements" then
+                        assert(c.y+c.h<bounds(t.badge,f).y and t.badge:IsVisible())
+                        assert(h.x+t.hint:GetUnboundedStringWidth()<bounds(t.badge,f).x)
                     end
                     t.scripts.OnClick(t)
                     for other,tab in pairs(f.viewTabs) do
                         eq(tab.selected:IsShown(),other==key)
                         eq(tab.band:IsShown(),other==key)
                     end
-                    local top=key=="statistics" and f.statistics.cards.today or key=="characters" and f.roster.summary or f.progressHeader
+                    local top=key=="achievements" and f.achievements.score or key=="statistics" and f.statistics.cards.today or key=="characters" and f.roster.summary or f.progressHeader
                     assert(top:IsVisible() and first.y+first.h<bounds(top,f).y)
                 end
                 eq(last,f.width-first.x)
-                assert(prefs.seenStatistics and not stats.badge:IsShown() and not ui.chronicleButton.new:IsShown())
+                assert(prefs.seenStatistics and prefs.seenAchievements and not stats.badge:IsShown() and not ui.chronicleButton.new:IsShown())
                 f:Hide()
                 state.guid="Player-2-00000099"
                 local alt=login()
@@ -7559,7 +7855,7 @@ do
                 local p=f.statistics
                 local function click(b) b.scripts.OnClick(b) end
                 assert(p:IsVisible() and not f.progressHeader:IsVisible() and not f.album:IsVisible())
-                assert(not f.viewTabs.statistics.badge:IsShown() and not a.UI.chronicleButton.new:IsShown())
+                assert(not f.viewTabs.statistics.badge:IsShown() and f.viewTabs.achievements.badge:IsShown() and a.UI.chronicleButton.new:IsShown())
                 assert(not f.album.tabs.goals)
                 eq(p.values.xp.text,"1 250+");eq(p.cards.today.value.text,"2")
                 eq(p.cards.all.value.text,"3");eq(p.recent[1].questID,1)

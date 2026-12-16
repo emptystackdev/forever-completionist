@@ -99,6 +99,11 @@ chronicle = [
     [  # Daily activity
         [(2, 21), (22, 21)], [(5, 17), (5, 12)], [(12, 17), (12, 4)], [(19, 17), (19, 8)],
     ],
+    [  # Trophy
+        [(6, 3), (18, 3), (17, 11), (15, 14), (12, 15), (9, 14), (7, 11), (6, 3)],
+        [(6, 5), (2, 5), (3, 10), (7, 12)], [(18, 5), (22, 5), (21, 10), (17, 12)],
+        [(12, 15), (12, 19)], [(9, 19), (15, 19), (17, 22), (7, 22), (9, 19)],
+    ],
 ]
 
 CELL = 32
@@ -143,4 +148,4 @@ if __name__ == "__main__":
     target.parent.mkdir(exist_ok=True)
     target.write_bytes(rasterize())
     target.with_name("Reputations.tga").write_bytes(rasterize([banner], 1))
-    target.with_name("Chronicle.tga").write_bytes(rasterize(chronicle, 2))
+    target.with_name("Chronicle.tga").write_bytes(rasterize(chronicle, 4))

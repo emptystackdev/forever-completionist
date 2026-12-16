@@ -977,11 +977,11 @@ function UI.Create()
     buttonIcon(UI.chronicleButton, "books")
     UI.chronicleButton.new = Skin.Selected(UI.chronicleButton)
     UI.chronicleButton.new:SetWidth(90)
-    UI.chronicleButton.new:SetShown(KH.Chronicle.HasNewStatistics())
+    UI.chronicleButton.new:SetShown((KH.Chronicle.HasNewAchievements() or KH.Chronicle.HasNewStatistics()))
     UI.chronicleButton:SetScript("OnEnter", function(self)
         local lines = {L("chronicle.nav.summary")}
-        if KH.Chronicle.HasNewStatistics() then
-            lines[1] = L("chronicle.nav.new") .. "  ·  " .. L("chronicle.nav.tip")
+        if (KH.Chronicle.HasNewAchievements() or KH.Chronicle.HasNewStatistics()) then
+            lines[1] = L("chronicle.nav.new") .. "  ·  " .. L(KH.Chronicle.HasNewAchievements() and "aw.tip" or "chronicle.nav.tip")
         end
         UI.ShowTooltip(self, L("chronicle.open"), lines)
     end)
@@ -2412,8 +2412,8 @@ function UI.RefreshMinimapButton()
         end)
         button:SetScript("OnEnter", function(self)
             local lines = {L("minimap.open"), L("minimap.compact"), L("minimap.drag")}
-            if KH.Chronicle.HasNewStatistics() then
-                lines[#lines + 1] = L("chronicle.nav.new") .. "  ·  " .. L("chronicle.nav.tip")
+            if (KH.Chronicle.HasNewAchievements() or KH.Chronicle.HasNewStatistics()) then
+                lines[#lines + 1] = L("chronicle.nav.new") .. "  ·  " .. L(KH.Chronicle.HasNewAchievements() and "aw.tip" or "chronicle.nav.tip")
             end
             UI.ShowTooltip(self, KH.displayName, lines)
         end)
@@ -2639,7 +2639,8 @@ function UI.OpenChronicleZone(host, area, filter, page)
         function() KH.Chronicle.ShowDashboard(host) end, {
             index = page, total = pages,
             change = function(delta) UI.OpenChronicleZone(host, area, filter, page + delta) end,
-        }, nil, nil, tabs, {host = host, backLabel = L("chronicle.back_overview")})
+        }, nil, nil, tabs, {host = host, backLabel = L(KH.settings.chronicleView == "achievements"
+            and "aw.title" or "chronicle.back_overview")})
 end
 
 local function waypointActions(points, text, closeOnSuccess, host)

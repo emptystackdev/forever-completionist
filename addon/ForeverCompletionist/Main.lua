@@ -66,6 +66,8 @@ function KH.QueueOverallRefresh(force)
                 if recording and not summary.loaded then rosterDirty = true end
                 characters.Quests(summary)
                 alerts.Quests(summary)
+                -- A turn-in during this scan belongs to the next snapshot.
+                if not rosterDirty then KH.Achievements.Quests(summary) end
                 KH.UI.UpdateOverall(summary)
             else
                 KH.lastError = tostring(message)
@@ -97,8 +99,10 @@ function KH.Refresh(forceOverall)
         KH.UI.UpdateOverall(nil, err)
         return
     end
-    if KH.Statistics.LoadHistory() and KH.UI.chronicle then
-        KH.StatisticsPanel.Render(KH.UI.chronicle.statistics)
+    if KH.Statistics.LoadHistory() then
+        rosterDirty = true
+        KH.Achievements.History()
+        if KH.UI.chronicle then KH.StatisticsPanel.Render(KH.UI.chronicle.statistics) end
     end
     KH.Rares.Start()
     local readOK, snapshot = pcall(KH.Adapter.Snapshot)
@@ -142,6 +146,7 @@ function KH.QueueRefresh()
         queued = false
         if reputationsDirty and not InCombatLockdown() then
             reputationsDirty = false
+            KH.Achievements.Reputations()
             KH.UI.RefreshReputations()
         end
         KH.UI.RefreshRaids()
@@ -210,6 +215,7 @@ local function init()
     end
     KH.settings = s; started = true
     KH.Statistics.Start()
+    KH.Achievements.History()
     rosterDirty = characters.Identify()
     KH.DungeonKeys.Scan()
     KH.UI.Create()
@@ -284,6 +290,7 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
     elseif command == "strefa" or command == "zone" then KH.UI.OpenZones()
     elseif command == "chronicle" or command == "kronika" then KH.UI.OpenChronicle()
     elseif command == "alts" or command == "characters" or command == "postacie" then characters.Open()
+    elseif command == "ach" or command == "achievements" or command == "osiagniecia" then KH.AchievementPanel.Open()
     elseif command == "stats" or command == "statistics" or command == "statystyki" then KH.StatisticsPanel.Open()
     elseif command == "dungeon" or command == "dungeony" then
         if value == "auto" then
@@ -307,7 +314,7 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
     elseif command == "raids" or command == "raid" or command == "rajdy" then KH.UI.OpenRaids()
     elseif command == "rep" or command == "reputations" or command == "reputacje" then
         KH.UI.OpenReputations(KH.UI.ChronicleVisible() and KH.UI.chronicle or nil)
-    elseif command == "preview" then alerts.Preview()
+    elseif command == "preview" then alerts.Preview(value == "ach")
     elseif command == "here" or command == "tutaj" then
         KH.Refresh()
         KH.UI.OpenZoneChecklist(KH.UI.summary)
@@ -417,6 +424,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
             KH.Explorer.Invalidate()
             KH.DungeonKeys.Scan()
             alerts.Prime()
+            KH.Achievements.Reputations(true)
             refreshLibrary()
             if KH.UI.HasVisibleWindow() then
                 KH.UI.RenderCollections()
@@ -451,6 +459,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         if started then
             KH.Statistics.TurnIn(...)
             alerts.NoteTurnIn(...)
+            KH.Achievements.TurnIn(...)
             rosterDirty = true
         end
         KH.Adapter.NoteTurnIn(...)

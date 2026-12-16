@@ -1,9 +1,9 @@
 ## Interface: 16001
 ## Title: Forever Completionist
-## Notes: Sprawdz statystyki przygody i porownuj postepy postaci w WoW: Forever. Sledz questy, eksploracje, reputacje i kolekcje. Wymaga Questie.
-## Notes-enUS: View your adventure statistics and compare characters in WoW: Forever. Track quests, rare kills, reputations, exploration and collections.
+## Notes: Zdobywaj osiagniecia w WoW: Forever. Sprawdzaj postep questow, reputacji i kolekcji oraz porownuj postacie. Wymaga Questie.
+## Notes-enUS: Earn achievements in WoW: Forever. Track quests, rare kills, reputations, exploration and collections. Compare your characters.
 ## Author: emptystackdev
-## Version: 0.30.1
+## Version: 0.31.0
 ## OptionalDeps: Questie, QuestieDB, TomTom, ForeverRosettaStone, ForeverDungeonJournal, RareScanner
 ## SavedVariables: KronikaAzerothPreferences
 ## SavedVariablesPerCharacter: KronikaHordySettings
@@ -52,4 +52,7 @@ Explorer.lua
 Rares.lua
 LegacyExploration.lua
 Celebrations.lua
+AchievementCatalog.lua
+Achievements.lua
+AchievementPanel.lua
 Main.lua
