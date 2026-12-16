@@ -48,14 +48,14 @@ local iconColors = {
     active = palette.ivory, done = {.45, .81, .45}, held = palette.ivory,
 }
 
-local chronicleCells = {album = 0, character = 1, characters = 2, statistics = 3}
+local chronicleCells = {album = 0, character = 1, characters = 2, statistics = 3, achievements = 4}
 
 function Skin.SetIcon(texture, key, selected)
     local index = chronicleCells[key]
     if index then
-        local x, y = index % 2 * 32, math.floor(index / 2) * 32
+        local x, y = index % 4 * 32, math.floor(index / 4) * 32
         texture:SetTexture(CHRONICLE_ICONS)
-        texture:SetTexCoord((x + 2) / 64, (x + 30) / 64, (y + 2) / 64, (y + 30) / 64)
+        texture:SetTexCoord((x + 2) / 128, (x + 30) / 128, (y + 2) / 64, (y + 30) / 64)
         texture:SetVertexColor(unpack(selected and palette.gold or palette.muted))
         return
     end
@@ -430,8 +430,10 @@ function Skin.AchievementFrame(frame)
         texture:SetPoint("BOTTOMRIGHT", -n, n)
         return texture
     end
-    square(frame, "BACKGROUND", palette.inset, 1, -6):SetAllPoints()
-    frame.rim = inset(blend(frame, "BACKGROUND", "VERTICAL", palette.amber, palette.gold, -5), 4)
+    square(frame, "BACKGROUND", palette.inset, 1, -7):SetAllPoints()
+    frame.rim = inset(blend(frame, "BACKGROUND", "VERTICAL", palette.amber, palette.gold, -6), 4)
+    -- The opaque inset above this layer keeps the pulse off the text and parchment.
+    frame.rimLight = inset(square(frame, "BACKGROUND", {1, .93, .66}, 1, -5), 4)
     inset(square(frame, "BACKGROUND", palette.inset, 1, -4), 6)
     inset(square(frame, "BACKGROUND", palette.brass, 1, -3), 8)
     local paper = inset(blend(frame, "BACKGROUND", "HORIZONTAL", palette.header, palette.ground, -2), 9)

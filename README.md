@@ -4,9 +4,25 @@ Formerly **Azeroth Quest Completionist**.
 
 Find the last quest, undiscovered place or collectible in a zone in **World of Warcraft: Forever**. Open **`/fc`** for the compact window or **`/fc chronicle`** for the Chronicle. The original **`/aqc`** command also works. The interface and dungeon guides are available in English and Polish.
 
-## New in 0.30.1
+## New in 0.31.0 • Achievements
 
-Open `/fc chronicle` to see four tabs below your character name. Use **Achievement Chronicle** to find unfinished zones, **Character sheet** to plan your next quest, **Characters** to compare alts and **Statistics** to review your week. The **New** badge clears across your account the first time you open Statistics.
+This shaman has one quest left in Durotar and one in Desolace. Finishing either one would earn **Well Travelled** and 15 points.
+
+Open **Chronicle → Achievements** or type **`/fc ach`** outside combat. Each character can earn **80 achievements worth 1,750 points** across eight categories, including three secrets. **Within reach** shows your closest medals. Select a medal to see what’s left.
+
+![Achievements showing Well Travelled at 9 of 10 zones, World Explorer at 433 of 549 places and The Librarian at 14 of 20 books](docs/images/achievements.png)
+
+**Well Travelled** requires 100% quest completion in ten zones under your current settings. Select a zone in the requirements list to find its missing quests. Discovering new places advances **World Explorer**.
+
+![Well Travelled requirements with Durotar at 54 of 55 quests and Desolace at 53 of 54](docs/images/achievement-requirements.png)
+
+*Interface previews with sample progress. The original quest overview is now under **Chronicle → Progress**.*
+
+**What counts?** When you first log in, the addon awards medals for confirmed earlier progress without showing a banner. New achievements get a date as you earn them. Collection goals follow your faction and exclude shop offers. Rare kills need confirmation for this character from Forever Completionist or Forever Dungeon Journal. Sightings and manual marks don’t award points.
+
+![Example achievement banner for Well Travelled and 15 points](docs/images/achievement-banner.png)
+
+Try **`/fc preview ach`** outside combat with alerts enabled. The seven-second banner glows twice and fades out. The preview leaves your score unchanged.
 
 ## Quest statistics
 
@@ -30,13 +46,13 @@ Open **Chronicle → Characters** or type `/fc alts` outside combat. Sort by lev
 
 ![The Characters tab shows ten characters and a level 57 shaman with one quest left in both Durotar and Desolace](docs/images/characters.png)
 
-In this preview, Ireneusz has one quest left in **Durotar** and one in **Desolace**. The five bars below track exploration, rare kills, books, cooking recipes and dungeon keys for the selected character. The preview uses saved progress with sample names for the alts.
+In this preview, Ireneusz has one quest left in **Durotar** and one in **Desolace**. The collection counters below track exploration, rare kills, books, cooking recipes and dungeon keys for the selected character. The preview uses saved progress with sample names for the alts.
 
 Log in to each character once after updating and wait for the quest counter to load. The addon keeps the last confirmed totals locally. Each card shows when the quest totals were last checked. Browsing an alt leaves the current character’s quests and waypoints untouched.
 
 ## Raid preparation in 0.28.0
 
-Open **Instances → Raids** in the [compact window](docs/images/compact-raids.png), select **Raids** in the Achievement Chronicle or type `/fc raids` outside combat. Check which raids you can enter and select one to mark its entrance on the map. The previews below use sample character data.
+Open **Instances → Raids** in the [compact window](docs/images/compact-raids.png), select **Raids** in **Chronicle → Progress** or type `/fc raids` outside combat. Check which raids you can enter and select one to mark its entrance on the map. The previews below use sample character data.
 
 ![Raid access in the Chronicle with two raids open and Warlord’s Command next for Onyxia](docs/images/raid-overview.png)
 
@@ -62,9 +78,9 @@ We found 418 Alliance and 432 Horde targets across 57 zones and instances in the
 
 ## Reputations
 
-Open **Progress → Reputations**, choose the **Reputations** banner in the Achievement Chronicle or type **`/fc rep`**. Check your current standing, find reputation quests in your log and see how many points you need for a particular reward. In the Chronicle, the category menu and quest progress stay visible as you browse.
+Open **Progress → Reputations**, choose the **Reputations** banner in **Chronicle → Progress** or type **`/fc rep`**. Check your current standing, find reputation quests in your log and see how many points you need for a particular reward. In the Chronicle, the category menu and quest progress stay visible as you browse.
 
-![Reputations in the Achievement Chronicle with faction filters and progress toward each next rank](docs/images/reputations.png)
+![Reputations in Chronicle → Progress with faction filters and progress toward each next rank](docs/images/reputations.png)
 
 Browse **33 faction guides per character** across the world, battlegrounds, raids and cities. The catalog covers 45 factions across both sides. Jump to a rank on longer cards, compare item levels and pin a contact on the map. Some items require a quest, currency or a later content phase. Other visible factions have a progress view. Your quest completion percentage stays the same.
 
@@ -95,7 +111,7 @@ Open **What’s left?** with **`/fc here`**. In the example below, the player ha
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.30.1** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.31.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Upgrading from the old addon folder? See [moving or resetting settings](addon/ForeverCompletionist/README.md#moving-or-resetting-settings).
 
@@ -105,9 +121,9 @@ Drag the lower-right corner to resize the main window. The addon remembers the s
 
 ## Chronicle
 
-Left-click the book beside the minimap or type `/fc chronicle`. The **Achievement Chronicle** shows your next milestone, the zones closest to 100% and the goals you’ve already finished. Expand a row to see which quests are left. Click a dungeon row to open its plan.
+Left-click the book beside the minimap or type `/fc chronicle`. The **Progress** tab shows your next milestone, the zones closest to 100% and the goals you’ve already finished. Expand a row to see which quests are left. Click a dungeon row to open its plan.
 
-![Chronicle navigation with four tabs, nine completed zones and one quest left in Durotar and Desolace](docs/images/achievement-chronicle.png)
+![Chronicle navigation with five tabs, nine completed zones and one quest left in Durotar and Desolace](docs/images/achievement-chronicle.png)
 
 *Interface preview with sample progress. In the Zones list, expand Durotar or Desolace to see the last missing quest.*
 

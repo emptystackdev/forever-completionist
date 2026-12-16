@@ -1,5 +1,23 @@
 # Forever Completionist
 
+## 0.31.0
+
+### English
+
+- **Achievements.** Open the trophy tab in the Chronicle or type `/fc ach` to see 80 achievements in eight categories, including three secrets. Each character can earn up to 1,750 points.
+- **Within reach.** See your closest medals and latest unlocks, filter by completion and inspect individual requirements. Open a zone or dungeon to find missing quests, or select a collectible to see its source.
+- **Earlier progress.** Confirmed progress counts silently. Dates appear only for newly witnessed unlocks. Quest records use your existing Statistics history. Shop offers and manual rare marks earn no points.
+- **Notifications.** A seven-second banner shows the achievement and points earned. The gold border and icon frame glow softly twice before the banner fades out. Try `/fc preview ach` outside combat with alerts enabled. The preview leaves your score unchanged.
+- **Chronicle.** The original quest overview is now called **Progress**. Achievements have their own tab and do not change quest completion percentages.
+
+### Polski
+
+- **Osiągnięcia.** Zakładka z pucharem w Kronice i skrót `/fc ach` otwierają listę 80 osiągnięć w ośmiu kategoriach, w tym trzech sekretów. Każda postać może zdobyć 1750 punktów.
+- **W zasięgu ręki.** Sprawdź najbliższe odznaki i ostatnie osiągnięcia, filtruj listę i otwórz szczegóły. Otwórz strefę lub dungeon, żeby znaleźć brakujące questy, albo wybierz przedmiot, żeby sprawdzić, gdzie go zdobyć.
+- **Wcześniejsze postępy.** Addon po cichu zalicza potwierdzone postępy i zapisuje daty tylko przy nowych osiągnięciach. Rekordy questów korzystają z historii w Statystykach. Oferty sklepu i ręczne oznaczenia rzadkich stworów nie dają punktów.
+- **Powiadomienia.** Baner pokazuje zdobyte osiągnięcie i punkty przez 7 sekund. Złota ramka i obwódka ikony dwukrotnie się rozświetlają, a na koniec baner płynnie znika. Poza walką i przy włączonych powiadomieniach sprawdzisz go poleceniem `/fc preview ach`. Podgląd nie zmienia wyniku.
+- **Kronika.** Dotychczasowy przegląd questów znajdziesz w zakładce **Postęp**. Osiągnięcia mają własną zakładkę i osobną punktację.
+
 ## 0.30.1
 
 ### English

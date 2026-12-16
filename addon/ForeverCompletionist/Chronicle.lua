@@ -183,10 +183,15 @@ local views = {
     {"character", "album.character", "chronicle.nav.character"},
     {"characters", "characters.tab", "chronicle.nav.characters"},
     {"statistics", "stats.tab", "chronicle.nav.statistics"},
+    {"achievements", "aw.title", "chronicle.nav.achievements"},
 }
 
 function Chronicle.HasNewStatistics()
     return not KronikaAzerothPreferences.seenStatistics
+end
+
+function Chronicle.HasNewAchievements()
+    return not KronikaAzerothPreferences.seenAchievements
 end
 
 local function createViewTabs(frame, text, button, rowIcon)
@@ -198,25 +203,26 @@ local function createViewTabs(frame, text, button, rowIcon)
         local tab = button(frame, L(spec[2]), 20 + (i - 1) * (width + gap), -NAV_TOP, width, function()
             KH.settings.chronicleView = key
             Chronicle.ShowDashboard(frame)
-        end, "section", 14)
+        end, "section", 13)
         tab:SetHeight(NAV_HEIGHT)
         tab.icon = rowIcon(tab, key, 24, 9)
         tab.caption:ClearAllPoints()
         tab.caption:SetPoint("TOPLEFT", 39, -4)
         tab.caption:SetSize(width - 45, 17)
         tab.caption:SetJustifyH("LEFT")
-        tab.hint = text(tab, "GameFontDisableSmall", 39, -23, width - 45, 11)
+        tab.hint = text(tab, "GameFontDisableSmall", 39, -23, width - 45, 10)
         tab.hint:SetText(L(spec[3]))
         tab.band = Skin.Band(tab, "Parchment-Horizontal", .65, nil, .50)
         tab.selected = Skin.Selected(tab)
         tab.selected:SetWidth(width - 2)
         frame.viewTabs[key] = tab
     end
-    local stats = frame.viewTabs.statistics
-    stats.caption:SetWidth(width - 109)
-    stats.badge = text(stats, "GameFontNormal", width - 64, -7, 55, 10)
-    stats.badge:SetJustifyH("RIGHT")
-    stats.badge:SetText(L("chronicle.nav.new"))
+    for _, key in ipairs({"statistics", "achievements"}) do
+        local tab = frame.viewTabs[key]
+        tab.badge = text(tab, "GameFontNormal", width - 55, -23, 48, 9)
+        tab.badge:SetJustifyH("RIGHT")
+        tab.badge:SetText(L("chronicle.nav.new"))
+    end
 end
 
 local function selectViewTab(frame, onDetailPage)
@@ -230,6 +236,7 @@ local function selectViewTab(frame, onDetailPage)
         tab:SetEnabled(not selected or onDetailPage)
     end
     frame.viewTabs.statistics.badge:SetShown(Chronicle.HasNewStatistics())
+    frame.viewTabs.achievements.badge:SetShown(Chronicle.HasNewAchievements())
 end
 
 function Chronicle.ShowDashboard(frame)
@@ -240,12 +247,15 @@ function Chronicle.ShowDashboard(frame)
     local character = KH.settings.chronicleView == "character"
     local characters = KH.settings.chronicleView == "characters"
     local statistics = KH.settings.chronicleView == "statistics"
+    local achievements = KH.settings.chronicleView == "achievements"
     Skin.HeaderHeight(frame, 54)
     frame.TitleText:Hide()
     frame.dashboardHeader:Show()
-    frame.progressHeader:SetShown(not characters and not statistics)
+    frame.progressHeader:SetShown(not characters and not statistics and not achievements)
     frame.dashboard:SetShown(character)
-    frame.album:SetShown(not character and not characters and not statistics)
+    frame.album:SetShown(not character and not characters and not statistics and not achievements)
+    if achievements and not frame.achievements then frame.achievements = frame.createAchievements() end
+    if frame.achievements then frame.achievements:SetShown(achievements) end
     if statistics and not frame.statistics then frame.statistics = frame.createStatistics() end
     if frame.statistics then frame.statistics:SetShown(statistics) end
     if characters and not frame.roster then frame.roster = frame.createRoster() end
@@ -254,11 +264,14 @@ function Chronicle.ShowDashboard(frame)
         KH.StatisticsPanel.Render(frame.statistics)
         if frame.statistics:IsVisible() and Chronicle.HasNewStatistics() then
             KronikaAzerothPreferences.seenStatistics = true
-            UI.chronicleButton.new:Hide()
         end
+    elseif achievements then
+        KH.AchievementPanel.Render(frame.achievements)
+        if frame.achievements:IsVisible() then KronikaAzerothPreferences.seenAchievements = true end
     elseif characters then KH.Characters.Render(frame.roster)
     elseif character then frame.loadPortrait()
     else KH.AchievementAlbum.Render(frame, true) end
+    UI.chronicleButton.new:SetShown(Chronicle.HasNewAchievements() or Chronicle.HasNewStatistics())
     selectViewTab(frame, false)
 end
 
@@ -267,6 +280,7 @@ function Chronicle.ShowPage(frame, previous, backLabel, breadcrumb)
     frame.album:Hide()
     if frame.roster then frame.roster:Hide() end
     if frame.statistics then frame.statistics:Hide() end
+    if frame.achievements then frame.achievements:Hide() end
     frame.dashboardHeader:Hide()
     selectViewTab(frame, true)
     frame.TitleText:Show()
@@ -304,7 +318,7 @@ function Chronicle.Create(label, button, rowIcon)
     frame.TitleText:SetText(L("chronicle.title"))
     table.insert(UISpecialFrames, "ForeverCompletionistChronicle")
 
-    -- Keep all four dashboards and their quest pages on the same origin below the menu.
+    -- Keep all dashboards and their quest pages on the same origin below the menu.
     local content = CreateFrame("Frame", nil, frame)
     content:SetPoint("TOPLEFT", 0, -CONTENT_OFFSET)
     content:SetSize(WIDTH, HEIGHT - CONTENT_OFFSET)
@@ -444,6 +458,7 @@ function Chronicle.Create(label, button, rowIcon)
     frame.album = album.Create(frame, text, button, collections)
     frame.createRoster = function() return KH.Characters.Create(frame, text, button) end
     frame.createStatistics = function() return KH.StatisticsPanel.Create(frame, text, button) end
+    frame.createAchievements = function() return KH.AchievementPanel.Create(frame, text, button) end
     createViewTabs(frame, text, button, rowIcon)
     frame:Hide()
     return frame

@@ -556,7 +556,8 @@ function A.ScanOverallAsync(callback)
     local metadata, areaIDs = {}, {}
     for category, entries in pairs(categories) do
         for id, name in pairs(entries) do
-            metadata[id] = {name = categoryLabels[id] and A.ZoneName(id) or name, group = category == 9 and "dungeons"
+            metadata[id] = {continent = category == 1 and "eastern" or category == 2 and "kalimdor" or nil,
+                name = categoryLabels[id] and A.ZoneName(id) or name, group = category == 9 and "dungeons"
                 or (category >= 1 and category <= 8 and id > 0) and "world" or "other"}
         end
     end
@@ -581,6 +582,7 @@ function A.ScanOverallAsync(callback)
                     local s = KH.Core.Summarize(areaQuests)
                     s.zoneID, s.zoneName = id, meta and meta.name or A.ZoneName(id)
                     s.category = meta and meta.group or "other"
+                    s.continent = meta and meta.continent
                     s.highlights = KH.Core.ZoneHighlights(s.rows)
                     s.rows = nil -- detail view reads its own current snapshot on demand
                     s.loaded = snapshot.loaded
@@ -610,6 +612,14 @@ function A.ScanOverallAsync(callback)
             if success then
                 overall = summary; overall.zones = {}; overall.loaded = snapshot.loaded
                 overall.ultraCompletionist = snapshot.ultraCompletionist
+                -- Retain only the end flags, not another copy of the quest log.
+                overall.raidFlags = {}
+                local route = KH.RaidPrep and KH.RaidPrep.routes[UnitFactionGroup and UnitFactionGroup("player")]
+                if route then
+                    for _, id in ipairs({route.stages[#route.stages], 97252}) do
+                        overall.raidFlags[id] = snapshot.completed[id] or call(C_QuestLog.IsQuestFlaggedCompleted, id) == true
+                    end
+                end
                 C_Timer.After(.01, areasStep)
             else callback(nil, tostring(summary)) end
         end

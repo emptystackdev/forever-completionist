@@ -5,6 +5,9 @@ KH.Celebrations = Alerts
 
 local queue, seen, earned, turnIns = {}, {}, {}, {}
 local haveBaseline = false
+local MEDAL_SECONDS, STANDARD_SECONDS = 7, 4
+local PULSE_SECONDS, FADE_IN, FADE_OUT = 2.5, .25, .75
+
 local function makeToast()
     local frame = CreateFrame("Frame", nil, UIParent)
     frame:SetSize(368, 88)
@@ -14,9 +17,13 @@ local function makeToast()
     frame:EnableMouse(false)
     Skin.AchievementFrame(frame)
     frame.icon = Skin.FramedIcon(frame, 12, -10, 68)
+    frame.iconLight = Skin.IconRim(frame, 12, -10, 68)
+    frame.iconLight:SetBlendMode("ADD")
+    frame.iconLight:SetVertexColor(1, .80, .45)
     frame.glow = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
     frame.glow:SetPoint("TOPLEFT", 9, -9)
     frame.glow:SetPoint("BOTTOMRIGHT", -9, 9)
+    frame.glow:SetColorTexture(1, .75, .24, .24)
     local function label(y, size)
         local text = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         text:SetPoint("TOPLEFT", 86, y)
@@ -35,6 +42,30 @@ local function makeToast()
     return frame
 end
 
+local function animateToast(f, dt)
+    local t = f.elapsed + dt
+    f.elapsed = t
+    local remaining = (f.medal and MEDAL_SECONDS or STANDARD_SECONDS) - t
+    if remaining <= 0 then
+        f:SetScript("OnUpdate", nil)
+        f:Hide()
+        Alerts.Play()
+    elseif f.medal then
+        local opacity = math.min(1, t / FADE_IN, remaining / FADE_OUT)
+        f:SetAlpha(opacity * opacity * (3 - 2 * opacity))
+        -- Two slow pulses, then leave the frame still before fading it out.
+        local light = 0
+        if t < 2 * PULSE_SECONDS then
+            light = math.sin(math.pi * t / PULSE_SECONDS) ^ 2
+            if t > PULSE_SECONDS then light = light * .7 end
+        end
+        f.rimLight:SetAlpha(.57 * light)
+        f.iconLight:SetAlpha(.35 * light)
+    elseif f.glow:IsShown() then
+        if t < .75 then f.glow:SetAlpha(1 - t / .75) else f.glow:Hide() end
+    end
+end
+
 function Alerts.Play()
     if not queue[1] or InCombatLockdown() or KH.settings.alerts == false then return end
     if Alerts.frame and Alerts.frame:IsShown() then return end
@@ -49,19 +80,13 @@ function Alerts.Play()
     end
     f.icon:SetTexture(item.icon)
     Skin.SetMeterProgress(f.bar, item.percent or 100)
-    local elapsed = 0
-    f.glow:SetColorTexture(1, .75, .24, .24)
-    f:SetScript("OnUpdate", function(self, dt)
-        elapsed = elapsed + dt
-        if elapsed < .85 then self.glow:SetColorTexture(1, .75, .24, .24 * math.max(0, 1 - elapsed / .75))
-        else self.glow:Hide() end
-        if elapsed >= 4 then
-            self:SetScript("OnUpdate", nil)
-            self:Hide()
-            Alerts.Play()
-        end
-    end)
-    f.glow:Show()
+    f.elapsed, f.medal = 0, item.medal
+    f:SetAlpha(item.medal and 0 or 1)
+    f.rimLight:SetAlpha(0)
+    f.iconLight:SetAlpha(0)
+    f.glow:SetAlpha(1)
+    f.glow:SetShown(not item.medal)
+    f:SetScript("OnUpdate", animateToast)
     f:Show()
     if KH.settings.alertSound ~= false and PlaySound and SOUNDKIT and SOUNDKIT.IG_QUEST_LIST_COMPLETE then
         PlaySound(SOUNDKIT.IG_QUEST_LIST_COMPLETE)
@@ -86,9 +111,19 @@ local function announce(key, title, name, icon, percent)
     Alerts.Play()
 end
 
-function Alerts.Preview()
+function Alerts.Achievement(name, icon, points)
+    if KH.settings.alerts == false then return end
+    queue[#queue + 1] = {title = L("aw.toast", points), name = name, icon = icon, medal = true}
+    Alerts.Play()
+end
+
+function Alerts.Preview(achievement)
     if KH.settings.alerts == false or InCombatLockdown() then
         print(KH.displayName .. " · " .. L(KH.settings.alerts == false and "celebrate.preview_disabled" or "celebrate.preview_combat"))
+        return
+    end
+    if achievement then
+        Alerts.Achievement(L("aw.world_10"), "Interface\\Icons\\INV_Boots_07", 15)
         return
     end
     queue[#queue + 1] = {title = L("explore.complete"), name = KH.Books.ZoneName(1448),
@@ -156,25 +191,18 @@ function Alerts.Quests(summary)
 end
 
 function Alerts.Collection(view, silent)
-    if KH.settings.alerts == false then
-        if KH.Characters.Tracks(view) then
-            local _, done, total = KH.UI.CollectionSnapshot(view)
-            KH.Characters.Collection(view, done, total)
-        end
-        return
-    end
     local prefs = KronikaAzerothPreferences
     local collection = KH.UI.collections[view]
     local scope = ""
-    local done, total, title
+    local done, total, title, entries
     if view == "books" then
         local rows, delivered, _, target = KH.Books.List("all")
-        done, total, title = delivered, target, L("books.title")
+        entries, done, total, title = rows, delivered, target, L("books.title")
         for _, row in ipairs(rows) do if row.status == "unknown" then done = nil; break end end
     elseif collection then
         local paid, wide = prefs[collection.paidPreference] ~= false, prefs.collectionAccountWide == true
         local rows, counts = collection.provider.List(paid, false, "", wide)
-        done, total = counts.ready and counts.owned, counts.target
+        entries, done, total = rows, counts.ready and counts.owned, counts.target
         title = L(view == "exploration" and "explore.title" or view == "recipes" and "recipes.cooking" or collection.locale .. ".tab")
         scope = tostring(paid) .. tostring(wide)
         if view == "exploration" or view == "rares" then
@@ -183,14 +211,15 @@ function Alerts.Collection(view, silent)
             for _, row in ipairs(rows) do
                 local key = prefix .. ":" .. row.id
                 local old = gained(key, row.status ~= "unknown" and row.done, row.total)
-                if old and row.done == row.total and not silent then
+                if old and row.done == row.total and not silent and KH.settings.alerts ~= false then
                     announce(key, prefix .. ".complete", row.name, Skin.CollectionIcon(view, row))
                 end
             end
         end
     end
     KH.Characters.Collection(view, done, total)
-    if gained(view, done, total, scope) and done == total and not silent then
+    local awarded = KH.Achievements.Collection(view, entries, done, total, silent)
+    if KH.settings.alerts ~= false and gained(view, done, total, scope) and done == total and not silent and not awarded then
         announce(view, "celebrate.collection", title, Skin.CollectionIcon(view))
     end
 end

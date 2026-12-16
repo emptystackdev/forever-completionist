@@ -1,8 +1,12 @@
 # Forever Completionist — postęp questów w WoW: Forever
 
-Wersja 0.30.1. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja 0.31.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
 
-Wpisz `/fc kronika`, żeby otworzyć Kronikę. Pod imieniem postaci znajdziesz cztery zakładki z ikonami i krótkimi opisami. Oznaczenie **NOWOŚĆ** znika po pierwszym otwarciu Statystyk na koncie.
+Wpisz `/fc kronika`, żeby otworzyć Kronikę. Zakładka **Osiągnięcia** ma też własny skrót `/fc ach`. Poza walką możesz również użyć `/fc osiagniecia`.
+
+Każda postać może zdobyć **80 osiągnięć za łącznie 1750 punktów** w ośmiu kategoriach. Na początku zobaczysz odznaki, do których niewiele brakuje, i ostatnio zdobyte. Otwórz odznakę, żeby sprawdzić warunki. Kliknij nieukończoną strefę, aby przejść do listy brakujących questów.
+
+Addon po cichu zalicza potwierdzone wcześniejsze postępy. Datę zapisuje tylko przy nowych osiągnięciach. Kolekcje uwzględniają frakcję postaci i pomijają oferty sklepu. W łowach liczą się zabicia potwierdzone dla tej postaci przez addon lub dziennik. Przy włączonych powiadomieniach sprawdź baner poleceniem `/fc preview ach`. Podgląd nie przyznaje punktów.
 
 **Kronika → Statystyki** lub `/fc statystyki` (także `/fc stats`) poza walką. Kliknij licznik u góry, dzień na wykresie lub „Razem”, aby sprawdzić liczbę oddań, XP, pieniądze i listę do pięciu questów. Strzałkami przejdziesz do poprzednich tygodni. Nazwy i karty questów wymagają danych Questie.
 
@@ -56,6 +60,10 @@ The generated cooking catalog draws on the recipe and trainer data in **SkillUp 
 
 ## Install and open
 
+Open **Chronicle → Achievements** or type `/fc ach` outside combat. Each character can earn **80 achievements worth 1,750 points** across eight categories. The overview highlights medals within reach and recent unlocks. Open a medal to check its requirements. Select an unfinished zone to see the quests you still need.
+
+The addon credits confirmed earlier progress quietly. Only newly witnessed unlocks get a date. Collection goals exclude shop offers and follow your faction. Rare hunting counts kills recorded for this character by Forever Completionist or the journal. Type `/fc preview ach` with alerts enabled to try the banner without earning points.
+
 Open **Chronicle → Statistics** or type `/fc stats` or `/fc statistics` outside combat. Select a top counter, a day or the weekly total to see turn-ins, XP, money and up to five quests. Open available Questie cards directly from the list.
 
 Hover over **ⓘ** next to the chart for this character’s imported totals by source. Since 0.30, Forever Completionist records new quest turn-ins, XP and money locally. It imports earlier dated turn-ins from Questie Journey automatically. RestedXP can supply XP for unambiguous matches.
@@ -68,11 +76,11 @@ Activity includes repeat turn-ins. The game supplies XP and money for new turn-i
 
 **Moving to another computer.** WoW stores the archive for each character in `_forever_/WTF/Account/<account>/<realm>/<character>/SavedVariables/ForeverCompletionist.lua`. The archive keeps Questie entries separate from new turn-ins. With the game closed, copy `_forever_/WTF/Account` to preserve account settings and Questie history too. Back up any existing saves on the destination PC first. Replacing a file does not merge histories.
 
-Open **Instances → Raids** in the compact window, choose **Raids** in the Achievement Chronicle or type **`/fc raids`** outside combat. Check entry requirements, mark entrances on the map and follow your faction’s Onyxia chain from level 55. The Barrow Deeps card tracks the optional inner prison key separately from raid access.
+Open **Instances → Raids** in the compact window, choose **Raids** in **Chronicle → Progress** or type **`/fc raids`** outside combat. Check entry requirements, mark entrances on the map and follow your faction’s Onyxia chain from level 55. The Barrow Deeps card tracks the optional inner prison key separately from raid access.
 
 Open **Supplies** to see a starting list for your talents. You can pick a specialization for this character, including a manual tank option for shamans and druids. Auto falls back to basic supplies if no single tree leads. Visit your bank to refresh its last known contents. Carrying one of an item checks it off. Plan extra supplies for repeat attempts.
 
-Use **`/fc rep`** or choose **Reputations** in Progress or the Achievement Chronicle. Each bar tracks the current rank. Open a faction to see positive reputation rewards from quests in your log that Questie knows about. Browse 33 guides per character across **World**, **PvP**, **Raids** and **Cities**. **Other** lists the remaining factions visible in your reputation panel. On long cards, select a rank to jump to its items. Hover for tooltips. A met rank does not guarantee ownership or availability. Some items require a quest, currency or a later content phase. Hyjal recipes with unconfirmed ranks appear separately.
+Use **`/fc rep`** or choose **Reputations** in **Chronicle → Progress**. Each bar tracks the current rank. Open a faction to see positive reputation rewards from quests in your log that Questie knows about. Browse 33 guides per character across **World**, **PvP**, **Raids** and **Cities**. **Other** lists the remaining factions visible in your reputation panel. On long cards, select a rank to jump to its items. Hover for tooltips. A met rank does not guarantee ownership or availability. Some items require a quest, currency or a later content phase. Hyjal recipes with unconfirmed ranks appear separately.
 
 1. Install the **WoW: Forever** editions of **Questie** and **QuestieDB**.
 2. Extract the `ForeverCompletionist` folder into `World of Warcraft\_forever_\Interface\AddOns` and enable the addons at character selection.
