@@ -1,18 +1,14 @@
 # Forever Completionist
 
-Formerly **Azeroth Quest Completionist**.
-
-Find the last quest, undiscovered place or collectible in a zone in **World of Warcraft: Forever**. Open **`/fc`** for the compact window or **`/fc chronicle`** for the Chronicle. The original **`/aqc`** command also works. The interface and dungeon guides are available in English and Polish.
-
 ## New in 0.31.0 • Achievements
 
-This shaman has one quest left in Durotar and one in Desolace. Finishing either one would earn **Well Travelled** and 15 points.
-
-Open **Chronicle → Achievements** or type **`/fc ach`** outside combat. Each character can earn **80 achievements worth 1,750 points** across eight categories, including three secrets. **Within reach** shows your closest medals. Select a medal to see what’s left.
+Earn **80 achievements worth 1,750 points** in WoW: Forever, including three secrets. Open **Chronicle → Achievements** or type **`/fc ach`** outside combat.
 
 ![Achievements showing Well Travelled at 9 of 10 zones, World Explorer at 433 of 549 places and The Librarian at 14 of 20 books](docs/images/achievements.png)
 
-**Well Travelled** requires 100% quest completion in ten zones under your current settings. Select a zone in the requirements list to find its missing quests. Discovering new places advances **World Explorer**.
+**Within reach** shows your closest medals across eight categories. Select one to see what’s left.
+
+This shaman has one quest left in Durotar and one in Desolace. Finishing either one would earn **Well Travelled** and 15 points. It takes 100% quest completion in ten zones under your current settings. Select a zone to find its missing quests. Discovering new places advances **World Explorer**.
 
 ![Well Travelled requirements with Durotar at 54 of 55 quests and Desolace at 53 of 54](docs/images/achievement-requirements.png)
 
@@ -23,6 +19,10 @@ Open **Chronicle → Achievements** or type **`/fc ach`** outside combat. Each c
 ![Example achievement banner for Well Travelled and 15 points](docs/images/achievement-banner.png)
 
 Try **`/fc preview ach`** outside combat with alerts enabled. The seven-second banner glows twice and fades out. The preview leaves your score unchanged.
+
+## Forever Completionist
+
+Find the last quest, undiscovered place or missing collectible in **World of Warcraft: Forever**. Open the compact window with **`/fc`** or right-click the book beside the minimap. Left-click the book or type **`/fc chronicle`** to open the Chronicle. The interface and dungeon guides are available in English and Polish. The original **`/aqc`** command from **Azeroth Quest Completionist** still works.
 
 ## Quest statistics
 
