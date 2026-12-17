@@ -115,11 +115,12 @@ function Explorer.LocalGroups(area)
         if view == "books" then
             entries = map and KH.Books.List("zone", map) or {}
         elseif view == "recipes" then
-            entries = provider.List(false, false, "", false, true, area)
+            local prof = KH.RecipeBook.Selected()
+            if KH.RecipeBook.Active(prof) then entries = provider.List(false, false, "", false, true, area, prof) end
         elseif map then
             entries = provider.List(prefs[paid] ~= false, false, "", prefs.collectionAccountWide == true)
         end
-        local group = {view = view, title = L(title), done = 0, total = 0, unknown = 0, rows = {}}
+        local group = {view = view, title = view == "recipes" and KH.RecipeBook.Name(KH.RecipeBook.Selected()) or L(title), done = 0, total = 0, unknown = 0, rows = {}}
         for _, entry in ipairs(entries or {}) do
             if entry.book or entry.recipe or (entry.point and entry.point.map == map) then
                 group.total = group.total + 1

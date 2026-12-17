@@ -47,12 +47,15 @@ function NextStep.Quest(q, detail)
 end
 
 function NextStep.Recipe(entry, area)
-    if entry.status == "owned" then return end
+    if entry.status == "owned" or entry.status == "inactive" then return end
     local count = C_Item and C_Item.GetItemCount or GetItemCount
     if entry.recipe.scroll and count and (count(entry.recipe.scroll, false) or 0) > 0 then
         return L("next.learn_scroll")
     end
-    if entry.status == "unknown" then return L("next.open_cooking") end
+    if entry.status == "unknown" then
+        if entry.recipe.profession then return L("profession.open", KH.RecipeBook.Name(entry.recipe.profession)) end
+        return L("next.open_cooking")
+    end
     if entry.recipe.starter then return L("recipes.starter") end
     local chosen, where
     for _, source in ipairs(KH.Cooking.Sources(entry)) do

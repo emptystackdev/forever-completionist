@@ -146,6 +146,7 @@ function methods:GetTexture() return self.texture end
 function methods:SetTexCoord(...) self.uv={...} end
 function methods:SetVertexColor(...) self.vertexColor={...} end
 function methods:SetBlendMode(mode) self.blendMode=mode end
+function methods:SetDesaturated(value) self.desaturated=value end
 function methods:SetAlpha(a) assert(a>=0 and a<=1);self.alpha=a end
 function methods:SetTextColor(...) self.textColor={...} end
 function methods:SetJustifyH(value) self.justifyH=value end
@@ -273,6 +274,9 @@ function UnitName() return "Mira", "Paprotnik" end
 function UnitNameUnmodified() return "Mira", "Paprotnik" end
 function RegionalUniqueNamesEnabled() return true end
 function GetRealmName() return "TestRealm" end
+-- Standard test character has two trades, an empty slot, and Cooking.
+function GetProfessions() return 164, 171, nil, 185 end
+function GetProfessionInfo(index) return "Test skill", nil, 1, 75, 0, 0, index end
 function GetRealZoneText() return "The Barrens" end
 function IsShiftKeyDown() return false end
 function date() return "2026-11-14 22:00" end
@@ -747,6 +751,9 @@ assert(loadfile(ADDON_PATH.."NextStep.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."QuestRewardData.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."QuestRewards.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."CookingData.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."ProfessionData.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."RecipeBook.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."RecipeTooltip.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Cooking.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."DungeonRunStages.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."DungeonGuide.lua"))("ForeverCompletionist",KH)
@@ -1065,6 +1072,8 @@ test("profession quests follow the current character and preserve its quest hist
         GetPlayerProfessions=function() return professions end,
         Update=function(_,current) professions=current end,
     }
+    local native=GetProfessions
+    GetProfessions=nil
     modules.QuestieProfessions=module
     hooksecurefunc=function(owner,key,callback)
         local original=owner[key]
@@ -1098,6 +1107,7 @@ test("profession quests follow the current character and preserve its quest hist
     check(95217,"done");check(96875,"active")
 
     modules.QuestieProfessions=nil
+    GetProfessions=native
     hooksecurefunc,completedIDs,qdb.IsDoableVerbose=savedHook,savedCompleted,savedDoable
     reasons.PROFESSION_SKILL,reasons.PROFESSION_MISSING=nil,nil
     activeIDs[96875]=nil
@@ -7546,6 +7556,8 @@ do
         for _, name in ipairs({"AchievementCatalog", "Achievements"}) do
             assert(loadfile(ADDON_PATH .. name .. ".lua"))("ForeverCompletionist", a)
         end
+        a.Achievements.Professions({order={164,197}, Active=function()return true end, Name=tostring,
+            Count=function()return 0,450,0 end},true)
         a.Achievements.History()
         return a, a.Achievements, a.settings.achievements, notices
     end
@@ -7560,13 +7572,487 @@ do
             {category="other", zoneID=-1, zoneName="Other", done=1, total=1}}}
     end
 
-    test("Achievement catalog has 80 stable medals, unique icons, translations and three secrets", function()
+    test("Recipe catalog joins every scroll to a unique spell and preserves the Cooking denominator",function()
+        session("enUS",function(login)
+            local a=login()
+            local book=a.RecipeBook
+            local spells,items,count,scrolls={},{},0,0
+            eq(#book.order,13)
+            for _,prof in ipairs(book.order) do
+                local _,size=book.Count(prof)
+                local found=0
+                for id,recipe in pairs(book.Catalog(prof)) do
+                    assert(not spells[id] and #recipe.ingredients>0)
+                    eq(recipe.profession or 185,prof)
+                    eq(book.Lookup(id),recipe)
+                    if recipe.scroll then
+                        assert(not items[recipe.scroll])
+                        items[recipe.scroll]=true
+                        eq(book.ForScroll(recipe.scroll),id)
+                        scrolls=scrolls+1
+                    end
+                    spells[id]=true
+                    count=count+1
+                    found=found+1
+                end
+                eq(size,book.Active(prof) and found or 0)
+                for _,lang in ipairs({"plPL","enUS"}) do assert(a.LocaleBundles[lang].strings["profession."..prof]) end
+            end
+            eq(count,2513);eq(scrolls,1806);eq(select(2,book.Count(185)),130)
+            eq(book.ForScroll(6328),7753);eq(book.ForScroll(3873),3511);eq(book.ForScroll(217278),439124)
+            local rows=a.Cooking.List(nil,false,"Golden Scale Cuirass",false,false,nil,164)
+            eq(#rows,2);assert(rows[1].name~=rows[2].name)
+            eq(a.Cooking.List(nil,false,"#11610",false,false,nil,164)[1].recipe.requiresSpell,9787)
+            eq(#a.Cooking.List(nil,false,"#11610"),0)
+        end)
+    end)
+
+    test("Existing Cooking knowledge, medals and preferences survive the first profession import and reload",function()
+        session("plPL",function(_,state,prefs)
+            local api,known=C_TradeSkillUI,IsPlayerSpell
+            C_TradeSkillUI,IsPlayerSpell=nil,nil
+            local old={cookingScanned=true,cookingLearned={[7753]=true},achievements={recipes_10=123456},visible=false}
+            local a,send=freshSession(old)
+            send("PLAYER_LOGIN");drain()
+            eq(a.RecipeBook.Selected(),185)
+            eq(a.RecipeBook.Count(185),1)
+            eq(a.RecipeBook.Status(2538,a.CookingData[2538]),"missing")
+            eq(prefs.characters[state.guid].knownRecipes[7753],true)
+            eq(old.achievements.recipes_10,123456)
+            old.recipeTooltips,old.recipeProfession=false,164
+            send("NEW_RECIPE_LEARNED",3511);drain()
+            local b,again=freshSession(old)
+            again("PLAYER_LOGIN");drain()
+            eq(b.RecipeBook.Selected(),164);eq(b.settings.recipeTooltips,false)
+            eq(b.RecipeBook.Count(164),1);eq(b.RecipeBook.Count(185),1)
+            eq(b.settings.achievements.recipes_10,123456)
+            eq(prefs.characters[state.guid].knownRecipes[3511],true)
+            eq(prefs.characters[state.guid].knownRecipes[7753],true)
+            C_TradeSkillUI,IsPlayerSpell=api,known
+        end)
+    end)
+
+    test("Only personal trade windows update progress and late or partial results cannot erase a newly learned spell",function()
+        session("enUS",function(login,state,prefs)
+            local api,known=C_TradeSkillUI,IsPlayerSpell
+            IsPlayerSpell=function(id) return id==7753 end
+            local a,send=login()
+            local book=a.RecipeBook
+            local owner=prefs.characters[state.guid]
+            eq(owner.knownRecipes[7753],true)
+            local function status(id) return book.Status(id,book.Lookup(id)) end
+            eq(status(3511),"unknown")
+            local source,ready,skills="linked",true,{[3511]=false,[439124]=true}
+            C_TradeSkillUI={
+                GetBaseProfessionInfo=function()return {professionID=2938,skillLevel=195} end,
+                IsTradeSkillReady=function()return ready end,
+                IsTradeSkillLinked=function()return source=="linked" end,
+                IsTradeSkillGuild=function()return source=="guild" end,
+                IsTradeSkillNPC=function()return source=="npc" end,
+                GetAllRecipeIDs=function()return {3511,439124,7753,99999999} end,
+                GetRecipeInfo=function(id)return {learned=skills[id]} end,
+            }
+            for _,kind in ipairs({"linked","guild","npc"}) do
+                source=kind;book.Scan();eq(status(439124),"unknown")
+            end
+            source,ready="self",false
+            book.Scan();eq(status(439124),"unknown")
+            ready=true
+            send("TRADE_SKILL_SHOW");drain()
+            eq(status(3511),"missing");eq(status(439124),"owned")
+            eq(book.Count(164),1);eq(owner.knownRecipes[3511],nil);eq(owner.knownRecipes[439124],true)
+            eq(#a.Cooking.List(nil,true,"Golden Scale Cuirass",false,false,nil,164),1)
+            local oldItems=C_Item
+            C_Item={GetItemCount=function(item) return item==3873 and 1 or 0 end}
+            send("BAG_UPDATE_DELAYED");drain()
+            local plan=a.Cooking.List(nil,true,"#3873",false,false,nil,164)[1]
+            eq(a.NextStep.Recipe(plan),a.Locale.Text("next.learn_scroll"))
+            eq(status(3511),"missing");eq(book.Count(164),1);eq(owner.knownRecipes[3511],nil)
+            C_Item=oldItems
+            skills[439124]=nil
+            send("NEW_RECIPE_LEARNED",3511);send("TRADE_SKILL_LIST_UPDATE");drain()
+            eq(book.Count(164),2);eq(status(3511),"owned");eq(status(439124),"owned")
+            skills[3511]=true
+            send("NEW_RECIPE_LEARNED",3511);drain()
+            eq(owner.knownRecipes[3511],true);eq(book.Count(164),2)
+            eq(book.Count(185),1);eq(#book.Alts(3511),0)
+            state.guid="Player-11-002";state.name="Other"
+            local b=login()
+            eq(b.RecipeBook.Status(3511,b.ProfessionData[3511]),"unknown")
+            eq(#b.RecipeBook.Alts(3511),1)
+            assert(b.RecipeBook.Alts(3511)[1]:find("Mira",1,true))
+            eq(prefs.characters[state.guid].knownRecipes[3511],nil)
+            C_TradeSkillUI,IsPlayerSpell=api,known
+        end)
+    end)
+
+    test("Profession chooser, text filters, local sources and enchantment cards work in both languages",function()
+        for _,lang in ipairs({"enUS","plPL"}) do
+            session(lang,function(login)
+                local a=login()
+                local ui=a.UI
+                SlashCmdList.FOREVERCOMPLETIONIST(lang=="enUS" and "professions" or "profesje")
+                local list=ui.collections.recipes
+                assert(list.professions:IsShown())
+                local left=bounds(list.missing.captionButton,ui.frame)
+                local right=bounds(list.professionButton,ui.frame)
+                assert(left.x+left.w+5<=right.x)
+                for _,tile in pairs(list.professions.tiles) do
+                    local box=bounds(tile,list.professions)
+                    assert(box.x>=0 and box.y>=0 and box.x+box.w<=list.professions.width and box.y+box.h<=list.professions.height)
+                end
+                list.professions.tiles[164].scripts.OnClick()
+                eq(list.professions:IsShown(),false);eq(a.RecipeBook.Selected(),164)
+                assert(list.professionButton:GetText():find(a.RecipeBook.Name(164),1,true))
+                list.search:SetText("3873");list.search.scripts.OnTextChanged(list.search,true)
+                eq(list.rows[1].entry.id,3511)
+                a.Adapter.CurrentZone=function() return 14 end
+                a.Cooking.Sources=function(e)
+                    if e.id~=3511 then return {} end
+                    return {{kind="vendor",title="Test vendor",points={{area=14,map=1411,x=23,y=48}}}}
+                end
+                list.scopeTabs[2].scripts.OnClick()
+                eq(list.rows[1].entry.id,3511);eq(list.rows[2].entry,nil)
+                list.rows[1].scripts.OnClick(list.rows[1])
+                assert(ui.questCard.copyText:find("Test vendor",1,true))
+                ui.questCard:Hide()
+                list.scopeTabs[1].scripts.OnClick()
+                list.professionButton.scripts.OnClick()
+                list.professions.tiles[333].scripts.OnClick()
+                eq(list.search:GetText(),"")
+                list.search:SetText("#7418");list.search.scripts.OnTextChanged(list.search,true)
+                eq(list.rows[1].entry.id,7418);eq(list.rows[1].entry.recipe.output,nil)
+                list.rows[1].scripts.OnClick(list.rows[1])
+                assert(ui.questCard.copyText:find("Inferior Stamina",1,true))
+                assert(not ui.questCard.copyText:find(a.RecipeBook.Name(185),1,true))
+                ui.questCard:Hide()
+                ui.SelectProfession(185);eq(a.RecipeBook.Selected(),185)
+                eq(#a.Cooking.List(false,false,""),130)
+            end)
+        end
+    end)
+
+    test("Recipe tooltips in both API paths skip products and hidden scanners, deduplicate and show alts with Shift",function()
+        for _,modern in ipairs({true,false}) do
+            session("enUS",function(login,state,prefs)
+                local tip,processor,enum,shift,secret=GameTooltip,TooltipDataProcessor,Enum,IsShiftKeyDown,issecretvalue
+                local post,held,item,lines=nil,false,3873,{}
+                GameTooltip=CreateFrame("GameTooltip","TestRecipeTip",UIParent)
+                function GameTooltip:IsForbidden()return false end
+                function GameTooltip:GetItem()return "Test", "item:"..item..":0" end
+                function GameTooltip:AddDoubleLine(left,right)lines[#lines+1]=left.." "..right end
+                IsShiftKeyDown=function() return held end
+                issecretvalue=function(x)return x==987654 end
+                Enum={TooltipDataType={Item=0}}
+                TooltipDataProcessor=modern and {AddTooltipPostCall=function(kind,fn)eq(kind,0);post=fn end} or nil
+                local a=login()
+                GameTooltip:Show()
+                local function hover()
+                    if modern then post(GameTooltip,{id=item})
+                    else GameTooltip.scripts.OnTooltipSetItem(GameTooltip) end
+                end
+                a.RecipeTooltip.Add(UIParent,{id=3873})
+                if modern then post(GameTooltip,{id=987654}) end
+                item=3845;hover();eq(#lines,0)
+                prefs.characters["Player-11-777"]={name="Irek",realm="Realm B",knownRecipes={[3511]=true}}
+                item=3873;hover();hover();eq(#lines,1)
+                assert(lines[1]:find("Not checked",1,true))
+                held=true;a.RecipeTooltip.Update()
+                local popup=named.ForeverCompletionistRecipeAlts
+                assert(popup:IsShown());eq(popup:NumLines(),2)
+                eq(ForeverCompletionistRecipeAltsTextLeft2:GetText(),"Irek (Realm B)")
+                held=false;a.RecipeTooltip.Update();eq(popup:IsShown(),false)
+                GameTooltip.scripts.OnTooltipCleared(GameTooltip)
+                a.RecipeBook.NoteLearned(3511)
+                hover();eq(#lines,2);assert(lines[2]:find("Learned",1,true) and lines[2]:find("1/507",1,true))
+                item=6328;hover();eq(#lines,3);assert(lines[3]:find("Cooking",1,true))
+                a.UI.ToggleSettings()
+                local toggle=a.UI.settingsPanel.recipes
+                assert(toggle:GetChecked())
+                toggle:SetChecked(false);toggle.scripts.OnClick(toggle)
+                item=3873;hover();eq(#lines,3)
+                GameTooltip,TooltipDataProcessor,Enum,IsShiftKeyDown,issecretvalue=tip,processor,enum,shift,secret
+            end)
+        end
+    end)
+
+    test("Trade medals count each profession independently, import silently and ignore duplicate learning events",function()
+        session("enUS",function(login)
+            local a=login()
+            local notices={}
+            a.Celebrations.Achievement=function(name)notices[#notices+1]=name end
+            local ids={}
+            for _,prof in ipairs({164,171}) do
+                ids[prof]={}
+                for id in pairs(a.RecipeBook.Catalog(prof)) do
+                    if #ids[prof]<50 then table.insert(ids[prof],id) end
+                end
+                for i=1,24 do a.settings.tradeRecipes[ids[prof][i]]=true end
+            end
+            a.RecipeBook.Start()
+            eq(#notices,0);eq(a.settings.achievements.trade_25,nil)
+            a.RecipeBook.NoteLearned(ids[164][25]);a.RecipeBook.NoteLearned(ids[164][25])
+            eq(#notices,1);assert(a.settings.achievements.trade_25>0)
+            for _,prof in ipairs({164,171}) do
+                for i=25,50 do a.settings.tradeRecipes[ids[prof][i]]=true end
+            end
+            a.RecipeBook.Start()
+            eq(a.settings.achievements.workshop_2,0);eq(#notices,1)
+            eq(a.settings.achievements.trade_75,nil)
+            eq(a.settings.achievements.recipes_25,nil)
+        end)
+    end)
+
+    test("Both profession grids follow the character and keep dimmed catalogs clickable",function()
+        for _,language in ipairs({"enUS","plPL"}) do
+            session(language,function(login)
+                local native=GetProfessions
+                GetProfessions=function() return 165,393,nil,356,185,129 end
+                local a,send=login()
+                local ui,b=a.UI,a.RecipeBook
+                local initial={185,129,165,393,356,171,164,333,202,197,186,182,40}
+                local function check(grid,order,n)
+                    local last
+                    for i,id in ipairs(order) do
+                        local tile=grid.tiles[id]
+                        local rect=bounds(tile,grid)
+                        if i%2==0 then
+                            eq(rect.y,last.y);assert(rect.x>last.x+last.w)
+                        elseif last then
+                            assert(rect.x<last.x and rect.y>last.y+last.h)
+                        end
+                        assert(rect.x>=0 and rect.y>=0 and rect.x+rect.w<=grid.width and rect.y+rect.h<=grid.height)
+                        eq(tile.name:GetText(),b.Name(id))
+                        assert(tile.name:GetUnboundedStringWidth()<=tile.name.width)
+                        eq(tile.icon.desaturated,i>n)
+                        if i<=n then eq(tile.alpha,1) else assert(tile.alpha>0 and tile.alpha<1) end
+                        if i>n then
+                            eq(tile.count:GetText(),a.Locale.Text("profession.catalog"))
+                            assert(not tile.bar or not tile.bar:IsShown())
+                        end
+                        last=rect
+                    end
+                end
+                local original=table.concat(b.order,",")
+                SlashCmdList.FOREVERCOMPLETIONIST("professions")
+                local picker=ui.collections.recipes.professions
+                check(picker,initial,5)
+                picker.tiles[182].scripts.OnClick()
+                eq(b.Selected(),182)
+                ui.collections.recipes.showProfessions()
+                check(picker,initial,5)
+                assert(picker.tiles[182].selected:IsShown())
+                picker:Hide()
+                ui.OpenChronicle()
+                local frame=ui.chronicle
+                local album=frame.album
+                album.tabs.professions.scripts.OnClick()
+                local p=album.professions
+                assert(p.grid:IsVisible() and not p.list:IsVisible() and not album.list:IsVisible())
+                assert(p.note:GetUnboundedStringWidth()<=p.note.width)
+                check(p.grid,initial,5)
+                local last=0
+                for _,key in ipairs({"overview","world","dungeons","other","collections","professions","earned","reputations","raids"}) do
+                    local r=bounds(album.tabs[key],frame)
+                    assert(last<r.y and r.y+r.h<bounds(album.zoneMap,frame).y)
+                    last=r.y+r.h
+                end
+                p.grid.tiles[182].scripts.OnClick()
+                eq(p.profession,182);eq(p.list.missing.enabled,false)
+                assert(p.list.rows[1].entry.status=="inactive")
+                p.list.back.scripts.OnClick()
+                GetProfessions=function() return 182,nil,185 end
+                send("SKILL_LINES_CHANGED");drain()
+                local changed={185,182,129,171,164,333,202,165,197,186,393,356,40}
+                check(p.grid,changed,2)
+                eq(table.concat(b.order,","),original)
+                frame:Hide()
+                ui.collections.recipes.showProfessions()
+                check(picker,changed,2)
+                GetProfessions=native
+            end)
+        end
+    end)
+
+    test("Chronicle profession lists retain page and search through recipe details without changing compact filters",function()
+        session("enUS",function(login,_,prefs)
+            local a=login()
+            local ui,b=a.UI,a.RecipeBook
+            local function click(button) button.scripts.OnClick(button) end
+            ui.SelectProfession(185)
+            ui.collections.recipes.search:SetText("Steak")
+            prefs.onlyMissingRecipes=true
+            b.NoteLearned(3511)
+            ui.OpenChronicle()
+            local f=ui.chronicle
+            local album=f.album
+            click(album.tabs.professions)
+            local p=album.professions
+            local list=p.list
+            assert(p.grid.tiles[164].bar:IsShown() and p.grid.tiles[164].bar.value>0)
+            click(p.grid.tiles[164])
+            assert(list:IsVisible() and not p.grid:IsVisible() and album.tabs.dungeons:IsVisible())
+            eq(p.profession,164);eq(list.page,1);eq(list.search:GetText(),"")
+            assert(not list.missing:GetChecked() and list.missing.enabled)
+            local last=bounds(list.rows[#list.rows],album.panel)
+            local nextPage=bounds(list.next,album.panel)
+            assert(last.y+last.h<nextPage.y and nextPage.y+nextPage.h<=album.panel.height)
+            click(list.next);eq(list.page,2)
+            local second=list.rows[1].entry
+            click(list.rows[1]);assert(f.page:IsVisible() and f.pageBack.text:find("Back to recipes",1,true))
+            click(f.pageBack)
+            eq(list.page,2);eq(list.rows[1].entry.id,second.id)
+            list.search:SetText("#3873");list.search.scripts.OnTextChanged(list.search,true)
+            eq(list.page,1);eq(list.rows[1].entry.id,3511)
+            click(list.rows[1]);click(f.pageBack)
+            eq(list.search:GetText(),"#3873")
+            click(list.missing.captionButton)
+            assert(list.empty:IsVisible() and not list.rows[1]:IsVisible())
+            click(list.back);click(p.grid.tiles[333])
+            eq(list.search:GetText(),"");eq(list.missing.enabled,false)
+            assert(not list.missing:GetChecked() and list.rows[1]:IsVisible())
+            click(album.tabs.reputations);assert(not p:IsVisible() and album.panel.page:IsVisible())
+            click(album.tabs.professions);assert(p.grid:IsVisible() and not album.panel.page:IsVisible())
+            click(album.tabs.collections);assert(album.list:IsVisible() and not p:IsVisible())
+            click(f.viewTabs.achievements)
+            local medals=f.achievements
+            medals.selected,medals.criteriaPage="trade_25",1
+            a.AchievementPanel.Render(medals)
+            local step=medals.detail.lines[1]
+            eq(step.step.view,"profession")
+            click(step)
+            assert(list:IsVisible() and not medals:IsVisible() and album.tabs.professions:IsVisible())
+            eq(p.profession,step.step.item)
+            eq(b.Selected(),185);eq(ui.collections.recipes.search:GetText(),"Steak")
+            eq(prefs.onlyMissingRecipes,true)
+        end)
+    end)
+
+    test("Only trained professions and attainable thresholds affect the active achievement denominator",function()
+        session("plPL",function(login,state,prefs)
+            local native=GetProfessions
+            GetProfessions=function() return 2938,nil,2946,nil,2939 end
+            local a,send=login()
+            local b,ui=a.RecipeBook,a.UI
+            assert(b.Active(164) and b.Active(186) and b.Active(185))
+            eq(b.Active(171),false)
+            local score=a.Achievements.Read()
+            eq(score.total,84);eq(score.maximum,1825)
+            eq(score.byID.collections_all.total,9)
+            assert(score.byID.recipes_all and score.byID.chef_all and score.byID.picnic_all)
+            eq(score.byID.workshop_2,nil)
+            eq(#score.byID.trade_25.details,1);eq(score.byID.trade_25.details[1].item,164)
+            eq(score.byID.trade_250.details[1].item,164)
+            -- Neither historical knowledge nor selecting a catalog is membership.
+            for id in pairs(b.Catalog(171)) do a.settings.tradeRecipes[id]=true end
+            b.Sync()
+            prefs.onlyMissingRecipes=true
+            ui.SelectProfession(171)
+            local list=ui.collections.recipes
+            eq(list.rows[1].entry.status,"inactive");eq(list.missing.enabled,false)
+            list.showProfessions()
+            eq(list.professions.tiles[171].count:GetText(),"Katalog")
+            list.professions:Hide()
+            eq(ui.collectionNav.count:GetText(),"—")
+            local rows,counts=a.Cooking.List(nil,true,"",nil,nil,nil,171)
+            eq(counts.target,0);eq(counts.owned,0);eq(counts.ready,false);eq(#rows,0)
+            eq(a.NextStep.Recipe(list.rows[1].entry),nil)
+            eq(prefs.characters[state.guid].knownRecipes[list.rows[1].entry.id],nil)
+            for _,g in ipairs(a.Explorer.LocalGroups(14)) do assert(g.view~="recipes") end
+            eq(a.Achievements.Read().total,score.total)
+            ui.SelectProfession(164);assert(list.missing.enabled and list.missing:GetChecked())
+            GetProfessions=function() return nil,2943,nil,2942 end
+            send("SKILL_LINES_CHANGED");drain()
+            score=a.Achievements.Read()
+            eq(score.total,74);eq(score.maximum,1615)
+            eq(score.byID.trade_25.details[1].item,129)
+            eq(score.byID.trade_75,nil)
+            eq(score.byID.collections_all.total,8)
+            eq(score.byID.recipes_all,nil);eq(score.byID.chef_all,nil);eq(score.byID.picnic_all,nil)
+            GetProfessions=native
+        end)
+    end)
+
+    test("A profession change retires old data, keeps medals and refreshes the open detail without changing its identity",function()
+        session("enUS",function(login,state,prefs)
+            local native=GetProfessions
+            local a,send=login()
+            local book=a.RecipeBook
+            local id=3511
+            local spells={id}
+            for spell in pairs(book.Catalog(164)) do
+                if spell~=id and #spells<25 then spells[#spells+1]=spell end
+            end
+            for _,spell in ipairs(spells) do book.NoteLearned(spell) end
+            eq(book.Count(164),25)
+            local earned=a.settings.achievements.trade_25
+            assert(earned and prefs.characters[state.guid].knownRecipes[id])
+            SlashCmdList.FOREVERCOMPLETIONIST("ach");drain()
+            local p=a.UI.chronicle.achievements
+            p.selected,p.criteriaPage="trade_250",1;a.AchievementPanel.Render(p);assert(p.detail:IsShown())
+            GetProfessions=function()return nil,nil,185 end
+            send("SKILL_LINES_CHANGED");drain()
+            eq(p.selected,nil);eq(p.detail:IsShown(),false)
+            eq(book.Count(164),0);eq(prefs.characters[state.guid].knownRecipes[id],nil)
+            eq(a.Achievements.Read().byID.trade_25,nil)
+            eq(a.settings.achievements.trade_25,earned)
+            p.selected="mounts_5";a.AchievementPanel.Render(p)
+            GetProfessions=function()return 164,nil,185 end
+            send("SKILL_LINES_CHANGED");drain()
+            eq(p.detail.medal.row.id,"mounts_5")
+            eq(book.Count(164),0)
+            eq(a.Achievements.Read().byID.trade_25.earned,earned)
+            local previous=GetProfessionInfo
+            GetProfessionInfo=function()error("skill list not available")end
+            send("SKILL_LINES_CHANGED");drain()
+            assert(book.Active(164))
+            GetProfessions,GetProfessionInfo=native,previous
+        end)
+    end)
+
+    test("Absent professions cannot block collections or grant fake completion while loading",function()
+        session("enUS",function(login)
+            local native=GetProfessions
+            GetProfessions=nil
+            local a,send=login()
+            eq(a.RecipeBook.Active(185),nil)
+            SlashCmdList.FOREVERCOMPLETIONIST("professions")
+            local tile=a.UI.collections.recipes.professions.tiles[185]
+            eq(tile.count:GetText(),"—");eq(tile.alpha,1);eq(tile.icon.desaturated,false)
+            eq(a.Achievements.Read().byID.collections_all.total,nil)
+            for _,view in ipairs({"mounts","companions","toys","tabards"}) do
+                a.UI.collections[view].provider.List=function() return {},{ready=true,owned=1,target=1} end
+            end
+            local function complete()
+                for _,view in ipairs({"mounts","companions","toys","tabards","books","keys"}) do
+                    a.Achievements.Collection(view,{},1,1,true)
+                end
+                a.Achievements.Collection("exploration",{{status="owned",map=14,name="Test",done=1,total=1}},1,1,true)
+                a.Achievements.Collection("rares",{{id=14,name="Test",total=1,mobs={{status="kill"}}}},1,1,true)
+            end
+            complete()
+            eq(a.settings.achievements.collections_all,nil)
+            GetProfessions=function()return nil,nil,nil,nil,nil end
+            send("SKILL_LINES_CHANGED");drain()
+            complete()
+            local score=a.Achievements.Read()
+            eq(score.total,73);eq(score.maximum,1610)
+            eq(score.byID.collections_all.done,8);eq(score.byID.collections_all.total,8)
+            eq(score.byID.collections_all.earned,0)
+            eq(#score.byID.collections_all.details,8)
+            eq(score.byID.trade_25,nil);eq(score.byID.workshop_2,nil)
+            eq(select(2,a.UI.CollectionSnapshot("recipes")),nil)
+            GetProfessions=native
+        end)
+    end)
+
+    test("Achievement catalog has 85 stable medals, unique icons, translations and three secrets", function()
         local before = KH.Locale.Current()
         for _, lang in ipairs({"enUS", "plPL"}) do
             KH.Locale.Set(lang)
             local _, model = medalModel()
             local book = model.Read()
-            eq(book.total,80);eq(book.maximum,1750);eq(book.points,0)
+            eq(book.total,85);eq(book.maximum,1850);eq(book.points,0)
             local ids, icons, hidden = {}, {}, 0
             for i, row in ipairs(book.rows) do
                 local spec = KH.AchievementCatalog[i]
@@ -7737,7 +8223,7 @@ do
         end
     end)
 
-    test("All 80 medals and 1750 points are reachable without making The Forever Completionist depend on secrets",function()
+    test("All 85 medals and 1850 points are reachable without making The Forever Completionist depend on secrets",function()
         session("enUS",function(_,state)
             local a,m,ids,notices=medalModel()
             local s = {loaded=true,done=2399,total=2400,unknown=0,zones={},rows={},raidFlags={[6602]=true,[97252]=true}}
@@ -7771,17 +8257,18 @@ do
             for _,key in ipairs({"books","recipes","keys"}) do m.Collection(key,{},130,130,true) end
             m.Collection("rares",rare,100,100,true)
             m.Collection("exploration",exp,300,300,true)
+            m.Professions({order={164,197}, Active=function()return true end, Name=tostring, Count=function()return 270,450,450 end},true)
             eq(#notices,0);eq(ids.perfect_1,0);eq(ids.perfect_10,nil)
             eq(ids.forever_all,nil);eq(ids.home_1,nil)
             s.zones[1].done=10;s.done=2400
             m.TurnIn(1);m.Quests(s)
             local full=m.Read()
-            eq(full.earned,80);eq(full.points,1750);eq(#notices,1)
+            eq(full.earned,85);eq(full.points,1850);eq(#notices,1)
             for _, row in ipairs(full.rows) do assert(row.earned and row.ratio==1,row.id) end
             ids.forever_all,ids.home_1=nil,nil
             local other,b=medalModel()
             other.settings.achievements=ids
-            b.History();eq(b.Read().earned,79);eq(ids.forever_all,0)
+            b.History();eq(b.Read().earned,84);eq(ids.forever_all,0)
             UnitRace=race
         end)
     end)

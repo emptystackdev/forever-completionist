@@ -89,6 +89,7 @@ function KH.Refresh(forceOverall)
     end
     -- UnitLevel may still report the old value during PLAYER_LEVEL_UP.
     if (rosterDirty or dungeonLocationDirty or KH.UI.ChronicleVisible()) and characters.Identify() then
+        KH.RecipeBook.Sync()
         -- Login may have happened in combat, before the character was identifiable.
         rosterDirty = true
         alerts.Prime()
@@ -109,6 +110,10 @@ function KH.Refresh(forceOverall)
     if not readOK then
         KH.lastError = tostring(snapshot)
         KH.UI.Error(L("loading.log_error")); return
+    end
+    if KH.RecipeBook.SetActive(snapshot.professions) then
+        alerts.Collection("recipes", true)
+        KH.UI.RefreshCollection("recipes")
     end
     if forceOverall or rosterDirty or overallSignature ~= snapshot.signature
         or (not overallRunning and not overallQueued and (overallDirty or not KH.UI.overallSummary)) then
@@ -217,6 +222,8 @@ local function init()
     KH.Statistics.Start()
     KH.Achievements.History()
     rosterDirty = characters.Identify()
+    KH.RecipeBook.Start()
+    KH.RecipeTooltip.Install()
     KH.DungeonKeys.Scan()
     KH.UI.Create()
     KH.UI.RefreshMinimapButton()
@@ -306,6 +313,9 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
     elseif command == "pets" or command == "kompaniony" then KH.UI.ShowCompact("companions")
     elseif command == "mounts" or command == "wierzchowce" then KH.UI.ShowCompact("mounts")
     elseif command == "toys" or command == "zabawki" then KH.UI.ShowCompact("toys")
+    elseif command == "professions" or command == "profesje" then
+        KH.UI.ShowCompact("recipes")
+        KH.UI.collections.recipes.showProfessions()
     elseif command == "recipes" or command == "przepisy" then KH.UI.ShowCompact("recipes")
     elseif command == "tabards" or command == "tabardy" then KH.UI.ShowCompact("tabards")
     elseif command == "keys" or command == "klucze" then KH.UI.ShowCompact("keys")
@@ -358,14 +368,15 @@ function KH.RaresChanged()
     collectionChanged("rares")
 end
 
-local cookingQueued = false
-local function refreshCooking()
-    if not started or cookingQueued then return end
-    cookingQueued = true
+local recipesQueued = false
+local function refreshRecipes()
+    if not started or recipesQueued then return end
+    recipesQueued = true
     C_Timer.After(.15, function()
-        cookingQueued = false
+        recipesQueued = false
+        local changed = KH.RecipeBook.SetActive(KH.RecipeBook.PlayerSkills())
         KH.Cooking.Scan()
-        alerts.Collection("recipes")
+        alerts.Collection("recipes", changed)
         if KH.UI.ChronicleVisible() or KH.UI.collectionMenu:IsShown()
             or (KH.settings.view == "recipes" and KH.UI.HasVisibleWindow()) then
             KH.UI.RefreshCollection("recipes")
@@ -382,10 +393,10 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "ADDON_LOADED" then
         if started and ... == "Blizzard_WorldMap" then KH.Books.RefreshMap()
         elseif ... == "Blizzard_LegacySystem" then KH.LegacyExploration.Attach() end
-    elseif event == "TRADE_SKILL_LIST_UPDATE" or event == "NEW_RECIPE_LEARNED" or event == "SPELLS_CHANGED" then
+    elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" or event == "NEW_RECIPE_LEARNED" or event == "SPELLS_CHANGED" then
         if started and event == "SPELLS_CHANGED" then KH.UI.RefreshRaids() end
         if started and event == "NEW_RECIPE_LEARNED" then KH.Cooking.NoteLearned(...) end
-        refreshCooking()
+        refreshRecipes()
     elseif event == "PARTY_KILL" then
         if started then KH.Rares.OnKill(...) end
     elseif event == "PLAYER_TARGET_CHANGED" or event == "UPDATE_MOUSEOVER_UNIT" or event == "NAME_PLATE_UNIT_ADDED" then
@@ -420,7 +431,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "PLAYER_ENTERING_WORLD" then
         dungeonLocationDirty = true
         if started then
-            if characters.Identify() then rosterDirty = true end
+            if characters.Identify() then KH.RecipeBook.Sync(); rosterDirty = true end
             KH.Explorer.Invalidate()
             KH.DungeonKeys.Scan()
             alerts.Prime()
@@ -480,6 +491,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         KH.LegacyExploration.Attach()
     elseif event == "PLAYER_LEVEL_UP" or event == "UPDATE_FACTION" or event == "SKILL_LINES_CHANGED" then
         if event == "PLAYER_LEVEL_UP" and started then rosterDirty = true end
+        if event == "SKILL_LINES_CHANGED" then refreshRecipes() end
         overallDirty = true; KH.QueueRefresh()
     else KH.QueueRefresh() end
 end)
@@ -499,6 +511,7 @@ for _, event in ipairs({"PARTY_KILL", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER
 end
 eventFrame:RegisterEvent("SPELLS_CHANGED")
 eventFrame:RegisterEvent("TRADE_SKILL_LIST_UPDATE")
+eventFrame:RegisterEvent("TRADE_SKILL_SHOW")
 pcall(eventFrame.RegisterEvent, eventFrame, "NEW_RECIPE_LEARNED")
 eventFrame:RegisterEvent("BANKFRAME_OPENED")
 eventFrame:RegisterEvent("BANKFRAME_CLOSED")

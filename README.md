@@ -1,28 +1,43 @@
 # Forever Completionist
 
-## New in 0.31.0 • Achievements
+## One quest short of 100%?
 
-Earn **80 achievements worth 1,750 points** in WoW: Forever, including three secrets. Open **Chronicle → Achievements** or type **`/fc ach`** outside combat.
+At **54/55 quests in Durotar**, open the **Chronicle** to find the quest you missed, see where it starts and check your next step. Track rare kills, unexplored places and missing collectibles, then compare progress across your alts.
 
-![Achievements showing Well Travelled at 9 of 10 zones, World Explorer at 433 of 549 places and The Librarian at 14 of 20 books](docs/images/achievements.png)
+**Forever Completionist adds its own achievements to WoW: Forever.** Type `/fc ach` to see the medals within reach. Pick one to see exactly what’s left.
 
-**Within reach** shows your closest medals across eight categories. Select one to see what’s left.
+![Achievements in the Chronicle showing Well Travelled at 9 of 10 zones, World Explorer at 433 of 549 places and The Librarian at 14 of 20 books](docs/images/achievements.png)
 
-This shaman has one quest left in Durotar and one in Desolace. Finishing either one would earn **Well Travelled** and 15 points. It takes 100% quest completion in ten zones under your current settings. Select a zone to find its missing quests. Discovering new places advances **World Explorer**.
+This shaman has finished **9 of 10 zones** for **Well Travelled**. Durotar is at 54/55 and Desolace is at 53/54. Select either zone, find the last quest and turn it in to earn **15 points**.
 
-![Well Travelled requirements with Durotar at 54 of 55 quests and Desolace at 53 of 54](docs/images/achievement-requirements.png)
+![Well Travelled showing one quest left in Durotar and one in Desolace](docs/images/achievement-requirements.png)
 
-*Interface previews with sample progress. The original quest overview is now under **Chronicle → Progress**.*
+The full catalog has **85 achievements across eight categories**, including three secrets, worth up to **1,850 points**. Your goals reflect the professions you know. The addon credits confirmed past progress when you first log in and celebrates new achievements as you earn them.
 
-**What counts?** When you first log in, the addon awards medals for confirmed earlier progress without showing a banner. New achievements get a date as you earn them. Collection goals follow your faction and exclude shop offers. Rare kills need confirmation for this character from Forever Completionist or Forever Dungeon Journal. Sightings and manual marks don’t award points.
+![Well Travelled achievement banner awarding 15 points](docs/images/achievement-banner.png)
 
-![Example achievement banner for Well Travelled and 15 points](docs/images/achievement-banner.png)
+*Interface previews use sample progress. Try the banner with `/fc preview ach` outside combat with alerts enabled.*
 
-Try **`/fc preview ach`** outside combat with alerts enabled. The seven-second banner glows twice and fades out. The preview leaves your score unchanged.
+## Start exploring
 
-## Forever Completionist
+Install **Questie** and **QuestieDB** for WoW: Forever. Left-click the minimap book or type `/fc chronicle` to open the Chronicle. Right-click it or use `/fc` for the compact window. The interface and dungeon guides are available in English and Polish. The original `/aqc` command still works.
 
-Find the last quest, undiscovered place or missing collectible in **World of Warcraft: Forever**. Open the compact window with **`/fc`** or right-click the book beside the minimap. Left-click the book or type **`/fc chronicle`** to open the Chronicle. The interface and dungeon guides are available in English and Polish. The original **`/aqc`** command from **Azeroth Quest Completionist** still works.
+- **Finish a zone.** Use `/fc here` to see quests that count toward 100%, undiscovered places and rare kills. Each has its own checklist.
+- **Complete a collection.** Find missing pets, mounts, books, toys and tabards. Open their cards to check sources and map locations where available.
+- **Prepare for a run.** Check dungeon quests, keys, raid access and supplies for your spec before leaving town.
+- **Choose an alt.** Try `/fc alts` to see who is closest to finishing another zone. Open `/fc stats` to revisit quest turn-ins, XP and money.
+
+**What counts for achievements?** Collection goals follow your faction and exclude shop offers. Rare kills need confirmation for this character from Forever Completionist or Forever Dungeon Journal. Sightings and manual marks don’t award points.
+
+## New in 0.32.0 • Profession recipes
+
+**Before you buy a recipe**, hover over it. The **FC** line tells you whether this character knows it. Hold **Shift** to see which alts have learned it.
+
+Open **Chronicle → Progress → Professions** or type `/fc professions` to browse **2,513 recipes across 13 skill lines**, including Cooking. Your professions come first. Dimmed catalogs stay searchable and don’t affect your completion percentage.
+
+Open your profession window once on each character to check known recipes. Search by ingredient, name or ID. In the compact window, choose **In this zone** for local sources and map pins where available.
+
+New recipes update automatically. You can turn recipe tooltips off in settings. Five new achievements reward learning recipes in one or two professions. Cooking keeps its own collection and medals.
 
 ## Quest statistics
 
@@ -50,7 +65,7 @@ In this preview, Ireneusz has one quest left in **Durotar** and one in **Desolac
 
 Log in to each character once after updating and wait for the quest counter to load. The addon keeps the last confirmed totals locally. Each card shows when the quest totals were last checked. Browsing an alt leaves the current character’s quests and waypoints untouched.
 
-## Raid preparation in 0.28.0
+## Raid preparation
 
 Open **Instances → Raids** in the [compact window](docs/images/compact-raids.png), select **Raids** in **Chronicle → Progress** or type `/fc raids` outside combat. Check which raids you can enter and select one to mark its entrance on the map. The previews below use sample character data.
 
@@ -100,7 +115,7 @@ Open **What’s left?** with **`/fc here`**. In the example below, the player ha
 
 ### More ways to track progress
 
-- Open **Collections → Recipes** to find cooking recipes by ingredient, see what this character knows, and mark local sources on the map. Each card shows the finished item’s icon and use effect above the ingredients.
+- Open **Collections → Recipes** to find profession recipes by ingredient, see what this character knows, and mark local sources on the map. Cooking cards also show the food’s use effect.
 - Select **Zone quests** in the checklist to see which quests still count toward 100%.
 - Open quest cards for objectives, pickup and turn-in locations, XP, money, guaranteed items and reward choices. Questie base XP is labelled separately when the game cannot report the current reward.
 - Open **Collections → Tabards** or `/fc tabards` to track wardrobe appearances, read acquisition instructions and try on a tabard. Switch between your faction and both factions.
@@ -111,7 +126,7 @@ Open **What’s left?** with **`/fc here`**. In the example below, the player ha
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.31.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.32.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Upgrading from the old addon folder? See [moving or resetting settings](addon/ForeverCompletionist/README.md#moving-or-resetting-settings).
 

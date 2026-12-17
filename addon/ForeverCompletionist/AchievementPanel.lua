@@ -30,6 +30,7 @@ local function hint(row)
     if row.earned == 0 then return title("recorded") end
     if row.earned then return L("aw.date", badge(row)) end
     if row.hidden then return title("locked") end
+    if key == "trade" or key == "workshop" then return title("trade_hint") end
     if not row.done then return title("verify") end
     if key == "best" or key == "busy" then return title("day") end
     if row.category == "world" or key == "quests" or key == "dungeons" then return title("mode") end
@@ -158,7 +159,8 @@ function Panel.Render(p)
         tab:SetEnabled(p.group ~= key or p.selected ~= nil)
         if group then tab.count:SetText(fraction(group.done, group.total)) end
     end
-    local item = book.rows[p.selected]
+    local item = book.byID[p.selected]
+    if not item then p.selected = nil end
     p.detail:SetShown(item ~= nil)
     p.overview:SetShown(not item and p.group == "overview")
     p.list:SetShown(not item and p.group ~= "overview")
@@ -230,7 +232,7 @@ function Panel.Create(frame, text, button)
     paragraph(side, 14, -451, 178, 36, 11, title("how"))
     p.info = button(side, title("sources"), 12, -490, 182, function() end, "standard", 11)
     local function explain(self)
-        UI.ShowTooltip(self, title("sources"), {title("policy"), title("mode"), title("scope")})
+        UI.ShowTooltip(self, title("sources"), {title("policy"), title("mode"), title("scope"), title("professions")})
     end
     p.info:SetScript("OnEnter", explain)
     p.info:SetScript("OnClick", explain)
@@ -241,7 +243,7 @@ function Panel.Create(frame, text, button)
     local function card(container, y)
         local b = button(container, "", 12, y, 622, function(self)
             if not self.row or self.row.hidden then return end
-            p.selected, p.criteriaPage = self.row.index, 1
+            p.selected, p.criteriaPage = self.row.id, 1
             Panel.Render(p)
         end, "action")
         b:SetHeight(78)
@@ -296,7 +298,9 @@ function Panel.Create(frame, text, button)
             if InCombatLockdown() or not self.step then return end
             local view, item = self.step.view, self.step.item
             local function back() KH.Chronicle.ShowDashboard(frame) end
-            if view == "world" or view == "dungeons" then
+            if view == "profession" then
+                frame.album.selectCategory("professions", item)
+            elseif view == "world" or view == "dungeons" then
                 UI.OpenChronicleZone(frame, item, self.step.done == self.step.total and "all" or "remaining")
             elseif view == "books" then
                 UI.OpenBook(item.book, back, frame)

@@ -90,11 +90,15 @@ local function query(id, field)
     return value
 end
 
+local function skillLine(id)
+    return KH.RecipeBook and KH.RecipeBook.Parent(id) or id
+end
+
 local function missingProfession(id, known)
     if not known then return false end
     local skill = query(id, "requiredSkill")
     if type(skill) == "table" and type(skill[1]) == "number" and skill[1] > 0 then
-        return not known[skill[1]]
+        return not known[skillLine(skill[1])]
     end
     local ranks = query(id, "requiredRanks")
     if type(ranks) == "table" and #ranks > 0 then
@@ -102,7 +106,7 @@ local function missingProfession(id, known)
             -- Positive rank requirements are alternatives. A negative rank does
             -- not require the character to know its profession.
             if type(rank) ~= "table" or type(rank[1]) ~= "number"
-                or type(rank[2]) ~= "number" or rank[2] <= 0 or known[rank[1]] then return false end
+                or type(rank[2]) ~= "number" or rank[2] <= 0 or known[skillLine(rank[1])] then return false end
         end
         return true
     end
@@ -360,6 +364,10 @@ function A.Snapshot()
             known[skillID] = true
             professionRanks[#professionRanks + 1] = skillID .. "=" .. tostring(skill[2])
         end
+    end
+    if KH.RecipeBook then known = KH.RecipeBook.PlayerSkills(known) end
+    if known then
+        for id in pairs(known) do professionRanks[#professionRanks + 1] = "+" .. id end
         table.sort(professionRanks)
     end
     local signature = table.concat(completedIDs, ",") .. ":" .. table.concat(activeIDs, ",")

@@ -55,6 +55,11 @@ KH.AchievementCatalog = {
     {"collection", "recipes", 50, 15, "Spell_Fire_Fire"},
     {"collection", "recipes", 100, 25, "INV_Misc_Food_60"},
     {"collection", "recipes", 0, 50, "INV_Misc_Book_03", true},
+    {"collection", "trade", 25, 5, "Trade_BlackSmithing"},
+    {"collection", "trade", 75, 10, "Trade_LeatherWorking"},
+    {"collection", "trade", 150, 20, "Trade_Engineering"},
+    {"collection", "trade", 250, 40, "Trade_Engraving"},
+    {"collection", "workshop", 2, 25, "Trade_Alchemy"},
 
     {"collection", "mounts", 5, 5, "Ability_Mount_RidingHorse"},
     {"collection", "mounts", 10, 10, "Ability_Mount_Raptor"},

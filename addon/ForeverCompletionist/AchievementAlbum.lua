@@ -7,7 +7,8 @@ local ICON = "Interface\\Icons\\"
 local tabs = {
     {"overview", "album.overview", "overall"}, {"world", "album.zones", "zone"},
     {"dungeons", "dungeon.list", "dungeon"}, {"other", "overview.other_categories", "quests"},
-    {"collections", "collections.tab", "books"}, {"earned", "status.done", "done"},
+    {"collections", "collections.tab", "books"}, {"professions", "profession.title", "professions"},
+    {"earned", "status.done", "done"},
     {"reputations", "rep.title", "reputations"}, {"raids", "raid.title", "raids"},
 }
 local categoryNames = {}
@@ -50,6 +51,9 @@ local function goals(frame)
     local output = {}
     local summary = album.summary
     local collection = album.collection
+    if collection == "recipes" and not KH.RecipeBook.Active(185) then
+        album.collection, album.page, collection = nil, 1, nil
+    end
     if collection then
         local tile = frame.collections[collection]
         for _, entry in ipairs(tile.entries or {}) do
@@ -81,8 +85,10 @@ local function goals(frame)
     end
     for _, spec in ipairs(album.collections) do
         local tile = frame.collections[spec.view]
-        output[#output + 1] = {id = spec.view, name = L(spec.title), category = "collections",
-            done = tile.done, total = tile.total, icon = tile.albumIcon}
+        if spec.view ~= "recipes" or KH.RecipeBook.Active(185) then
+            output[#output + 1] = {id = spec.view, name = L(spec.title), category = "collections",
+                done = tile.done, total = tile.total, icon = tile.albumIcon}
+        end
     end
     table.sort(output, order)
     return output
@@ -327,7 +333,11 @@ function Album.Create(frame, text, button, collections)
     a.panel, a.list = panel, body
     text(menu, "GameFontNormal", 13, -15, 185, 16):SetText(L("album.catalog"))
     a.tabs = {}
-    local function selectCategory(key)
+    local function selectCategory(key, profession)
+        if key == "professions" then
+            if not a.professions then a.professions = UI.CreateProfessionPanel(frame, text) end
+            a.professions.open(profession)
+        end
         a.category, a.page, a.collection = key, 1, nil
         a.expandedID, a.expandedCategory, a.initialExpansion = nil, nil, key == "overview"
         if a:IsShown() then
@@ -341,12 +351,12 @@ function Album.Create(frame, text, button, collections)
     a.selectCategory = selectCategory
     for i, spec in ipairs(tabs) do
         local key = spec[1]
-        local tab = button(menu, "", 7, -46 - (i - 1) * 34, 200, function()
+        local tab = button(menu, "", 7, -46 - (i - 1) * 30, 200, function()
             if key == "reputations" then return UI.OpenReputations(frame) end
             if key == "raids" then return UI.OpenRaids() end
             selectCategory(key)
         end, "action")
-        tab:SetHeight(33)
+        tab:SetHeight(29)
         tab.band = Skin.ListStrip(tab, .7)
         local icon = tab:CreateTexture(nil, "ARTWORK")
         icon:SetSize(18, 18)
@@ -442,7 +452,9 @@ function Album.Render(frame, reopening)
         tab:SetEnabled(not selected or a.collection ~= nil)
     end
     local embedded = a.category == "reputations" or a.category == "raids"
-    a.list:SetShown(not embedded)
+    local professions = a.category == "professions"
+    a.list:SetShown(not embedded and not professions)
+    if a.professions then a.professions:SetShown(professions) end
     if not embedded and a.panel.page then a.panel.page:Hide() end
     local overview = a.category == "overview" and not a.collection
     a.back:SetShown(a.collection ~= nil)
@@ -471,6 +483,10 @@ function Album.Render(frame, reopening)
     if not a.collection then trackCompletions(a, list) end
     a.seal:SetShown(a.latest ~= nil)
     if a.latest then a.seal:SetText(L("album.seal", a.latest.name)) end
+    if professions then
+        if reopening then a.professions.refresh() end
+        return
+    end
     if embedded then
         -- Returning from a quest must preserve the selected raid or faction.
         local page = a.panel.page

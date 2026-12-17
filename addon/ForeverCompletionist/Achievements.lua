@@ -74,6 +74,17 @@ local function completeZones()
     zoneSet("perfect", list)
 end
 
+-- Apply the same eligibility rules to unlocks, points, and the list of goals.
+-- Earned IDs stay saved across a profession change, even while out of scope.
+local cooking, largest, workshops = nil, 0, 0
+local function eligible(def)
+    local key = def.metric
+    if key == "recipes" or key == "chef" or key == "picnic" then return cooking end
+    if key == "trade" then return largest >= def.threshold end
+    if key == "workshop" then return workshops >= def.threshold end
+    return true
+end
+
 local function target(def, src)
     if def.threshold > 0 then return def.threshold end
     return src and src.total
@@ -95,7 +106,7 @@ local function evaluate(silent)
         end
         local src = sources[key]
         local goal = target(def, src)
-        if src and goal and src.done >= goal and not earned[def.id] then
+        if eligible(def) and src and goal and src.done >= goal and not earned[def.id] then
             local old = previous[key]
             local live = not silent and old and old.total == src.total and old.done < goal
             if combos[key] then
@@ -124,9 +135,26 @@ local function evaluate(silent)
     return fresh
 end
 
+local function collectionTotals()
+    -- Do not accidentally award the meta while the skill list is loading.
+    if cooking == nil then sources.collections = nil; return end
+    local completed, detail = 0, {}
+    for _, key in ipairs(collections) do
+        if key ~= "recipes" or cooking then
+            local src = sources[key]
+            local label = key == "companions" and "pets.tab" or key == "books" and "books.title"
+                or key == "recipes" and "recipes.cooking" or key == "exploration" and "explore.title" or key .. ".tab"
+            detail[#detail + 1] = entry(L(label), src and src.done, src and src.total)
+            if src and src.total and src.done == src.total then completed = completed + 1 end
+        end
+    end
+    measure("collections", completed, #detail, detail)
+end
+
 -- The achievement totals use the character's faction and exclude shop-only
 -- entries regardless of the account-wide and paid toggles on collection lists.
 function Awards.Collection(view, rows, done, total, silent)
+    if view == "recipes" and not cooking then return end
     if shared[view] then
         local collection = KH.UI.collections[view]
         local prefs = KronikaAzerothPreferences
@@ -174,17 +202,46 @@ function Awards.Collection(view, rows, done, total, silent)
     end
     measure(view, done or nil, total, list)
     if view == "exploration" or view == "rares" then completeZones() end
-    local completed, detail = 0, {}
-    for _, key in ipairs(collections) do
-        local src = sources[key]
-        local label = key == "companions" and "pets.tab" or key == "books" and "books.title"
-            or key == "recipes" and "recipes.cooking" or key == "exploration" and "explore.title" or key .. ".tab"
-        detail[#detail + 1] = entry(L(label), src and src.done, src and src.total)
-        if src and src.total and src.done == src.total then completed = completed + 1 end
-    end
-    measure("collections", completed, #collections, detail)
+    collectionTotals()
     local fresh = evaluate(silent or not previous[view])
     return fresh[view .. "_all"]
+end
+
+-- Cooking has its own series. Other trades only contribute reachable thresholds.
+-- Trade milestones use learned spells, never purchased items or other characters.
+function Awards.Professions(book, silent)
+    cooking, largest, workshops = book.Active(185), 0, 0
+    if not cooking then sources.recipes = nil end
+    local best, broad, lines = 0, 0, {}
+    for _, prof in ipairs(book.order) do
+        if prof ~= 185 and book.Active(prof) then
+            local known, total, checked = book.Count(prof)
+            largest = math.max(largest, total)
+            if total >= 50 then workshops = workshops + 1 end
+            if checked > 0 then
+                best = math.max(best, known)
+                if known >= 50 then broad = broad + 1 end
+            end
+            lines[#lines + 1] = entry(book.Name(prof), checked > 0 and known or nil, total, "profession", prof)
+        end
+    end
+    measure("trade", best, nil, lines)
+    measure("workshop", broad, nil, lines)
+    collectionTotals()
+    evaluate(silent)
+end
+
+local function criteria(def, src)
+    if not src or not src.details then return end
+    if def.metric ~= "trade" and def.metric ~= "workshop" then return src.details end
+    local threshold = def.metric == "trade" and def.threshold or 50
+    local steps = {}
+    for _, row in ipairs(src.details) do
+        if row.total >= threshold then
+            steps[#steps + 1] = entry(row.name, row.done and math.min(row.done, threshold), threshold, row.view, row.item)
+        end
+    end
+    return steps
 end
 
 function Awards.Reputations(silent)
@@ -329,9 +386,13 @@ function Awards.Quests(summary)
 end
 
 function Awards.Read()
-    local result = {points = 0, maximum = 0, earned = 0, total = #definitions, categories = {}, rows = {}}
+    local visible = {}
+    for _, def in ipairs(definitions) do
+        if eligible(def) then visible[#visible + 1] = def end
+    end
+    local result = {points = 0, maximum = 0, earned = 0, total = #visible, categories = {}, rows = {}, byID = {}}
     local earned = earnedIDs()
-    for i, def in ipairs(definitions) do
+    for i, def in ipairs(visible) do
         local dateEarned = earned[def.id]
         local hidden = def.category == "hidden" and not dateEarned
         local src = sources[def.metric]
@@ -352,7 +413,8 @@ function Awards.Read()
             icon = hidden and "Interface\\Icons\\INV_Misc_QuestionMark" or def.icon,
             done = not hidden and done or nil, total = not hidden and goal or nil,
             ratio = dateEarned and 1 or (not hidden and done and done / goal or 0),
-            details = not hidden and src and src.details or nil}
+            details = not hidden and criteria(def, src) or nil}
+        result.byID[def.id] = result.rows[i]
     end
     return result
 end
