@@ -2431,6 +2431,7 @@ function UI.RefreshSettings()
     f.ultra:SetChecked(KronikaAzerothPreferences.ultraCompletionist == true)
     f.dungeon:SetChecked(KH.settings.autoDungeonPlan)
     f.minimap:SetChecked(KH.settings.showMinimapButton ~= false)
+    f.recipes:SetChecked(KH.settings.recipeTooltips ~= false)
     f.alerts:SetChecked(KH.settings.alerts ~= false)
     f.sound:SetChecked(KH.settings.alertSound ~= false)
     f.sound:SetEnabled(KH.settings.alerts ~= false)
@@ -2448,7 +2449,7 @@ end
 local function createSettingsPanel()
     local f = Skin.Frame("ForeverCompletionistSettings", UI.frame, 51)
     Skin.JournalFrame(f, true)
-    f:SetSize(354, 396)
+    f:SetSize(354, 425)
     f:SetPoint("TOPRIGHT", UI.settingsButton, "BOTTOMRIGHT", 0, -6)
     f:SetFrameStrata("DIALOG")
     f:SetClampedToScreen(true)
@@ -2486,11 +2487,15 @@ local function createSettingsPanel()
         KH.settings.alertSound = enabled
     end)
 
-    Skin.Divider(f, 26, -324, 302)
-    label(f, "GameFontNormal", 26, -334, 302):SetText(L("books.pins_heading"))
+    f.recipes = preferenceCheck(f, L("profession.tooltips"), 24, -322, 280, function(enabled)
+        KH.settings.recipeTooltips = enabled
+        KH.RecipeTooltip.Update()
+    end)
+    Skin.Divider(f, 26, -353, 302)
+    label(f, "GameFontNormal", 26, -363, 302):SetText(L("books.pins_heading"))
     f.bookMapTabs = {}
     for i, spec in ipairs(bookMapModes) do
-        local tab = button(f, L(spec[2]), 26, -355, 100, function()
+        local tab = button(f, L(spec[2]), 26, -384, 100, function()
             KH.settings.bookMapMode = spec[1]
             KH.settings.bookMapModeChosen = true
             KH.Books.RefreshMap()
@@ -2499,7 +2504,7 @@ local function createSettingsPanel()
         selectionMarker(tab)
         f.bookMapTabs[i] = tab
     end
-    fitTabRow(f.bookMapTabs, 26, -355, 302, 12)
+    fitTabRow(f.bookMapTabs, 26, -384, 302, 12)
 
     local language = label(f, "GameFontHighlightSmall", 26, -203, 162)
     language:SetText(L("settings.language"))
@@ -2518,6 +2523,7 @@ end
 
 function UI.ToggleSettings()
     UI.collectionMenu:Hide()
+    UI.collections.recipes.professions:Hide()
     UI.HideTooltip()
     local f = UI.settingsPanel
     if f and f:IsShown() then f:Hide(); return end
@@ -4037,17 +4043,18 @@ function UI.OpenBook(book, previous, host)
     end
 end
 
-local function collectionRow(panel, y, icon, open, onHover)
+local function collectionRow(panel, y, icon, open, onHover, x, width)
     local row = CreateFrame("Button", nil, panel)
-    row:SetSize(CONTENT_WIDTH, 33)
-    row:SetPoint("TOPLEFT", INSET, y)
+    width = width or CONTENT_WIDTH
+    row:SetSize(width, 33)
+    row:SetPoint("TOPLEFT", x or INSET, y)
     Skin.ListRow(row)
     row.itemIcon = Skin.FramedIcon(row, 2, 0, 33)
     row.itemIcon:SetTexCoord(.07, .93, .07, .93)
-    row.icon = rowIcon(row, icon, 17, CONTENT_WIDTH - 40)
-    row.name = listLabel(row, 40, -1, CONTENT_WIDTH - 85)
-    row.status = listLabel(row, 40, -17, CONTENT_WIDTH - 85, true)
-    local chevron = label(row, "GameFontNormalSmall", CONTENT_WIDTH - 16, -5, 12)
+    row.icon = rowIcon(row, icon, 17, width - 40)
+    row.name = listLabel(row, 40, -1, width - 85)
+    row.status = listLabel(row, 40, -17, width - 85, true)
+    local chevron = label(row, "GameFontNormalSmall", width - 16, -5, 12)
     chevron:SetFont(Skin.FontPath(), 17, ""); chevron:SetText("›")
     row:SetScript("OnEnter", function(self)
         if self.entry then UI.ShowTooltip(self, self.entry.name, onHover(self.entry)) end
@@ -4095,7 +4102,16 @@ function UI.RefreshCollectionMenu(only)
     if not menu or not menu:IsShown() then return end
     for _, tile in ipairs(menu.tiles) do
         if not only or only == tile.view then
-            local _, done, total = UI.CollectionSnapshot(tile.view)
+            local done, total
+            if tile.view == "recipes" then
+                local prof = KH.RecipeBook.Selected()
+                local owned, size, checked = KH.RecipeBook.Count(prof)
+                if checked > 0 then done, total = owned, size end
+                tile.icon:SetTexture(KH.RecipeBook.Icon(prof))
+            else
+                local rows
+                rows, done, total = UI.CollectionSnapshot(tile.view)
+            end
             tile.count:SetText(total and (done .. "/" .. total) or "—")
             tile.nameLabel:SetText(L(viewLabel[tile.view]))
             local countWidth = math.ceil(tile.count:GetUnboundedStringWidth()) + 2
@@ -4191,6 +4207,7 @@ function UI.CreateCollectionMenu(parent)
     nav:SetScript("OnClick", function()
         UI.HideTooltip()
         if menu:IsShown() then menu:Hide(); return end
+        UI.collections.recipes.professions:Hide()
         local current = UI.collections[KH.settings.view]
         local search = current and current.search or UI.bookSearch
         search:ClearFocus()
@@ -4305,6 +4322,11 @@ local function collectionMeta(entry, includeSource)
     if entry.exploration then return KH.Explorer.SourceText(entry) end
     if entry.key then return L("keys.location." .. entry.location) .. "  ·  " .. entry.zone end
     if entry.recipe then
+        local prof = entry.recipe.profession
+        if prof then
+            local status = entry.status == "unknown" and L("profession.unknown") or L("recipes.status." .. entry.status)
+            return status .. "  ·  " .. KH.RecipeBook.Name(prof) .. (entry.recipe.skill and " " .. entry.recipe.skill or "")
+        end
         local status = L("recipes.status." .. entry.status)
         return entry.recipe.skill and (status .. "  ·  " .. L("recipes.skill", entry.recipe.skill)) or status
     end
@@ -4336,9 +4358,16 @@ local function openCollectionEntry(collection, entry, previous, host, selectedAr
     elseif entry.recipe then
         local area = selectedArea or KH.Adapter.CurrentZone()
         nextStep = KH.NextStep.Recipe(entry, area)
-        productIcon, productEffect = KH.Cooking.Product(entry.recipe.output)
-        addSection(sections, L("recipes.effect"), productEffect or L("recipes.loading_product"), nil, {itemIcon = productIcon or 134400})
+        productIcon, productEffect = KH.Cooking.Result(entry)
+        addSection(sections, L(entry.recipe.profession and "profession.product" or "recipes.effect"), productEffect or L("recipes.loading_product"), nil, {itemIcon = productIcon or 134400})
         addSection(sections, L("recipes.ingredients"), KH.Cooking.Ingredients(entry))
+        local gate = entry.recipe.requiresSpell
+        if gate then
+            local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(gate)
+            addSection(sections, L("profession.requires"), name or "#" .. gate)
+        end
+        local alts = KH.RecipeBook.Alts(entry.id)
+        if #alts > 0 then addSection(sections, L("profession.knownBy"), table.concat(alts, ", ")) end
         addSection(sections, L("pets.obtain"), KH.Cooking.SourceText(entry))
         local nearby, other = {}, {}
         for _, source in ipairs(KH.Cooking.Sources(entry)) do
@@ -4385,14 +4414,15 @@ local function openCollectionEntry(collection, entry, previous, host, selectedAr
     end
     local subtitle = collectionMeta(entry, true) .. "  ·  #" .. entry.id
     local preview = {entry = entry, collection = collection, nextStep = nextStep, selectedArea = selectedArea}
-    local presentation = {host = host, backLabel = L("album.back"), nextStep = nextStep}
+    local profession = entry.recipe and host and host.album and host.album.category == "professions"
+    local presentation = {host = host, backLabel = L(profession and "profession.back" or "album.back"), nextStep = nextStep}
     local card, pageTop = showCard(entry.name, subtitle, sections, previous or function() UI.questCard:Hide() end,
         nil, nil, preview, nil, presentation)
-    if entry.recipe and not (productIcon and productEffect) then
+    if entry.recipe and entry.recipe.output and not (productIcon and productEffect) then
         local product = sections[1]
         local function refresh(final)
             if card.collection ~= preview or not card:IsShown() or (host and not host:IsShown()) then return true end
-            local icon, effect = KH.Cooking.Product(entry.recipe.output)
+            local icon, effect = KH.Cooking.Result(entry)
             local body = effect or (final and not productEffect and L("recipes.no_effect")) or product.body
             productIcon, productEffect = icon or productIcon, effect or productEffect
             if product.body ~= body or (productIcon and product.visual.itemIcon ~= productIcon) then
@@ -4588,6 +4618,229 @@ function UI.OpenCompanion(entry)
     openCollectionEntry(UI.collections.companions, entry)
 end
 
+function UI.SelectProfession(prof)
+    local list = UI.collections.recipes
+    list.professions:Hide()
+    KH.settings.recipeProfession = prof
+    list.page = 1
+    list.search:SetText("")
+    if KH.settings.view == "recipes" and UI.frame:IsShown() and not UI.globalQuery then
+        UI.RenderCollections()
+    else
+        UI.ShowCompact("recipes")
+    end
+end
+
+local function renderCollectionRows(collection, rows, offset)
+    for i, row in ipairs(collection.rows) do
+        local entry = rows[offset + i]
+        row.entry = entry
+        row:SetShown(entry ~= nil)
+        if entry then
+            if entry.rareZone then
+                UI.SetZoneArt(row.itemIcon, entry.id, entry.dungeon)
+            else
+                row.itemIcon:SetTexture(Skin.CollectionIcon(collection.view, entry))
+            end
+            Skin.SetIcon(row.icon, entry.status == "owned" and "done"
+                or entry.status == "missing" and "available" or "blocked")
+            row.name:SetText(entry.status == "owned" and "|cff73cf73" .. entry.name .. "|r" or entry.name)
+            row.status:SetText(collectionMeta(entry))
+        end
+    end
+end
+
+-- Both entry points keep one button per skill. Move the buttons, never swap
+-- their callbacks or use the last selected catalog to infer a profession.
+local function professionGrid(grid, width, large, choose)
+    local book = KH.RecipeBook
+    local inset, gap, height = large and 16 or 8, large and 8 or 4, large and 54 or 40
+    local column = (width - 2 * inset - gap) / 2
+    local top, rowGap = large and 0 or inset, large and 6 or gap
+    local pitch = height + rowGap
+    local left, size = large and 57 or 41, large and 46 or 34
+    grid:SetSize(width, 2 * top + math.ceil(#book.order / 2) * pitch - rowGap)
+    grid.tiles = {}
+    for _, prof in ipairs(book.order) do
+        local tile = CreateFrame("Button", nil, grid)
+        grid.tiles[prof] = tile
+        tile:SetSize(column, height)
+        Skin.Button(tile, "standard")
+        if large then
+            tile.bar = Skin.SmallMeter(tile, 143, -34, column - 171, 6)
+            label(tile, "GameFontNormal", column - 18, -17, 14):SetText("›")
+        else
+            tile.selected = tile:CreateTexture(nil, "BACKGROUND", nil, 2)
+            tile.selected:SetColorTexture(1, .63, .18, .22)
+            tile.selected:SetAllPoints()
+        end
+        local margin = (height - size) / 2
+        tile.icon = Skin.FramedIcon(tile, margin, -margin, size)
+        tile.icon:SetTexture(book.Icon(prof))
+        tile.name = label(tile, "GameFontHighlightSmall", left, large and -8 or -5, column - left - (large and 25 or 4))
+        tile.name:SetFont(Skin.FontPath(), large and 14 or 12, "")
+        tile.name:SetWordWrap(false)
+        tile.count = label(tile, "GameFontDisableSmall", left, large and -29 or -22, large and 82 or column - left - 4)
+        if large then tile.count:SetFont(Skin.FontPath(), 12, "") end
+        tile:SetScript("OnClick", function() choose(prof) end)
+    end
+    function grid.refresh(selected)
+        for i, prof in ipairs(book.Ordered()) do
+            local tile = grid.tiles[prof]
+            tile:ClearAllPoints()
+            tile:SetPoint("TOPLEFT", inset + ((i - 1) % 2) * (column + gap),
+                -top - math.floor((i - 1) / 2) * pitch)
+            tile.name:SetText(book.Name(prof))
+            local active = book.Active(prof)
+            local catalog = active == false
+            local known, total, checked = book.Count(prof)
+            tile.icon:SetDesaturated(catalog)
+            tile:SetAlpha(catalog and (prof == selected and .86 or .72) or 1)
+            if tile.selected then tile.selected:SetShown(prof == selected) end
+            if tile.bar then
+                tile.bar:SetShown(checked > 0)
+                Skin.Progress(tile.bar, total > 0 and known == total)
+                tile.bar:SetValue(total > 0 and known / total or 0)
+            end
+            if active then
+                tile.count:SetText((checked > 0 and known or "—") .. " / " .. total)
+            else
+                tile.count:SetText(catalog and L("profession.catalog") or "—")
+            end
+        end
+    end
+end
+
+function UI.CreateProfessionPicker(list)
+    local book = KH.RecipeBook
+    local menu = CreateFrame("Frame", "ForeverCompletionistProfessionMenu", list.panel)
+    list.professions = menu
+    table.insert(UISpecialFrames, "ForeverCompletionistProfessionMenu")
+    menu:SetFrameStrata("HIGH")
+    menu:EnableMouse(true)
+    menu:SetPoint("TOPLEFT", INSET, -219)
+    Skin.Field(menu)
+    Skin.JournalFrame(menu)
+    professionGrid(menu, CONTENT_WIDTH, false, UI.SelectProfession)
+    function list.showProfessions()
+        UI.collectionMenu:Hide()
+        list.search:ClearFocus()
+        menu.refresh(book.Selected())
+        menu:RegisterEvent("GLOBAL_MOUSE_DOWN")
+        menu:Show()
+    end
+    list.professionButton = button(list.panel, "", INSET + 158, -192, CONTENT_WIDTH - 158, function()
+        if menu:IsShown() then menu:Hide() else list.showProfessions() end
+    end, "standard", 12)
+    menu:SetScript("OnEvent", function(self)
+        if not self:IsMouseOver() and not list.professionButton:IsMouseOver() then self:Hide() end
+    end)
+    menu:SetScript("OnHide", function(self) self:UnregisterEvent("GLOBAL_MOUSE_DOWN") end)
+    list.panel:SetScript("OnHide", function() menu:Hide() end)
+    menu:Hide()
+end
+
+local function collectionPage(list, total)
+    local size = #list.rows
+    local pages = math.max(1, math.ceil(total / size))
+    list.page = math.max(1, math.min(list.page, pages))
+    local offset = (list.page - 1) * size
+    list.prev:SetEnabled(list.page > 1)
+    list.next:SetEnabled(list.page < pages)
+    list.pages:SetText(L("pagination.range", total > 0 and offset + 1 or 0, math.min(offset + size, total), total))
+    return offset
+end
+
+-- Keep the Chronicle's filters and page separate from the compact recipe list.
+-- Only the current profession is queried, and only while its list is open.
+function UI.CreateProfessionPanel(host, text)
+    local book = KH.RecipeBook
+    local parent = host.album.panel
+    local width = parent:GetWidth()
+    local panel = CreateFrame("Frame", nil, parent)
+    panel:SetAllPoints()
+    panel.title = text(panel, "GameFontNormal", 16, -12, width - 196, 20)
+    panel.note = text(panel, "GameFontDisableSmall", 16, -40, width - 32, 12)
+    local grid = CreateFrame("Frame", nil, panel)
+    panel.grid = grid
+    grid:SetPoint("TOPLEFT", 0, -72)
+    Skin.Divider(grid, 16, 10, width - 32)
+
+    local list = CreateFrame("Frame", nil, panel)
+    panel.list, list.view, list.rows = list, "recipes", {}
+    list:SetAllPoints()
+    list.back = button(list, L("panel.back"), width - 156, -11, 140, function()
+        panel.open()
+    end, "standard", 12)
+    local function reset()
+        list.page = 1
+        panel.refresh()
+    end
+    list.search = edit(list, 16, -65, width - 198, L("recipes.search"), reset)
+    list.searchHint = text(list.search, "GameFontDisableSmall", 8, -4, width - 214, 12)
+    list.searchHint:SetText(L("recipes.search"))
+    list.missing = preferenceCheck(list, L("pets.only_missing"), width - 165, -65, 125, reset)
+    list:SetScript("OnHide", function() list.search:ClearFocus() end)
+    local function details(entry)
+        if InCombatLockdown() then return end
+        openCollectionEntry(UI.collections.recipes, entry, function() KH.Chronicle.ShowDashboard(host) end, host)
+    end
+    local function tooltip(entry)
+        return {collectionMeta(entry, true), KH.Cooking.SourceText(entry)}
+    end
+    for i = 1, 10 do
+        list.rows[i] = collectionRow(list, -101 - (i - 1) * 36, "recipes", details, tooltip, 16, width - 32)
+    end
+    list.empty = text(list, "GameFontDisableSmall", 16, -115, width - 32, 13)
+    list.prev = button(list, "‹", 16, -468, 42, function()
+        list.page = list.page - 1
+        panel.refresh()
+    end, "primary", 20)
+    list.next = button(list, "›", width - 58, -468, 42, function()
+        list.page = list.page + 1
+        panel.refresh()
+    end, "primary", 20)
+    list.pages = text(list, "GameFontHighlightSmall", 65, -474, width - 130, 12)
+    list.pages:SetJustifyH("CENTER")
+
+    function panel.refresh()
+        local prof = panel.profession
+        if not prof then
+            panel.title:SetText(L("profession.title"))
+            panel.note:SetText(L("profession.intro"))
+            grid.refresh()
+            return
+        end
+        local active = book.Active(prof)
+        list.missing:SetEnabled(active == true)
+        list.missing.captionButton:SetEnabled(active == true)
+        if not active then list.missing:SetChecked(false) end
+        local query = list.search:GetText() or ""
+        list.searchHint:SetShown(query == "")
+        local rows, counts = KH.Cooking.List(nil, list.missing:GetChecked(), query, nil, nil, nil, prof)
+        panel.title:SetText(book.Name(prof))
+        local note = active == false and L("profession.browse") or L("profession.open", book.Name(prof))
+        if counts.ready and counts.target > 0 then
+            note = L("recipes.progress", counts.owned, counts.target, math.floor(100 * counts.owned / counts.target))
+        end
+        panel.note:SetText(note)
+        list.empty:SetShown(#rows == 0)
+        list.empty:SetText(L(query:find("%S") and "search.no_matches" or "recipes.empty"))
+        renderCollectionRows(list, rows, collectionPage(list, #rows))
+    end
+
+    function panel.open(prof)
+        panel.profession, list.page = prof, 1
+        list.search:SetText("")
+        list.missing:SetChecked(false)
+        grid:SetShown(prof == nil)
+        list:SetShown(prof ~= nil)
+        panel.refresh()
+    end
+    professionGrid(grid, width, true, panel.open)
+    return panel
+end
+
 local function createCollectionList(parent, view, locale, provider, paidPreference, missingPreference)
     local panel = CreateFrame("Frame", nil, parent)
     panel:SetAllPoints()
@@ -4620,7 +4873,7 @@ local function createCollectionList(parent, view, locale, provider, paidPreferen
             reset()
         end)
     end
-    collection.missing = preferenceCheck(panel, L("pets.only_missing"), paidPreference and INSET + 209 or INSET, hasScope and -193 or -171, 149, function(checked)
+    collection.missing = preferenceCheck(panel, L("pets.only_missing"), paidPreference and INSET + 209 or INSET, hasScope and -193 or -171, cooking and 128 or 149, function(checked)
         KronikaAzerothPreferences[missingPreference] = checked
         reset()
     end)
@@ -4631,6 +4884,7 @@ local function createCollectionList(parent, view, locale, provider, paidPreferen
         collection.completeIcon:SetPoint("TOPLEFT", INSET + CONTENT_WIDTH - 18, -222)
         Skin.SetIcon(collection.completeIcon, "done")
         collection.completeIcon:Hide()
+        UI.CreateProfessionPicker(collection)
     end
     local searchHint = L(locale .. ".search")
     collection.search = edit(panel, INSET + 6, -244, CONTENT_WIDTH - 12, searchHint, reset)
@@ -4681,7 +4935,19 @@ function UI.RenderCollections()
     local accountWide = KronikaAzerothPreferences.collectionAccountWide == true
     local onlyMissing = KronikaAzerothPreferences[collection.missingPreference] == true
     local cooking = collection.view == "recipes"
-    local rows, counts = collection.provider.List(showPaid, onlyMissing, query, accountWide, collection.zoneOnly)
+    local rows, counts
+    local prof = cooking and KH.RecipeBook.Selected()
+    if cooking then
+        local active = KH.RecipeBook.Active(prof) == true
+        collection.missing:SetEnabled(active)
+        collection.missing.captionButton:SetEnabled(active)
+        onlyMissing = active and onlyMissing
+        rows, counts = collection.provider.List(showPaid, onlyMissing, query, accountWide, collection.zoneOnly, nil, prof)
+        collection.professionButton:SetText(KH.RecipeBook.Name(prof) .. "   ›")
+        UI.collectionNav.icon:SetTexture(KH.RecipeBook.Icon(prof))
+    else
+        rows, counts = collection.provider.List(showPaid, onlyMissing, query, accountWide, collection.zoneOnly)
+    end
     for index, tab in ipairs(collection.scopeTabs) do
         local selected = (index == 2) == ((cooking and collection.zoneOnly == true) or (not cooking and accountWide))
         tab:SetEnabled(not selected)
@@ -4698,7 +4964,15 @@ function UI.RenderCollections()
             local percent = counts.target > 0 and math.floor(100 * counts.owned / counts.target) or 0
             detail = L("recipes.progress", counts.owned, counts.target, percent)
         end
-        local caption = collection.zoneOnly and counts.area and KH.Adapter.ZoneName(counts.area) or L("recipes.cooking")
+        local caption = collection.zoneOnly and counts.area and KH.Adapter.ZoneName(counts.area) or KH.RecipeBook.Name(prof)
+        if KH.RecipeBook.Active(prof) == false then
+            detail = L("profession.browse")
+            caption = detail
+        elseif not counts.ready then
+            detail = L("profession.open", KH.RecipeBook.Name(prof))
+            if not collection.zoneOnly then caption = detail end
+            partial = counts.owned > 0
+        end
         local zoneComplete = collection.zoneOnly == true and counts.ready and counts.target > 0 and counts.owned == counts.target
         collection.completeIcon:SetShown(zoneComplete)
         if zoneComplete then
@@ -4727,33 +5001,14 @@ function UI.RenderCollections()
 
     collectionHeader(counts.owned, (counts.ready or partial) and counts.target or nil, detail,
         cooking or collection.view == "exploration" or collection.view == "rares")
-    local pages = math.max(1, math.ceil(#rows / COLLECTION_ROWS))
-    collection.page = math.max(1, math.min(collection.page, pages))
-    local offset = (collection.page - 1) * COLLECTION_ROWS
-    collection.prev:SetEnabled(collection.page > 1)
-    collection.next:SetEnabled(collection.page < pages)
-    collection.pages:SetText(L("pagination.range", #rows > 0 and offset + 1 or 0, math.min(offset + COLLECTION_ROWS, #rows), #rows))
+    local offset = collectionPage(collection, #rows)
     local waiting = (onlyMissing or collection.view ~= "companions") and not counts.ready
+        and not (cooking and KH.RecipeBook.Active(prof) == false)
     local emptyMessage = waiting and collection.locale .. ".waiting"
         or query:find("%S") and "search.no_matches" or collection.locale .. ".empty"
-    collection.empty:SetText(L(emptyMessage))
+    collection.empty:SetText(cooking and waiting and detail or L(emptyMessage))
     collection.empty:SetShown(#rows == 0)
-    for i, row in ipairs(collection.rows) do
-        local entry = rows[offset + i]
-        row.entry = entry
-        row:SetShown(entry ~= nil)
-        if entry then
-            if entry.rareZone then
-                UI.SetZoneArt(row.itemIcon, entry.id, entry.dungeon)
-            else
-                row.itemIcon:SetTexture(Skin.CollectionIcon(collection.view, entry))
-            end
-            Skin.SetIcon(row.icon, entry.status == "owned" and "done"
-                or entry.status == "missing" and "available" or "blocked")
-            row.name:SetText(entry.status == "owned" and "|cff73cf73" .. entry.name .. "|r" or entry.name)
-            row.status:SetText(collectionMeta(entry))
-        end
-    end
+    renderCollectionRows(collection, rows, offset)
 end
 
 local function refreshCollectionCard(card, view, host)
@@ -4774,7 +5029,7 @@ local function refreshCollectionCard(card, view, host)
         return
     end
     local rows = preview.collection.provider.List(true, false, tostring(preview.entry.id),
-        KronikaAzerothPreferences.collectionAccountWide == true)
+        KronikaAzerothPreferences.collectionAccountWide == true, nil, nil, preview.entry.recipe and preview.entry.recipe.profession)
     for _, entry in ipairs(rows) do
         if entry.id == preview.entry.id and (entry.status ~= preview.entry.status
             or entry.location ~= preview.entry.location or (entry.exploration and entry ~= preview.entry)) then
@@ -4798,6 +5053,9 @@ end
 
 function UI.RefreshCollection(view)
     local host = UI.chronicle
+    if view == "recipes" and UI.collections.recipes.professions:IsShown() then
+        UI.collections.recipes.showProfessions()
+    end
     UI.RefreshCollectionMenu(view)
     KH.Chronicle.RefreshCollections(host, view)
     if KH.settings.view == view and UI.frame and UI.frame:IsShown() then UI.RenderCollections() end

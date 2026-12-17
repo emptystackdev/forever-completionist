@@ -48,7 +48,7 @@ local iconColors = {
     active = palette.ivory, done = {.45, .81, .45}, held = palette.ivory,
 }
 
-local chronicleCells = {album = 0, character = 1, characters = 2, statistics = 3, achievements = 4}
+local chronicleCells = {album = 0, character = 1, characters = 2, statistics = 3, achievements = 4, professions = 5}
 
 function Skin.SetIcon(texture, key, selected)
     local index = chronicleCells[key]
@@ -130,6 +130,10 @@ function Skin.CollectionIcon(view, entry)
             if not icon and instant then icon = select(5, instant(item)) end
         end
         if icon and icon ~= 0 and icon ~= "" then return icon end
+        if entry.recipe and entry.recipe.profession then
+            return (C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(entry.id))
+                or KH.RecipeBook.Icon(entry.recipe.profession)
+        end
     end
     return "Interface\\Icons\\" .. (collectionIcons[view] or "INV_Misc_QuestionMark")
 end

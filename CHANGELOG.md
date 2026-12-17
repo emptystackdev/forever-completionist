@@ -1,5 +1,25 @@
 # Forever Completionist
 
+## 0.32.0
+
+### English
+
+- **Profession recipes.** Open `/fc professions` or choose **Collections → Recipes**. Browse 2,513 recipes across 13 skill lines. Search the selected profession by recipe, ingredient or ID. **In this zone** shows local sources and map links where Questie has coordinates.
+- **Before you buy.** Hover over a supported recipe item to see this character’s progress. Hold Shift to see other characters who have learned it. The tooltip addition can be disabled in settings.
+- **Learning a recipe.** Open your own profession window on each character to fill in missing information. New learning events update the collection automatically. Unchecked entries stay out of **Only missing**.
+- **Professions in the Chronicle.** Open **Progress → Professions** to browse recipes, search and filter the list. Selecting a profession on a medal takes you to its recipes.
+- **Your professions.** Both menus show learned professions first. Dimmed catalogs stay open for browsing and do not count toward completion. A profession with fewer than 50 recipes cannot be a requirement for the two-profession medal.
+- **Five new achievements.** Earn up to 100 more points for learning 25, 75, 150 and 250 recipes in one profession or 50 in each of two professions. Cooking keeps its own 130 recipes and existing medals.
+
+### Polski
+
+- **Przepisy profesji.** Wpisz `/fc profesje` lub otwórz **Kolekcje → Przepisy**. W katalogu znajdziesz 2513 receptur z 13 dziedzin. Szukaj w wybranej profesji po nazwie, składniku lub ID. Filtr **W tej strefie** pokazuje lokalne źródła, a przy znanych współrzędnych z Questie możesz wskazać je na mapie.
+- **Przed zakupem.** Najedź na przedmiot uczący przepisu, by sprawdzić postęp postaci. Przytrzymaj Shift, by zobaczyć, kto z altów już go zna. Dodatkowe informacje w dymkach można wyłączyć w ustawieniach.
+- **Nauka receptur.** Otwórz okno własnej profesji na każdej postaci, żeby uzupełnić dane. Addon automatycznie zapisze naukę nowych przepisów. Filtr braków pomija niesprawdzone wpisy.
+- **Profesje w Kronice.** Wybierz **Postęp → Profesje**, by przeglądać, wyszukiwać i filtrować przepisy. Kliknięcie profesji na karcie odznaki otwiera listę jej przepisów.
+- **Twoje profesje.** W obu menu wyuczone profesje są na początku. Przygaszone katalogi można przeglądać. Ich przepisy nie liczą się do postępu. Odznaka za poznanie po 50 przepisów w dwóch profesjach pojawia się tylko wtedy, gdy postać ma dwie takie profesje z wystarczającą liczbą receptur.
+- **Pięć nowych osiągnięć.** Zdobądź do 100 dodatkowych punktów za poznanie 25, 75, 150 i 250 receptur w jednej profesji oraz po 50 w dwóch profesjach. Gotowanie zachowuje własną pulę 130 przepisów i dotychczasowe odznaki.
+
 ## 0.31.0
 
 ### English

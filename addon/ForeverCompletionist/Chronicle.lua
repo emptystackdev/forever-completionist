@@ -439,7 +439,9 @@ function Chronicle.Create(label, button, rowIcon)
         local view = spec.view
         local x = ((index - 1) % columns) * (width + gap)
         local y = -35 - math.floor((index - 1) / columns) * pitch
-        local tile = button(shelf, "", x, y, width, function() UI.ShowCompact(view) end, "action")
+        local tile = button(shelf, "", x, y, width, function()
+            if view == "recipes" then UI.SelectProfession(185) else UI.ShowCompact(view) end
+        end, "action")
         tile:SetHeight(pitch - 4)
         Skin.CardAction(tile)
         local icon = Skin.FramedIcon(tile, 3, -1, 30)
@@ -473,11 +475,14 @@ function Chronicle.RefreshCollections(frame, only)
             local entries, done, total = UI.CollectionSnapshot(view)
             KH.Characters.Collection(view, done, total)
             tile.done, tile.total, tile.entries = done, total, entries
-            tile.count:SetText(total and L("chronicle.fraction", done, total) or "—")
+            local catalog = view == "recipes" and KH.RecipeBook.Active(185) == false
+            tile.count:SetText(catalog and L("profession.catalog") or total and L("chronicle.fraction", done, total) or "—")
             setProgress(tile.bar, done, total)
         end
     end
     KH.AchievementAlbum.Render(frame)
+    local panel = frame.album.professions
+    if panel and panel:IsVisible() and (not only or only == "recipes") then panel.refresh() end
     KH.Characters.Render(frame.roster)
 end
 

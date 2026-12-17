@@ -1,12 +1,18 @@
-# Forever Completionist — postęp questów w WoW: Forever
+# Forever Completionist — Kronika przygód w WoW: Forever
 
-Wersja 0.31.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Brakuje Ci jednego questa do 100% strefy? Otwórz Kronikę, znajdź brakujące zadanie i sprawdź, gdzie je zacząć. Porównuj postępy swoich postaci, uzupełniaj kolekcje i zdobywaj osiągnięcia.
+
+Wersja 0.32.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
 
 Wpisz `/fc kronika`, żeby otworzyć Kronikę. Zakładka **Osiągnięcia** ma też własny skrót `/fc ach`. Poza walką możesz również użyć `/fc osiagniecia`.
 
-Każda postać może zdobyć **80 osiągnięć za łącznie 1750 punktów** w ośmiu kategoriach. Na początku zobaczysz odznaki, do których niewiele brakuje, i ostatnio zdobyte. Otwórz odznakę, żeby sprawdzić warunki. Kliknij nieukończoną strefę, aby przejść do listy brakujących questów.
+Katalog zawiera **85 osiągnięć za łącznie 1850 punktów** w ośmiu kategoriach. Limit postaci zależy od znanych profesji. Odznaki za porzuconą profesję zostają w zapisie. Wrócą do wyniku, gdy postać znów spełni warunki dostępu. Na początku zobaczysz odznaki, do których niewiele brakuje, i ostatnio zdobyte. Otwórz odznakę, żeby sprawdzić warunki. Kliknij nieukończoną strefę, aby przejść do listy brakujących questów.
 
 Addon po cichu zalicza potwierdzone wcześniejsze postępy. Datę zapisuje tylko przy nowych osiągnięciach. Kolekcje uwzględniają frakcję postaci i pomijają oferty sklepu. W łowach liczą się zabicia potwierdzone dla tej postaci przez addon lub dziennik. Przy włączonych powiadomieniach sprawdź baner poleceniem `/fc preview ach`. Podgląd nie przyznaje punktów.
+
+Wybierz **Kronika → Postęp → Profesje**, żeby przeszukać listę przepisów lub pokazać tylko brakujące. W obu menu wyuczone profesje są na początku. Przygaszone katalogi możesz przeglądać bez wpływu na postęp.
+
+**Kolekcje → Przepisy** lub `/fc profesje` otwiera wybór profesji. Otwórz okno swojej profesji w grze na każdej postaci, by uzupełnić listę. Przed zakupem najedź na zwój. Wiersz **FC** pokazuje stan przepisu, a Shift wyświetla inne postacie, które go znają. Dymki można wyłączyć w ustawieniach. Zapisujesz postęp, gdy uczysz się przepisu. Sam zakup zwoju nie zwiększa licznika.
 
 **Kronika → Statystyki** lub `/fc statystyki` (także `/fc stats`) poza walką. Kliknij licznik u góry, dzień na wykresie lub „Razem”, aby sprawdzić liczbę oddań, XP, pieniądze i listę do pięciu questów. Strzałkami przejdziesz do poprzednich tygodni. Nazwy i karty questów wymagają danych Questie.
 
@@ -52,15 +58,19 @@ Po listę wyglądów i wskazówki zdobycia wejdź w **Kolekcje → Tabardy** alb
 
 Quest item reward data adapted from [Efficient Games](https://efficient.games), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The addon extracts guaranteed items, choices and stack sizes from the [Forever client observations](https://github.com/JIVESCORP/eg-link-output-wowf/tree/e71b7c8871241cdbdfca149fbffeb488b1cb8dfc/data/wowf) for use when the game omits reward items.
 
-Open **Collections → Recipes** or type `/fc recipes` to search Cooking by recipe, ingredient or item ID. **In this zone** uses known acquisition locations for your faction. The percentage counts learned recipe spells on the current character. Both the scroll and its ingredients can be in your bags before you learn a recipe.
+In **Chronicle → Progress → Professions**, select a profession to search its recipes or show only missing ones. Both menus list your learned professions first. You can browse dimmed catalogs without affecting your progress.
 
-Open a recipe to see the cooked item’s icon and use effect above the ingredients. Healing, mana and any food bonuses use the description supplied by your game client.
+Open **Collections → Recipes** or type `/fc professions` to pick one of 13 skill lines. Use `/fc recipes` to return to the last selection. Search by recipe, ingredient or item ID. **In this zone** uses known acquisition locations for your faction. The catalog includes specialization and class variants. Some entries may be unavailable to your character.
 
-The generated cooking catalog draws on the recipe and trainer data in **SkillUp Forever 1.21.1** by cjber and contributors, including CMaNGOS data. The catalog can be regenerated with `python addon/build_cookbook.py <SkillUpForever-directory>`. Its license is included in `Licenses/Cooking-GPL.txt`. Source locations are queried in the installed Questie at runtime. [SkillUp Forever source](https://github.com/cjber/skillup-forever)
+Open your profession window on each character. Only personal scans and confirmed learning count. **Only missing** omits unchecked recipes. Hover over a recipe item for progress and hold Shift to see alts with a recorded match. Turn off **Show recipe progress in tooltips** in settings to hide the extra lines. The Chronicle keeps its original Cooking totals and medals.
+
+Open a Cooking recipe to see the cooked item’s icon and use effect above the ingredients. Healing, mana and any food bonuses use the description supplied by your game client.
+
+The additional profession catalog uses **SkillUp Forever 1.23.3** recipe and trainer data under GPL-3.0-or-later. Regenerate it with `python addon/build_professions.py <SkillUpForever-directory>`. The generated cooking catalog draws on the recipe and trainer data in **SkillUp Forever 1.21.1** by cjber and contributors, including CMaNGOS data. The catalog can be regenerated with `python addon/build_cookbook.py <SkillUpForever-directory>`. Its license is included in `Licenses/Cooking-GPL.txt`. Source locations are queried in the installed Questie at runtime. [SkillUp Forever source](https://github.com/cjber/skillup-forever)
 
 ## Install and open
 
-Open **Chronicle → Achievements** or type `/fc ach` outside combat. Each character can earn **80 achievements worth 1,750 points** across eight categories. The overview highlights medals within reach and recent unlocks. Open a medal to check its requirements. Select an unfinished zone to see the quests you still need.
+Open **Chronicle → Achievements** or type `/fc ach` outside combat. The catalog contains **85 achievements worth 1,850 points** across eight categories. Your maximum depends on your current professions. Earned medals stay saved when you switch professions and count again when eligible. The overview highlights medals within reach and recent unlocks. Open a medal to check its requirements. Select an unfinished zone to see the quests you still need.
 
 The addon credits confirmed earlier progress quietly. Only newly witnessed unlocks get a date. Collection goals exclude shop offers and follow your faction. Rare hunting counts kills recorded for this character by Forever Completionist or the journal. Type `/fc preview ach` with alerts enabled to try the banner without earning points.
 
@@ -206,7 +216,7 @@ Nieprzyjęte zadania wymagające nieznanej profesji są poza listami i licznikie
 - Quest aktywny w dzienniku pozostaje aktywny nawet przy fladze ukończenia `false`.
 - **Do oddania** wynika z osobnego odczytu `C_QuestLog.IsComplete` i obecności questa w dzienniku. Wykonane cele nie podbijają procentu; quest przechodzi do ukończonych po oddaniu. Przyjęte ponownie zadanie powtarzalne zachowuje aktualny stan mimo historycznej flagi ukończenia.
 - Skierowania oznaczone przez Questie jako breadcrumbs są osobno, poza procentem — zgodnie z preferencją użytkownika. Nie są automatycznie zaliczane.
-- Zadania powtarzalne oraz niedostępne warianty są osobno. Wyższy wymagany poziom, brak prerekwizytu czy profesji nie usuwa zadania z podstawowego licznika.
+- Zadania powtarzalne oraz niedostępne warianty są osobno. Wyższy wymagany poziom, brak prerekwizytu czy za niski poziom znanej profesji nie usuwa zadania z podstawowego licznika.
 - Brak wiarygodnego odczytu oznacza **Do sprawdzenia**, nie ukończenie. Pusta lista nie pokazuje 100%.
 - **Do wzięcia wg Questie** i **Niedostępne wg Questie** są ocenami bazy; rzeczywista dostępność u NPC może się różnić.
 

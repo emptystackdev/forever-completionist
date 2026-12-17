@@ -95,47 +95,20 @@ function Cooking.SourceText(entry)
     return L("recipes.unverified")
 end
 
--- Some client builds expose learned trade spells only while viewing the player's own profession.
--- Keep that observation on this character; purchasing a scroll is never a learning event.
-function Cooking.Scan()
-    local api = C_TradeSkillUI
-    if not KH.settings or not api or not api.GetBaseProfessionInfo or not api.GetAllRecipeIDs or not api.GetRecipeInfo then return end
-    if (api.IsTradeSkillLinked and api.IsTradeSkillLinked()) or (api.IsTradeSkillGuild and api.IsTradeSkillGuild()) then return end
-    local info = api.GetBaseProfessionInfo()
-    if not info or (info.professionID ~= 185 and info.parentProfessionID ~= 185) then return end
-    local ids = api.GetAllRecipeIDs()
-    if not ids or #ids == 0 then return end
-    local learned = KH.settings.cookingLearned or {}
-    local observed = false
-    for _, id in ipairs(ids) do
-        if KH.CookingData[id] then
-            local recipe = api.GetRecipeInfo(id)
-            if recipe and type(recipe.learned) == "boolean" then
-                observed = true
-                learned[id] = recipe.learned or nil
-            end
-        end
-    end
-    if observed then
-        KH.settings.cookingLearned = learned
-        KH.settings.cookingScanned = true
-    end
-end
+Cooking.Scan = KH.RecipeBook.Scan
+Cooking.NoteLearned = KH.RecipeBook.NoteLearned
 
-function Cooking.NoteLearned(id)
-    if KH.settings and KH.CookingData[id] then
-        local learned = KH.settings.cookingLearned or {}
-        learned[id] = true
-        KH.settings.cookingLearned = learned
-    end
-end
-
-local function status(id)
-    if KH.settings and KH.settings.cookingLearned and KH.settings.cookingLearned[id] then return "owned" end
-    local known = IsPlayerSpell and IsPlayerSpell(id)
-    if known == true then return "owned" end
-    if known == false or (KH.settings and KH.settings.cookingScanned) then return "missing" end
-    return "unknown"
+-- Enchantments can have a spell but no item. Never pass a nil output to item APIs.
+function Cooking.Result(entry)
+    local recipe = entry.recipe
+    if not recipe.profession then return Cooking.Product(recipe.output) end
+    local output = recipe.output
+    local icon = output and C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(output)
+    local spell = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(entry.id)
+    local description = C_Spell and C_Spell.GetSpellDescription and C_Spell.GetSpellDescription(entry.id)
+    local name = output and itemName(output) or recipe.name
+    if description and description ~= "" and description ~= name then name = name .. "\n" .. description end
+    return icon or spell or KH.RecipeBook.Icon(recipe.profession), name
 end
 
 local function inArea(entry, area)
@@ -154,21 +127,23 @@ local function matches(entry, query)
     local function has(text) return lower(text):find(query, 1, true) end
     local id = tonumber(query:match("^#?(%d+)$"))
     if has(entry.name) or has(entry.recipe.name) or (id and (id == entry.id or id == entry.recipe.output or id == entry.recipe.scroll)) then return true end
+    if not id and entry.recipe.scroll and has(itemName(entry.recipe.scroll)) then return true end
     for _, ingredient in ipairs(entry.recipe.ingredients) do
         if id == ingredient[1] or has(itemName(ingredient[1])) or has(ingredientAliases[ingredient[1]] or "") then return true end
     end
     return false
 end
 
-function Cooking.List(_, onlyMissing, query, _, zoneOnly, selectedArea)
+function Cooking.List(_, onlyMissing, query, _, zoneOnly, selectedArea, profession)
+    local active = KH.RecipeBook.Active(profession or 185)
     local area = zoneOnly and (selectedArea or KH.Adapter.CurrentZone())
     query = (strlower or string.lower)((query or ""):match("^%s*(.-)%s*$"))
-    local rows, counts = {}, {total = 0, target = 0, owned = 0, ready = true, unknownSource = 0, area = area}
-    for id, data in pairs(KH.CookingData) do
-        local entry = {id = id, recipe = data, name = data.name, status = status(id)}
+    local rows, counts = {}, {total = 0, target = 0, owned = 0, ready = active == true, unknownSource = 0, area = area}
+    for id, data in pairs(KH.RecipeBook.Catalog(profession or 185)) do
+        local entry = {id = id, recipe = data, name = KH.RecipeBook.Title(id, data), status = KH.RecipeBook.Status(id, data)}
         if not zoneOnly or inArea(entry, area) then
             counts.total = counts.total + 1
-            counts.target = counts.target + 1
+            if active then counts.target = counts.target + 1 end
             if entry.status == "owned" then counts.owned = counts.owned + 1 end
             if entry.status == "unknown" then counts.ready = false end
             if (not onlyMissing or entry.status == "missing") and matches(entry, query) then rows[#rows + 1] = entry end
