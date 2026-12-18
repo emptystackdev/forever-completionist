@@ -31,7 +31,7 @@ local views = {{"zone", "zone.label"}, {"overall", "overview.tab"}, {"quests", "
 local instanceViews = {{"dungeons", "dungeon.list", "dungeon"}, {"raids", "raid.title", "raids"}}
 local collectionViews = {{"books", "books.title"}, {"companions", "pets.tab"}, {"mounts", "mounts.tab"},
     {"toys", "toys.tab"}, {"recipes", "recipes.tab"}, {"tabards", "tabards.tab"}, {"keys", "keys.tab"},
-    {"exploration", "explore.title"}, {"rares", "rares.tab"}}
+    {"exploration", "explore.title"}, {"rares", "rares.tab"}, {"flights", "flights.tab"}}
 local viewLabel, collectionView = {}, {}
 for _, view in ipairs(views) do viewLabel[view[1]] = view[2] end
 for _, view in ipairs(instanceViews) do viewLabel[view[1]] = view[2] end
@@ -4318,6 +4318,7 @@ function UI.RefreshLibrary(changed)
 end
 
 local function collectionMeta(entry, includeSource)
+    if entry.flight then return KH.Flights.Label(entry) end
     if entry.rareZone or entry.rare then return KH.Rares.SourceText(entry) end
     if entry.exploration then return KH.Explorer.SourceText(entry) end
     if entry.key then return L("keys.location." .. entry.location) .. "  ·  " .. entry.zone end
@@ -4350,7 +4351,27 @@ local function openCollectionEntry(collection, entry, previous, host, selectedAr
         local usability = KH.Mounts.UsabilityText(entry)
         if usability then addSection(sections, L("mounts.usability"), usability) end
     end
-    if entry.key then
+    if entry.flight then
+        local point = KH.Flights.Point(entry.id)
+        addSection(sections, L("flights." .. entry.status), KH.Flights.SourceText(entry), nil,
+            {itemIcon = Skin.CollectionIcon("flights")})
+        addLocation(sections, L("flights.master"), point and bookLocation(point) or L("flights.noPin"),
+            point and {point} or {}, host)
+        local connections = {}
+        local function back()
+            local current = KH.Flights.Get(entry.id)
+            if current then openCollectionEntry(collection, current, previous, host, selectedArea) end
+        end
+        for _, destination in ipairs(KH.Flights.Connections(entry.id)) do
+            local row = destination
+            local icon = row.status == "owned" and "done" or row.status == "missing" and "available" or "active"
+            connections[#connections + 1] = {label = row.name, visual = {icon = icon,
+                detail = L("flights." .. row.status)}, run = function()
+                openCollectionEntry(collection, row, back, host, selectedArea)
+            end}
+        end
+        addSection(sections, L("flights.routes"), nil, connections)
+    elseif entry.key then
         nextStep = KH.NextStep.Key(entry)
         addSection(sections, L("keys.use"), L("keys.use." .. entry.id), nil,
             {itemIcon = Skin.CollectionIcon("keys", entry)})
@@ -4849,10 +4870,18 @@ local function createCollectionList(parent, view, locale, provider, paidPreferen
     collection.scopeTabs = {}
     local cooking = view == "recipes"
     local scopeLabels = cooking and {"recipes.all", "recipes.zone"} or {"collections.scope.faction", "collections.scope.account"}
+    local flights = view == "flights"
     local hasScope = view ~= "keys" and view ~= "exploration" and view ~= "rares"
+    if flights then scopeLabels = {"flights.all", "flights.kalimdor", "flights.eastern"} end
     if not hasScope then scopeLabels = {} end
     for index, key in ipairs(scopeLabels) do
         local tab = button(panel, L(key), INSET, -165, CONTENT_WIDTH, function()
+            if flights then
+                collection.continent = index == 2 and 1414 or index == 3 and 1415 or nil
+                collection.page = 1
+                UI.RenderCollections()
+                return
+            end
             if cooking then collection.zoneOnly = index == 2
             else KronikaAzerothPreferences.collectionAccountWide = index == 2 end
             for _, list in pairs(UI.collections) do list.page = 1 end
@@ -4877,6 +4906,12 @@ local function createCollectionList(parent, view, locale, provider, paidPreferen
         KronikaAzerothPreferences[missingPreference] = checked
         reset()
     end)
+    if flights then
+        collection.pins = preferenceCheck(panel, L("flights.pins"), INSET + 194, -193, CONTENT_WIDTH - 218, function(checked)
+            KH.settings.flightPins = checked
+            KH.Flights.RefreshMap()
+        end)
+    end
     collection.sourceCount = label(panel, "GameFontDisableSmall", INSET + 6, hasScope and -223 or -205, CONTENT_WIDTH - 30)
     if cooking then
         collection.completeIcon = panel:CreateTexture(nil, "ARTWORK")
@@ -4924,6 +4959,7 @@ function UI.CreateCollectionLists(parent)
         recipes = createCollectionList(parent, "recipes", "recipes", KH.Cooking, nil, "onlyMissingRecipes"),
         exploration = createCollectionList(parent, "exploration", "explore", KH.Explorer, nil, "onlyMissingExploration"),
         rares = createCollectionList(parent, "rares", "rares", KH.Rares, nil, "onlyMissingRares"),
+        flights = createCollectionList(parent, "flights", "flights", KH.Flights, nil, "onlyMissingFlights"),
     }
 end
 
@@ -4935,6 +4971,7 @@ function UI.RenderCollections()
     local accountWide = KronikaAzerothPreferences.collectionAccountWide == true
     local onlyMissing = KronikaAzerothPreferences[collection.missingPreference] == true
     local cooking = collection.view == "recipes"
+    local flights, flightScope = collection.view == "flights"
     local rows, counts
     local prof = cooking and KH.RecipeBook.Selected()
     if cooking then
@@ -4945,15 +4982,27 @@ function UI.RenderCollections()
         rows, counts = collection.provider.List(showPaid, onlyMissing, query, accountWide, collection.zoneOnly, nil, prof)
         collection.professionButton:SetText(KH.RecipeBook.Name(prof) .. "   ›")
         UI.collectionNav.icon:SetTexture(KH.RecipeBook.Icon(prof))
+    elseif flights then
+        rows, counts = KH.Flights.List(false, onlyMissing, query, false, collection.continent)
+        flightScope = collection.continent == 1414 and counts.kalimdor or collection.continent == 1415 and counts.eastern or counts
+        local function counter(key, group)
+            local done = group.unknown == group.total and "—" or group.done
+            return L(key) .. "  " .. done .. "/" .. group.total
+        end
+        collection.scopeTabs[2]:SetText(counter("flights.kalimdor", counts.kalimdor))
+        collection.scopeTabs[3]:SetText(counter("flights.eastern", counts.eastern))
+        fitTabRow(collection.scopeTabs, INSET, -165, CONTENT_WIDTH, 12)
     else
         rows, counts = collection.provider.List(showPaid, onlyMissing, query, accountWide, collection.zoneOnly)
     end
     for index, tab in ipairs(collection.scopeTabs) do
         local selected = (index == 2) == ((cooking and collection.zoneOnly == true) or (not cooking and accountWide))
+        if flights then selected = index == (collection.continent == 1414 and 2 or collection.continent == 1415 and 3 or 1) end
         tab:SetEnabled(not selected)
         tab.selected:SetShown(selected)
     end
     if collection.showPaid then collection.showPaid:SetChecked(showPaid) end
+    if collection.pins then collection.pins:SetChecked(KH.settings.flightPins == true) end
     collection.missing:SetChecked(onlyMissing)
     collection.searchHint:SetShown(query == "")
     local detail = counts.ready and L("pets.progress", counts.owned, counts.target)
@@ -4979,6 +5028,9 @@ function UI.RenderCollections()
             caption = "|cff73cf73" .. L("recipes.zone_done", caption) .. "|r"
         end
         collection.sourceCount:SetText(caption)
+    elseif flights then
+        detail = counts.ready and L("flights.progress", counts.owned, counts.target) or L("flights.source.unknown")
+        collection.sourceCount:SetText(flightScope.unknown > 0 and L("flights.check", flightScope.unknown) or L("flights.tip"))
     elseif collection.view == "rares" then
         detail = counts.ready and L("rares.fraction", counts.owned, counts.target,
             math.floor(100 * counts.owned / math.max(1, counts.target))) or L("rares.waiting")
@@ -5000,13 +5052,15 @@ function UI.RenderCollections()
     end
 
     collectionHeader(counts.owned, (counts.ready or partial) and counts.target or nil, detail,
-        cooking or collection.view == "exploration" or collection.view == "rares")
+        cooking or collection.view == "exploration" or collection.view == "rares" or collection.view == "flights")
     local offset = collectionPage(collection, #rows)
     local waiting = (onlyMissing or collection.view ~= "companions") and not counts.ready
         and not (cooking and KH.RecipeBook.Active(prof) == false)
     local emptyMessage = waiting and collection.locale .. ".waiting"
         or query:find("%S") and "search.no_matches" or collection.locale .. ".empty"
-    collection.empty:SetText(cooking and waiting and detail or L(emptyMessage))
+    local empty = cooking and waiting and detail or L(emptyMessage)
+    if flights and onlyMissing and flightScope.unknown > 0 and not query:find("%S") then empty = L("flights.source.unknown") end
+    collection.empty:SetText(empty)
     collection.empty:SetShown(#rows == 0)
     renderCollectionRows(collection, rows, offset)
 end
@@ -5014,6 +5068,12 @@ end
 local function refreshCollectionCard(card, view, host)
     local preview = card and card.collection
     if not (card and card:IsShown() and preview and preview.collection.view == view) then return end
+    if view == "flights" then
+        -- A newly learned connection also changes cards for the other end of the route.
+        local current = KH.Flights.Get(preview.entry.id)
+        if current then openCollectionEntry(preview.collection, current, card.previous, host, preview.selectedArea) end
+        return
+    end
     if view == "rares" then
         local old = preview.entry
         if old.rareZone then
@@ -5053,6 +5113,7 @@ end
 
 function UI.RefreshCollection(view)
     local host = UI.chronicle
+    if view == "flights" then KH.Flights.RefreshMap() end
     if view == "recipes" and UI.collections.recipes.professions:IsShown() then
         UI.collections.recipes.showProfessions()
     end

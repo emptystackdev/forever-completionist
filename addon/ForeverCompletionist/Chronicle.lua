@@ -23,6 +23,7 @@ local collections = {
     {view = "keys", title = "keys.tab"},
     {view = "exploration", title = "explore.title"},
     {view = "rares", title = "rares.tab"},
+    {view = "flights", title = "flights.tab"},
 }
 
 local function setProgress(bar, done, total)

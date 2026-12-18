@@ -23,4 +23,9 @@
             <OnLoad>ForeverCompletionistInitializeLibraryBookPin(self)</OnLoad>
         </Scripts>
     </Button>
+    <Button name="ForeverCompletionistFlightPinTemplate" inherits="ForeverCompletionistLibraryBookMarkerTemplate" virtual="true">
+        <Scripts>
+            <OnLoad>ForeverCompletionistInitializeFlightPin(self)</OnLoad>
+        </Scripts>
+    </Button>
 </Ui>

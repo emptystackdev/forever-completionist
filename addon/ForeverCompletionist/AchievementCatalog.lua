@@ -31,6 +31,12 @@ KH.AchievementCatalog = {
 
     {"world", "loremaster", 0, 50, "INV_Misc_Book_06"},
 
+    {"world", "flights", 1, 5, "INV_Feather_02", true},
+    {"world", "flights", 15, 10, "Ability_Hunter_EagleEye", true},
+    {"world", "westFlights", 0, 20, "Ability_Mount_Wyvern_01"},
+    {"world", "eastFlights", 0, 20, "Ability_Mount_Gryphon_01"},
+    {"world", "flights", 0, 45, "Spell_Nature_FarSight", true},
+
     {"instance", "dungeons", 1, 5, "INV_Torch_Lit", true},
     {"instance", "dungeons", 10, 15, "INV_Pick_02"},
     {"instance", "dungeons", 0, 50, "INV_Misc_Key_10", true},

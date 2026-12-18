@@ -75,7 +75,7 @@ function Books.PinPosition(spot, map)
     local x, y = spot.x / 100, spot.y / 100
     if spot.map == map then return x, y end
     local zone = data.zones[spot.map]
-    if not zone or zone.continent ~= map or not (C_Map and C_Map.GetMapRectOnMap) then return end
+    if (spot.continent or (zone and zone.continent)) ~= map or not (C_Map and C_Map.GetMapRectOnMap) then return end
     local left, right, top, bottom = C_Map.GetMapRectOnMap(spot.map, map)
     if left and right and top and bottom and right > left and bottom > top then
         return left + (right - left) * x, top + (bottom - top) * y

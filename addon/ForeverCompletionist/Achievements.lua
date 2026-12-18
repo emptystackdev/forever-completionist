@@ -17,7 +17,7 @@ local combos = {
     picnic = {"recipes_10", "companions_5"},
     forever = {"quests_all", "loremaster_all", "dungeons_all", "collections_all", "cities_all", "raid_all"},
 }
-local collections = {"books", "companions", "mounts", "toys", "recipes", "tabards", "keys", "exploration", "rares"}
+local collections = {"books", "companions", "mounts", "toys", "recipes", "tabards", "keys", "exploration", "rares", "flights"}
 local shared = {companions = true, mounts = true, toys = true, tabards = true}
 for i, spec in ipairs(KH.AchievementCatalog) do
     local category, metric, threshold, points, icon, unique = unpack(spec)
@@ -165,7 +165,17 @@ function Awards.Collection(view, rows, done, total, silent)
         end
     end
     local list = {}
-    if view == "exploration" then
+    if view == "flights" then
+        local west, east = {}, {}
+        for _, row in ipairs(rows or {}) do
+            local group = row.continent == 1414 and west or east
+            local count = row.status ~= "unknown" and (row.status == "owned" and 1 or 0) or nil
+            local r = entry(row.name, count, 1, view, row)
+            group[#group + 1], list[#list + 1] = r, r
+        end
+        zoneSet("westFlights", west)
+        zoneSet("eastFlights", east)
+    elseif view == "exploration" then
         explored = {}
         for _, row in ipairs(rows or {}) do
             if row.status ~= "unknown" and row.total > 0 then

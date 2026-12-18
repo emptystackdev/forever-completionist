@@ -62,7 +62,8 @@ local function goals(frame)
                 id = entry.id or entry.book.item, name = entry.name, entry = entry, category = "item", view = collection,
                 total = known and (entry.total or 1),
                 done = known and (entry.done or ((entry.status == "owned" or entry.status == "delivered") and 1 or 0)),
-                detail = entry.rareZone and KH.Rares.SourceText(entry)
+                detail = entry.flight and KH.Flights.Label(entry)
+                    or entry.rareZone and KH.Rares.SourceText(entry)
                     or entry.exploration and KH.Explorer.SourceText(entry)
                     or entry.key and L("keys.location." .. entry.location)
                     or L((entry.recipe and "recipes.status." or entry.book and "books.status." or "pets.status.") .. entry.status),

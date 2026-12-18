@@ -196,7 +196,7 @@ local function init()
     s.expanded = s.expanded == true; s.locked = s.locked == true
     if s.view ~= "overall" and s.view ~= "quests" and s.view ~= "books"
         and s.view ~= "companions" and s.view ~= "mounts" and s.view ~= "toys" and s.view ~= "recipes"
-        and s.view ~= "tabards" and s.view ~= "keys" and s.view ~= "exploration" and s.view ~= "rares"
+        and s.view ~= "tabards" and s.view ~= "keys" and s.view ~= "exploration" and s.view ~= "rares" and s.view ~= "flights"
         and s.view ~= "dungeons" and s.view ~= "raids" then
         s.view = "zone"
     end
@@ -225,6 +225,7 @@ local function init()
     KH.RecipeBook.Start()
     KH.RecipeTooltip.Install()
     KH.DungeonKeys.Scan()
+    KH.Flights.Start()
     KH.UI.Create()
     KH.UI.RefreshMinimapButton()
     KH.LegacyExploration.Attach()
@@ -320,6 +321,7 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
     elseif command == "tabards" or command == "tabardy" then KH.UI.ShowCompact("tabards")
     elseif command == "keys" or command == "klucze" then KH.UI.ShowCompact("keys")
     elseif command == "explore" or command == "eksploracja" then KH.UI.ShowCompact("exploration")
+    elseif command == "flights" or command == "fp" or command == "loty" then KH.UI.ShowCompact("flights")
     elseif command == "rares" or command == "rare" or command == "rzadkie" then KH.UI.ShowCompact("rares")
     elseif command == "raids" or command == "raid" or command == "rajdy" then KH.UI.OpenRaids()
     elseif command == "rep" or command == "reputations" or command == "reputacje" then
@@ -391,12 +393,20 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "PLAYER_LOGOUT" then
         if started then characters.Identify() end
     elseif event == "ADDON_LOADED" then
-        if started and ... == "Blizzard_WorldMap" then KH.Books.RefreshMap()
+        if started and ... == "Blizzard_WorldMap" then KH.Books.RefreshMap(); KH.Flights.RefreshMap()
         elseif ... == "Blizzard_LegacySystem" then KH.LegacyExploration.Attach() end
     elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" or event == "NEW_RECIPE_LEARNED" or event == "SPELLS_CHANGED" then
         if started and event == "SPELLS_CHANGED" then KH.UI.RefreshRaids() end
         if started and event == "NEW_RECIPE_LEARNED" then KH.Cooking.NoteLearned(...) end
         refreshRecipes()
+    elseif event == "TAXIMAP_OPENED" then
+        if started then
+            local changed, first = KH.Flights.Scan()
+            if changed then
+                if first then alerts.Collection("flights", true) end
+                collectionChanged("flights")
+            end
+        end
     elseif event == "PARTY_KILL" then
         if started then KH.Rares.OnKill(...) end
     elseif event == "PLAYER_TARGET_CHANGED" or event == "UPDATE_MOUSEOVER_UNIT" or event == "NAME_PLATE_UNIT_ADDED" then
@@ -433,6 +443,8 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         if started then
             if characters.Identify() then KH.RecipeBook.Sync(); rosterDirty = true end
             KH.Explorer.Invalidate()
+            KH.Flights.Start()
+            KH.Flights.RefreshMap()
             KH.DungeonKeys.Scan()
             alerts.Prime()
             KH.Achievements.Reputations(true)
@@ -488,6 +500,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         if started then alerts.Play() end
         if pending then pending = false; KH.QueueRefresh() end
         KH.Books.RefreshMap()
+        KH.Flights.RefreshMap()
         KH.LegacyExploration.Attach()
     elseif event == "PLAYER_LEVEL_UP" or event == "UPDATE_FACTION" or event == "SKILL_LINES_CHANGED" then
         if event == "PLAYER_LEVEL_UP" and started then rosterDirty = true end
@@ -504,7 +517,7 @@ eventFrame:RegisterEvent("PET_JOURNAL_LIST_UPDATE")
 eventFrame:RegisterEvent("NEW_PET_ADDED")
 eventFrame:RegisterEvent("NEW_MOUNT_ADDED")
 eventFrame:RegisterEvent("TOYS_UPDATED")
-for _, event in ipairs({"PARTY_KILL", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED",
+for _, event in ipairs({"TAXIMAP_OPENED", "PARTY_KILL", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED",
     "QUEST_DATA_LOAD_RESULT", "ITEM_DATA_LOAD_RESULT", "TRANSMOG_COLLECTION_UPDATED",
     "TRANSMOG_COLLECTION_SOURCE_ADDED", "TRANSMOG_COLLECTION_SOURCE_REMOVED"}) do
     pcall(eventFrame.RegisterEvent, eventFrame, event)

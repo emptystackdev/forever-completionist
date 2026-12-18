@@ -1,5 +1,21 @@
 # Forever Completionist
 
+## 0.33.0
+
+### English
+
+- **Five new achievements.** Earn up to 100 points for unlocking your first flight point, reaching 15, finishing each continent and completing both. The full catalog now has 90 achievements worth up to 1,950 points. Confirmed earlier progress counts silently.
+- **Flight paths.** Open **Collections → Flight paths** or type `/fc fp`. Filter by continent, search by name, zone or ID, and show only missing points. The zone checklist, character sheet and **Characters** tab also show flight progress. Flight points do not change quest percentages.
+- **Connections and waypoints.** Open a flight point to see direct destinations for your faction and which ones you know. Select a destination to set a waypoint. You can turn on missing flight pins separately from book markers.
+- **Earlier discoveries.** OpenMap and Forever Dungeon Journal can supply earlier records for this character. RestedXP hints need confirmation. Open a flight master's map on each continent to update your own records without buying a flight. Unverified points stay out of the missing filter. Special druid routes and battleground transports are excluded.
+
+### Polski
+
+- **Pięć nowych osiągnięć.** Zdobądź do 100 punktów za pierwszy punkt lotów, odblokowanie 15 punktów, ukończenie każdego kontynentu i zebranie kompletu na obu. Cały katalog liczy teraz 90 osiągnięć za maksymalnie 1950 punktów. Wcześniejsze potwierdzone postępy zaliczają się bez powiadomień.
+- **Punkty lotów.** Otwórz **Kolekcje → Punkty lotów** lub wpisz `/fc loty`. Wybierz kontynent, wyszukaj nazwę, strefę lub ID i sprawdź, czego brakuje. Postęp widać też na liście strefy, karcie postaci i w zakładce **Postacie**. Punkty lotów nie zmieniają procentu ukończonych questów.
+- **Połączenia i znaczniki.** Karta punktu pokazuje bezpośrednie połączenia twojej frakcji i status każdego celu. Wybierz cel, żeby ustawić znacznik. Ikony brakujących punktów na mapie możesz włączyć niezależnie od ikon książek.
+- **Wcześniejsze odkrycia.** Addon odczytuje dostępne zapisy postaci z OpenMap i Forever Dungeon Journal. Wskazówki z RestedXP wymagają potwierdzenia. Otwórz mapę u mistrza lotów na każdym kontynencie, żeby odświeżyć własny zapis bez kupowania lotu. Filtr braków pomija niesprawdzone punkty. Specjalne loty druidów i transport na polach bitew są poza kolekcją.
+
 ## 0.32.0
 
 ### English
