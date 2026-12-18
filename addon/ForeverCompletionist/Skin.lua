@@ -113,6 +113,7 @@ end
 
 local collectionIcons = {
     rares = "Ability_Hunter_SniperShot",
+    flights = "Ability_Mount_Wyvern_01",
     exploration = "INV_Misc_Map_01",
     books = "INV_Misc_Book_09", companions = "INV_Box_PetCarrier_01", mounts = "Ability_Mount_RidingHorse",
     toys = "INV_Misc_Toy_02", recipes = "INV_Misc_Food_15", tabards = "INV_Shirt_GuildTabard_01", keys = "INV_Misc_Key_14",
@@ -120,6 +121,14 @@ local collectionIcons = {
 
 -- Resolve artwork only for a visible row. Don't scan tooltips or wait for item data.
 function Skin.CollectionIcon(view, entry)
+    if view == "flights" then
+        local zone = entry and entry.map and KH.Explorer.IconForMap(entry.map)
+        if zone then return zone end
+        local faction = entry and entry.faction or (UnitFactionGroup and UnitFactionGroup("player"))
+        if faction == "Alliance" then
+            return "Interface\\Icons\\Ability_Mount_Gryphon_01"
+        end
+    end
     if entry then
         local icon = entry.icon
         local item = entry.recipe and entry.recipe.output or entry.book and entry.book.item or entry.item

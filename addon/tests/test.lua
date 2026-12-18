@@ -768,6 +768,9 @@ assert(loadfile(ADDON_PATH.."StatisticsHistory.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Statistics.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."StatisticsPanel.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."ExplorationData.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."FlightData.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."Flights.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."FlightMap.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Explorer.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Rares.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."LegacyExploration.lua"))("ForeverCompletionist",KH)
@@ -5418,7 +5421,7 @@ test("compact frames and collection meters use Chronicle artwork with a marker o
     local ui, skin = KH.UI, KH.Skin
     local meters = {ui.bar, ui.overallBar, ui.collectionNav.bar}
     for _, tile in ipairs(ui.collectionMenu.tiles) do meters[#meters+1] = tile.bar end
-    eq(#meters, 12)
+    eq(#meters, 13)
     for _, frame in ipairs({ui.frame, ui.picker, ui.questCard, ui.textWindow}) do
         eq(frame.wood.backdrop.edgeFile, ui.chronicle.wood.backdrop.edgeFile)
     end
@@ -5442,7 +5445,7 @@ end)
 test("collection icons, both lines of text and status stay separate on every compact row", function()
     local lists = {KH.UI.bookRows}
     for _, list in pairs(KH.UI.collections) do lists[#lists+1] = list.rows end
-    eq(#lists, 9)
+    eq(#lists, 10)
     for _, rows in ipairs(lists) do
         eq(#rows, rows == KH.UI.bookRows and 13 or 12)
         for _, row in ipairs(rows) do
@@ -5935,15 +5938,15 @@ test("collection picker fits both languages, remembers a character's choice and 
         nav.scripts.OnClick()
         eq(search.focus, false)
         eq(nav.up.shown, true)
-        eq(#menu.tiles, 9)
+        eq(#menu.tiles, 10)
         local rare = bounds(menu.tiles[9],menu)
-        local soon = bounds(menu.placeholder,menu)
+        local soon = bounds(menu.tiles[10],menu)
         eq(rare.w,menu.tiles[1].width)
         eq(soon.w,rare.w);eq(soon.h,rare.h);eq(soon.y,rare.y)
         eq(soon.x,bounds(menu.tiles[2],menu).x)
-        eq(menu.placeholder.kind,"Frame")
-        eq(menu.placeholder.caption.text,locale=="plPL" and "Wkrótce" or "Coming soon")
-        assert(not menu.placeholder.scripts.OnClick and not menu.placeholder.bar)
+        eq(menu.placeholder,nil)
+        eq(menu.tiles[10].nameLabel.text,locale=="plPL" and "Punkty lotów" or "Flight paths")
+        assert(menu.tiles[10].scripts.OnClick and menu.tiles[10].bar)
         eq(menu.tiles[8].nameLabel.text, locale == "plPL" and "Eksploracja" or "Exploration")
         assert(menu.tiles[7].count.text:find("/10$", 1))
         local popup = bounds(menu, ui.frame)
@@ -6631,13 +6634,13 @@ do
             local host=ui.chronicle
             eq(host.collections.rares.total,5)
             local left = bounds(host.collections.rares,host)
-            local right = bounds(host.collectionPlaceholder,host)
+            local right = bounds(host.collections.flights,host)
             eq(left.w,host.collections.books.width)
             eq(right.x,bounds(host.collections.exploration,host).x)
             eq(right.y,left.y);eq(right.w,left.w);eq(right.h,left.h)
             assert(right.y + right.h <= host.height)
-            eq(host.collectionPlaceholder.caption.text,"Coming soon")
-            eq(host.collectionPlaceholder.kind,"Frame")
+            eq(host.collectionPlaceholder,nil)
+            assert(host.collections.flights.scripts.OnClick)
             local album=host.album
             album.tabs.collections.scripts.OnClick()
             local function openMatching(test)
@@ -6963,6 +6966,255 @@ do
         UnitGUID, UnitNameUnmodified, GetRealmName, GetRealZoneText = guid, full, realm, zone
         UnitLevel, UnitClass, UnitRace, UnitFactionGroup, time = level, class, race, side, clock
         KronikaHordySettings, KronikaAzerothPreferences = oldSettings, oldPrefs
+    end
+
+    do
+        local function withFlights(fn)
+            local om,fdj,rxp,taxi=OpenMapCharDB,ForeverDungeonJournalCharacterDB,RXPCData,C_TaxiMap
+            local num,name,kind=NumTaxiNodes,TaxiNodeName,TaxiNodeGetType
+            OpenMapCharDB,ForeverDungeonJournalCharacterDB,RXPCData,C_TaxiMap=nil,nil,nil,nil
+            NumTaxiNodes,TaxiNodeName,TaxiNodeGetType=nil,nil,nil
+            fn()
+            OpenMapCharDB,ForeverDungeonJournalCharacterDB,RXPCData,C_TaxiMap=om,fdj,rxp,taxi
+            NumTaxiNodes,TaxiNodeName,TaxiNodeGetType=num,name,kind
+        end
+
+        test("Flight history merges character records by faction, survives imports and never copies guide guesses or account discovery",function()
+            withFlights(function()
+                C_TaxiMap={GetTaxiNodesForMap=function()return {
+                    {nodeID=18,name="Bahía del Botín",isUndiscovered=false},
+                    {nodeID=19,name="Bahía del Botín",isUndiscovered=false},
+                    {nodeID=23,name="Orgrimmar, Durotar",isUndiscovered=false},
+                } end}
+                OpenMapCharDB={worldmap={flightsKnownV=2,flightsKnown={["Bahía del Botín"]=true,
+                    ["Stormwind, Elwynn"]=true,["Nighthaven, Moonglade"]=true,["Frostwolf Keep, Alterac Valley"]=true}}}
+                ForeverDungeonJournalCharacterDB={flightPointsVersion=2,
+                    flightPoints={["booty bay, stranglethorn"]=true,["the sepulcher, silverpine forest"]=true}}
+                RXPCData={flightPaths={[18]="Booty Bay, Stranglethorn",[22]="Thunder Bluff, Mulgore",[75]="Wrong"}}
+                session("enUS",function(login,state)
+                    local a=login()
+                    local history=a.settings.flightHistory
+                    local rows,c=a.Flights.List()
+                    eq(c.target,34);eq(c.owned,2);eq(c.eastern.done,2);eq(c.kalimdor.done,0)
+                    eq(history[18],"both");eq(history[19],nil);eq(history[10],"journal");eq(history[22],"guide")
+                    eq(history[23],nil);eq(history[75],nil);eq(history[63],nil);eq(history[60],nil)
+                    eq(a.settings.achievements.flights_1,0);eq(a.settings.achievements.flights_15,nil)
+                    eq(#a.Flights.List(nil,true),11)
+                    eq(a.Flights.List(nil,false,"Thunder Bluff")[1].status,"unknown")
+                    eq(#a.Flights.List(nil,false,"Hyjal"),2)
+                    eq(#a.Flights.ForMap(2482),2);eq(#a.Flights.ForMap(1428),1)
+                    eq(a.Flights.Start(),false)
+                    OpenMapCharDB,ForeverDungeonJournalCharacterDB,RXPCData=nil,nil,nil
+                    a.Flights.Start()
+                    eq(select(2,a.Flights.List()).owned,2)
+                    state.faction="Alliance"
+                    local alt=login()
+                    local other,stats=alt.Flights.List()
+                    eq(stats.owned,0);eq(stats.unknown,#other)
+                    eq(#alt.Flights.List(nil,true),0);eq(alt.settings.achievements.flights_1,nil)
+                    eq(alt.Flights.List(nil,false,"Booty Bay")[1].id,19)
+                    eq(alt.Flights.List(nil,false,"Booty Bay")[1].status,"unknown")
+                    eq(history[18],"both")
+                end)
+            end)
+        end)
+
+        test("Flight map ignores through-stops, malformed scans, mismatched continents and stale external records",function()
+            withFlights(function()
+                OpenMapCharDB={worldmap={flightsKnownV=1,flightsKnown={["Crossroads, The Barrens"]=true}}}
+                ForeverDungeonJournalCharacterDB={flightPointsVersion=2,flightPoints={["bloodvenom post, felwood"]=true}}
+                local slots={
+                    {"Orgrimmar, Durotar","CURRENT"},{"Crossroads, The Barrens","DISTANT"},
+                    {"Crossroads, The Barrens","REACHABLE"},{"Crossroads, The Barrens","DISTANT"},
+                    {"Bloodvenom Post, Felwood","DISTANT"},{"Everlook, Winterspring","UNREACHABLE"},
+                    {"Grom'gol, Stranglethorn","REACHABLE"},{"Thelsamar, Loch Modan","REACHABLE"},
+                }
+                NumTaxiNodes=function()return #slots end
+                TaxiNodeName=function(i)return slots[i][1] end
+                TaxiNodeGetType=function(i)return slots[i][2] end
+                session("plPL",function(login)
+                    local a,send=login()
+                    local h=a.settings.flightHistory
+                    eq(h[25],nil);eq(h[48],"journal")
+                    send("TAXIMAP_OPENED");drain()
+                    eq(h[25],"live");eq(h[48],"distant");eq(h[53],nil);eq(h[20],nil);eq(h[23],"live")
+                    eq(select(2,a.Flights.List()).owned,2)
+                    eq(a.Flights.Scan(),false)
+                    a.Flights.Start();eq(h[48],"distant")
+                    assert(ForeverDungeonJournalCharacterDB.flightPoints["bloodvenom post, felwood"])
+                    slots={{"Gadgetzan, Tanaris","REACHABLE"}}
+                    send("TAXIMAP_OPENED");drain();eq(h[40],nil)
+                    NumTaxiNodes=function()error("not available")end
+                    send("TAXIMAP_OPENED");drain();eq(h[23],"live")
+                end)
+            end)
+        end)
+
+        test("Missing flight pins are optional, local to the current map and update without changing book pins",function()
+            withFlights(function()
+                OpenMapCharDB={worldmap={flightsKnownV=2,flightsKnown={["Undercity, Tirisfal"]=true}}}
+                C_TaxiMap={GetTaxiNodesForMap=function(map)
+                    return map==1428 and {{nodeID=70,position={x=.56,y=.25}}} or {}
+                end}
+                session("enUS",function(login)
+                    local a,send=login()
+                    local oldMap,mixin,canvas,create=WorldMapFrame,MapCanvasPinMixin,MapCanvasDataProviderMixin,CreateFromMixins
+                    local pins,provider,zone={},nil,1428
+                    WorldMapFrame={
+                        IsShown=function()return true end,
+                        GetMapID=function()return zone end,
+                        AddDataProvider=function(_,v)provider=v end,
+                        RemoveAllPinsByTemplate=function(_,id)
+                            eq(id,"ForeverCompletionistFlightPinTemplate")
+                            pins={}
+                        end,
+                        AcquirePin=function(_,id,row,x,y)
+                            eq(id,"ForeverCompletionistFlightPinTemplate")
+                            pins[#pins+1]={id=row.id,x=x,y=y}
+                        end,
+                    }
+                    MapCanvasPinMixin={}
+                    MapCanvasDataProviderMixin={GetMap=function()return WorldMapFrame end}
+                    CreateFromMixins=function(v)return {GetMap=v.GetMap}end
+                    local list=a.UI.collections.flights
+                    local toggle=list.pins.captionButton
+                    a.Flights.RefreshMap();eq(provider,nil)
+                    toggle.scripts.OnClick(toggle)
+                    assert(a.settings.flightPins and provider)
+                    eq(#pins,1);eq(pins[1].id,70);eq(pins[1].x,.56);eq(pins[1].y,.25)
+                    zone=1446;provider:OnMapChanged();eq(#pins,0)
+                    zone=1428;provider:OnMapChanged();eq(#pins,1)
+                    NumTaxiNodes=function()return 1 end
+                    TaxiNodeName=function()return "Flame Crest, Burning Steppes" end
+                    TaxiNodeGetType=function()return "CURRENT" end
+                    send("TAXIMAP_OPENED");drain()
+                    eq(#pins,0)
+                    toggle.scripts.OnClick(toggle);eq(a.settings.flightPins,false)
+                    WorldMapFrame,MapCanvasPinMixin,MapCanvasDataProviderMixin,CreateFromMixins=oldMap,mixin,canvas,create
+                end)
+            end)
+        end)
+
+        test("Shared flight hubs show only direct connections for the current character's faction",function()
+            withFlights(function()
+                session("enUS",function(login,state)
+                    for _,side in ipairs({"Horde","Alliance"}) do
+                        state.faction=side
+                        local a=login()
+                        local flights=a.Flights
+                        local all,counts=flights.List()
+                        eq(counts.unknown,#all)
+                        for _,row in ipairs(all) do
+                            local seen={}
+                            local connections=flights.Connections(row.id)
+                            assert(#connections>0,row.name)
+                            for _,dest in ipairs(connections) do
+                                eq(dest.continent,row.continent)
+                                assert(not seen[dest.id] and row.id~=dest.id)
+                                seen[dest.id]=true
+                                eq(dest.status,"unknown")
+                            end
+                        end
+                        local links=flights.Connections(79)
+                        eq(#links,2)
+                        local ids={[links[1].id]=true,[links[2].id]=true}
+                        assert(ids[side=="Horde" and 40 or 39] and ids[side=="Horde" and 72 or 73])
+                        eq(#flights.Connections(side=="Horde" and 2 or 23),0)
+                        eq(#flights.Connections(559),1);eq(flights.Connections(559)[1].id,3242)
+                        eq(#flights.List(nil,true),0)
+                    end
+                end)
+            end)
+        end)
+
+        test("Flight waypoint fallback projects the catalog onto the right zone and rejects the wrong world",function()
+            withFlights(function()
+                session("plPL",function(login)
+                    local a=login()
+                    local oldPos,oldVector=C_Map.GetWorldPosFromMapPos,CreateVector2D
+                    CreateVector2D=function(x,y)return {GetXY=function()return x,y end}end
+                    C_Map.GetWorldPosFromMapPos=function(map,pos)
+                        local x,y=pos:GetXY()
+                        return map==1428 and 0 or 1,CreateVector2D(-7000-2000*y,-1000-2500*x)
+                    end
+                    local p=a.Flights.Point(70)
+                    eq(p.map,1428);assert(math.abs(p.x-47.5)<.001 and math.abs(p.y-25.2)<.001)
+                    eq(a.Flights.Point(75),nil)
+                    eq(a.Flights.Point(71),nil)
+                    C_Map.GetWorldPosFromMapPos,CreateVector2D=oldPos,oldVector
+                end)
+            end)
+        end)
+
+        test("32 known Horde flights unlock only the correct continent and open the two remaining points in both languages",function()
+            withFlights(function()
+                local names={}
+                for id,node in pairs(KH.FlightData) do
+                    if node[4]~=1 and id~=70 and id~=75 then names[node[1]]=true end
+                end
+                OpenMapCharDB={worldmap={flightsKnownV=2,flightsKnown=names}}
+                C_TaxiMap={GetTaxiNodesForMap=function(map)
+                    if map==1428 then return {{nodeID=70,position={x=.56,y=.25},isUndiscovered=false}} end
+                    return {}
+                end}
+                for _,lang in ipairs({"plPL","enUS"}) do
+                    session(lang,function(login)
+                        local a,send=login()
+                        local ui,f=a.UI,a.Flights
+                        local rows,c=f.List(nil,true)
+                        eq(c.owned,32);eq(c.kalimdor.done,21);eq(c.kalimdor.total,21);eq(c.eastern.done,11);eq(c.eastern.total,13)
+                        eq(#rows,2);eq(rows[1].id,70);eq(rows[2].id,75)
+                        local ids=a.settings.achievements
+                        eq(ids.westFlights_all,0);eq(ids.flights_15,0);eq(ids.eastFlights_all,nil);eq(ids.flights_all,nil)
+                        local east=a.Achievements.Read().byID.eastFlights_all
+                        eq(#east.details,13);eq(east.done,11);eq(east.total,13)
+                        SlashCmdList.FOREVERCOMPLETIONIST(lang=="plPL" and "loty" or "fp")
+                        local list=ui.collections.flights
+                        eq(a.settings.view,"flights");eq(list.rows[1].entry.id,70)
+                        eq(#list.scopeTabs,3)
+                        list.scopeTabs[2].scripts.OnClick()
+                        eq(list.rows[1].entry.continent,1414)
+                        list.missing.captionButton.scripts.OnClick()
+                        eq(list.rows[1].entry,nil);assert(list.empty:IsShown())
+                        list.scopeTabs[3].scripts.OnClick()
+                        eq(list.rows[1].entry.id,70);eq(list.rows[2].entry.id,75);eq(list.rows[3].entry,nil)
+                        assert(KronikaAzerothPreferences.collectionAccountWide)
+                        list.rows[2].scripts.OnClick(list.rows[2])
+                        local card=ui.questCard
+                        local links=f.Connections(75)
+                        eq(#links,2);eq(links[1].id,21);eq(links[1].status,"owned")
+                        eq(links[2].id,70);eq(links[2].status,"missing")
+                        eq(card.collection.entry.id,75)
+                        assert(card.copyText:find("Kargath",1,true))
+                        card.actions[f.Point(75) and 3 or 2].action()
+                        eq(card.collection.entry.id,70)
+                        card.previous();eq(card.collection.entry.id,75)
+                        card:Hide()
+                        local selected
+                        a.Compendium.OpenMap=function(points)selected=points[1];return true end
+                        list.rows[1].scripts.OnClick(list.rows[1])
+                        ui.questCard.actions[1].action()
+                        eq(selected.map,1428);assert(math.abs(selected.x-56)<.001);eq(selected.y,25)
+                        ui.questCard:Hide()
+                        ui.OpenChronicle();local tile=ui.chronicle.collections.flights
+                        eq(tile.done,32);eq(tile.total,34)
+                        local slots={"Booty Bay, Stranglethorn","Thorium Point, Searing Gorge","Flame Crest, Burning Steppes"}
+                        NumTaxiNodes=function()return #slots end
+                        TaxiNodeName=function(i)return slots[i] end
+                        TaxiNodeGetType=function(i)return i==1 and "CURRENT" or "REACHABLE" end
+                        send("TAXIMAP_OPENED");drain()
+                        eq(tile.done,34);eq(#f.List(nil,true),0)
+                        eq(f.Connections(75)[1].status,"owned");eq(f.Connections(75)[2].status,"owned")
+                        local roster=KronikaAzerothPreferences.characters[UnitGUID("player")]
+                        eq(roster.collections.flights.done,34);eq(roster.collections.flights.total,34)
+                        assert(ids.eastFlights_all>0 and ids.flights_all>0)
+                        local score=a.Achievements.Read().points
+                        send("TAXIMAP_OPENED");drain()
+                        eq(a.Achievements.Read().points,score)
+                    end)
+                end
+            end)
+        end)
     end
 
     local function statsSession(language, run)
@@ -7937,8 +8189,8 @@ do
             assert(b.Active(164) and b.Active(186) and b.Active(185))
             eq(b.Active(171),false)
             local score=a.Achievements.Read()
-            eq(score.total,84);eq(score.maximum,1825)
-            eq(score.byID.collections_all.total,9)
+            eq(score.total,89);eq(score.maximum,1925)
+            eq(score.byID.collections_all.total,10)
             assert(score.byID.recipes_all and score.byID.chef_all and score.byID.picnic_all)
             eq(score.byID.workshop_2,nil)
             eq(#score.byID.trade_25.details,1);eq(score.byID.trade_25.details[1].item,164)
@@ -7964,10 +8216,10 @@ do
             GetProfessions=function() return nil,2943,nil,2942 end
             send("SKILL_LINES_CHANGED");drain()
             score=a.Achievements.Read()
-            eq(score.total,74);eq(score.maximum,1615)
+            eq(score.total,79);eq(score.maximum,1715)
             eq(score.byID.trade_25.details[1].item,129)
             eq(score.byID.trade_75,nil)
-            eq(score.byID.collections_all.total,8)
+            eq(score.byID.collections_all.total,9)
             eq(score.byID.recipes_all,nil);eq(score.byID.chef_all,nil);eq(score.byID.picnic_all,nil)
             GetProfessions=native
         end)
@@ -8027,6 +8279,7 @@ do
                 for _,view in ipairs({"mounts","companions","toys","tabards","books","keys"}) do
                     a.Achievements.Collection(view,{},1,1,true)
                 end
+                a.Achievements.Collection("flights",{{name="FP",status="owned",continent=1414}},1,1,true)
                 a.Achievements.Collection("exploration",{{status="owned",map=14,name="Test",done=1,total=1}},1,1,true)
                 a.Achievements.Collection("rares",{{id=14,name="Test",total=1,mobs={{status="kill"}}}},1,1,true)
             end
@@ -8036,23 +8289,23 @@ do
             send("SKILL_LINES_CHANGED");drain()
             complete()
             local score=a.Achievements.Read()
-            eq(score.total,73);eq(score.maximum,1610)
-            eq(score.byID.collections_all.done,8);eq(score.byID.collections_all.total,8)
+            eq(score.total,78);eq(score.maximum,1710)
+            eq(score.byID.collections_all.done,9);eq(score.byID.collections_all.total,9)
             eq(score.byID.collections_all.earned,0)
-            eq(#score.byID.collections_all.details,8)
+            eq(#score.byID.collections_all.details,9)
             eq(score.byID.trade_25,nil);eq(score.byID.workshop_2,nil)
             eq(select(2,a.UI.CollectionSnapshot("recipes")),nil)
             GetProfessions=native
         end)
     end)
 
-    test("Achievement catalog has 85 stable medals, unique icons, translations and three secrets", function()
+    test("Achievement catalog has 90 stable medals, unique icons, translations and three secrets", function()
         local before = KH.Locale.Current()
         for _, lang in ipairs({"enUS", "plPL"}) do
             KH.Locale.Set(lang)
             local _, model = medalModel()
             local book = model.Read()
-            eq(book.total,85);eq(book.maximum,1850);eq(book.points,0)
+            eq(book.total,90);eq(book.maximum,1950);eq(book.points,0)
             local ids, icons, hidden = {}, {}, 0
             for i, row in ipairs(book.rows) do
                 local spec = KH.AchievementCatalog[i]
@@ -8223,7 +8476,7 @@ do
         end
     end)
 
-    test("All 85 medals and 1850 points are reachable without making The Forever Completionist depend on secrets",function()
+    test("All 90 medals and 1950 points are reachable without making The Forever Completionist depend on secrets",function()
         session("enUS",function(_,state)
             local a,m,ids,notices=medalModel()
             local s = {loaded=true,done=2399,total=2400,unknown=0,zones={},rows={},raidFlags={[6602]=true,[97252]=true}}
@@ -8257,18 +8510,21 @@ do
             for _,key in ipairs({"books","recipes","keys"}) do m.Collection(key,{},130,130,true) end
             m.Collection("rares",rare,100,100,true)
             m.Collection("exploration",exp,300,300,true)
+            local flights={}
+            for i=1,34 do flights[i]={status="owned",name="Flight "..i,continent=i<=21 and 1414 or 1415} end
+            m.Collection("flights",flights,34,34,true)
             m.Professions({order={164,197}, Active=function()return true end, Name=tostring, Count=function()return 270,450,450 end},true)
             eq(#notices,0);eq(ids.perfect_1,0);eq(ids.perfect_10,nil)
             eq(ids.forever_all,nil);eq(ids.home_1,nil)
             s.zones[1].done=10;s.done=2400
             m.TurnIn(1);m.Quests(s)
             local full=m.Read()
-            eq(full.earned,85);eq(full.points,1850);eq(#notices,1)
+            eq(full.earned,90);eq(full.points,1950);eq(#notices,1)
             for _, row in ipairs(full.rows) do assert(row.earned and row.ratio==1,row.id) end
             ids.forever_all,ids.home_1=nil,nil
             local other,b=medalModel()
             other.settings.achievements=ids
-            b.History();eq(b.Read().earned,84);eq(ids.forever_all,0)
+            b.History();eq(b.Read().earned,89);eq(ids.forever_all,0)
             UnitRace=race
         end)
     end)
@@ -8453,6 +8709,7 @@ do
             local first = login()
             first.Characters.Quests({loaded=true,done=11,total=100,zones={}})
             first.Characters.Collection("keys",2,10)
+            first.Characters.Collection("flights",32,34)
             local old = prefs.characters[state.guid]
             state.guid="Player-12-007";state.realm="Realm B";state.faction="Alliance"
             local addon = login()
@@ -8463,6 +8720,7 @@ do
             local p=f.roster
             assert(p:IsVisible() and not f.progressHeader:IsVisible() and not f.album:IsVisible())
             eq(p.selected,state.guid);eq(p.heading.text,"Postacie (2)")
+            eq(p.counters.flights.count.text,"—");assert(p.counters.flights.icon.texture:find("Gryphon"))
             eq(p.realm.text,"Realm B")
             local live=addon.UI.overallSummary
             p.rows[2].scripts.OnClick(p.rows[2]);eq(p.percent.text,"11%");eq(p.realm.text,"Realm A")
@@ -8470,6 +8728,8 @@ do
             addon.Characters.Quests({loaded=true,done=99,total=100,zones={}})
             addon.Characters.Render(p)
             eq(p.percent.text,"11%");eq(p.counters.keys.count.text,"2 / 10")
+            eq(p.counters.flights.count.text,"32 / 34");assert(p.counters.flights.icon.texture:find("Wyvern"))
+            eq(active.collections.flights,nil)
             eq(active.collections.keys.done,5);eq(active.quests.done,99)
             eq(addon.UI.overallSummary,live);eq(addon.settings.visible,false)
             f.viewTabs.character.scripts.OnClick()
@@ -8513,6 +8773,8 @@ do
                 assert(last.y+last.h<pager.y and pager.y+pager.h<f.height-40)
                 local bar,count=bounds(p.counters.keys.bar,f),bounds(p.counters.keys.count,f)
                 assert(bar.x+bar.w<count.x and count.x+count.w<=884)
+                local keys,flights=bounds(p.counters.keys.icon,f),bounds(p.counters.flights.icon,f)
+                assert(keys.y+keys.h<flights.y and flights.y+flights.h<bounds(p.updated,f).y)
                 f:Hide()
             end)
         end

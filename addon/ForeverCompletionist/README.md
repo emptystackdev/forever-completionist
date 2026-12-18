@@ -2,11 +2,11 @@
 
 Brakuje Ci jednego questa do 100% strefy? Otwórz Kronikę, znajdź brakujące zadanie i sprawdź, gdzie je zacząć. Porównuj postępy swoich postaci, uzupełniaj kolekcje i zdobywaj osiągnięcia.
 
-Wersja 0.32.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja 0.33.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
 
 Wpisz `/fc kronika`, żeby otworzyć Kronikę. Zakładka **Osiągnięcia** ma też własny skrót `/fc ach`. Poza walką możesz również użyć `/fc osiagniecia`.
 
-Katalog zawiera **85 osiągnięć za łącznie 1850 punktów** w ośmiu kategoriach. Limit postaci zależy od znanych profesji. Odznaki za porzuconą profesję zostają w zapisie. Wrócą do wyniku, gdy postać znów spełni warunki dostępu. Na początku zobaczysz odznaki, do których niewiele brakuje, i ostatnio zdobyte. Otwórz odznakę, żeby sprawdzić warunki. Kliknij nieukończoną strefę, aby przejść do listy brakujących questów.
+Katalog zawiera **90 osiągnięć za łącznie 1950 punktów** w ośmiu kategoriach. Limit postaci zależy od znanych profesji. Odznaki za porzuconą profesję zostają w zapisie. Wrócą do wyniku, gdy postać znów spełni warunki dostępu. Na początku zobaczysz odznaki, do których niewiele brakuje, i ostatnio zdobyte. Otwórz odznakę, żeby sprawdzić warunki. Kliknij nieukończoną strefę, aby przejść do listy brakujących questów.
 
 Addon po cichu zalicza potwierdzone wcześniejsze postępy. Datę zapisuje tylko przy nowych osiągnięciach. Kolekcje uwzględniają frakcję postaci i pomijają oferty sklepu. W łowach liczą się zabicia potwierdzone dla tej postaci przez addon lub dziennik. Przy włączonych powiadomieniach sprawdź baner poleceniem `/fc preview ach`. Podgląd nie przyznaje punktów.
 
@@ -42,6 +42,10 @@ W zakładce **Kolekcje** kliknij nazwę bieżącej kolekcji i wybierz kafelek. A
 
 W **Ustawieniach → Ikony książek na mapie** wybierz **Wszystkie** (domyślnie), **Brakujące** lub **Ukryte**. Wybór dotyczy mapy i minimapy tej postaci. Lista książek ma własne filtry.
 
+**Kolekcje → Punkty lotów** (`/fc fp` lub `/fc loty`) pokazują postęp na obu kontynentach. Wybierz kontynent i otwórz kartę punktu, żeby zobaczyć bezpośrednie połączenia swojej frakcji. Kliknij cel, żeby sprawdzić jego status i ustawić znacznik. Możesz też wyświetlić na mapie brakujące punkty.
+
+Otwórz mapę u mistrza lotów na każdym kontynencie, żeby sprawdzić znane trasy bez kupowania lotu. Dodatek uwzględnia też zapisy postaci z OpenMap i Forever Dungeon Journal. Sam wpis w RestedXP wymaga potwierdzenia. Punkty niesprawdzone, transport na polach bitew i specjalne loty druidów nie pojawiają się wśród braków. W zakładce **Postacie** porównasz liczniki po zalogowaniu się na każdą postać.
+
 **Kolekcje → Rzadkie moby** (`/fc rares` lub `/fc rzadkie`) pokazuje postęp postaci w każdej strefie. Wyszukaj strefę, nazwę lub ID. Kliknij moba, aby zobaczyć jego model i sprawdzić, gdzie go szukać. Questie dostarcza listę i przybliżone pozycje, więc zasięg katalogu zależy od wersji jego bazy.
 
 Do postępu liczą się zabójstwa zaliczone Tobie lub Twojej grupie, potwierdzone wpisy tej postaci w Forever Dungeon Journal i Twoje ręczne potwierdzenia. Możesz cofnąć ręczne oznaczenie. Niebieski wpis pochodzi ze wspólnego licznika RareScannera, żółty oznacza spotkanie z żywym mobem. Oba pozostają na liście braków. Historia sprzed instalacji może być niepełna. Oba dodatkowe addony są opcjonalne.
@@ -70,7 +74,7 @@ The additional profession catalog uses **SkillUp Forever 1.23.3** recipe and tra
 
 ## Install and open
 
-Open **Chronicle → Achievements** or type `/fc ach` outside combat. The catalog contains **85 achievements worth 1,850 points** across eight categories. Your maximum depends on your current professions. Earned medals stay saved when you switch professions and count again when eligible. The overview highlights medals within reach and recent unlocks. Open a medal to check its requirements. Select an unfinished zone to see the quests you still need.
+Open **Chronicle → Achievements** or type `/fc ach` outside combat. The catalog contains **90 achievements worth 1,950 points** across eight categories. Your maximum depends on your current professions. Earned medals stay saved when you switch professions and count again when eligible. The overview highlights medals within reach and recent unlocks. Open a medal to check its requirements. Select an unfinished zone to see the quests you still need.
 
 The addon credits confirmed earlier progress quietly. Only newly witnessed unlocks get a date. Collection goals exclude shop offers and follow your faction. Rare hunting counts kills recorded for this character by Forever Completionist or the journal. Type `/fc preview ach` with alerts enabled to try the banner without earning points.
 
@@ -100,6 +104,10 @@ Use **`/fc rep`** or choose **Reputations** in **Chronicle → Progress**. Each 
 Select **What’s left? → Zone quests** to see the quests still needed in the selected zone and their requirements. Quest availability and locations come from Questie.
 
 Use **`/fc here`** for the selected zone’s checklist and **`/fc explore`** to find missing places. Click a collection name to switch collections. Your character remembers the last one opened. Use **`/fc preview`** outside combat to test completion alerts. The alert and sound switches are in Settings.
+
+Open **Collections → Flight paths** with **`/fc fp`**. Choose a continent and open a flight point to see direct connections for your faction. Select a destination for its card and waypoint. You can also enable missing flight pins on the map.
+
+Open a flight map on each continent to check routes and store them for this character. OpenMap and Forever Dungeon Journal can supply earlier records. RestedXP hints alone need confirmation. Log in to each character to compare flight counts under **Characters**.
 
 Open **Collections → Rares** with **`/fc rares`**. Search by zone, name or NPC ID. Select a rare to preview its model and check possible locations. Coverage and coordinates depend on your Questie database.
 

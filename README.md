@@ -12,7 +12,7 @@ This shaman has finished **9 of 10 zones** for **Well Travelled**. Durotar is at
 
 ![Well Travelled showing one quest left in Durotar and one in Desolace](docs/images/achievement-requirements.png)
 
-The full catalog has **85 achievements across eight categories**, including three secrets, worth up to **1,850 points**. Your goals reflect the professions you know. The addon credits confirmed past progress when you first log in and celebrates new achievements as you earn them.
+The full catalog has **90 achievements across eight categories**, including three secrets, worth up to **1,950 points**. Your goals reflect the professions you know. The addon credits confirmed past progress when you first log in and celebrates new achievements as you earn them.
 
 ![Well Travelled achievement banner awarding 15 points](docs/images/achievement-banner.png)
 
@@ -29,7 +29,7 @@ Install **Questie** and **QuestieDB** for WoW: Forever. Left-click the minimap b
 
 **What counts for achievements?** Collection goals follow your faction and exclude shop offers. Rare kills need confirmation for this character from Forever Completionist or Forever Dungeon Journal. Sightings and manual marks don’t award points.
 
-## New in 0.32.0 • Profession recipes
+## Profession recipes
 
 **Before you buy a recipe**, hover over it. The **FC** line tells you whether this character knows it. Hold **Shift** to see which alts have learned it.
 
@@ -37,7 +37,7 @@ Open **Chronicle → Progress → Professions** or type `/fc professions` to bro
 
 Open your profession window once on each character to check known recipes. Search by ingredient, name or ID. In the compact window, choose **In this zone** for local sources and map pins where available.
 
-New recipes update automatically. You can turn recipe tooltips off in settings. Five new achievements reward learning recipes in one or two professions. Cooking keeps its own collection and medals.
+New recipes update automatically. You can turn recipe tooltips off in settings. Five achievements reward learning recipes in one or two professions. Cooking keeps its own collection and medals.
 
 ## Quest statistics
 
@@ -61,7 +61,7 @@ Open **Chronicle → Characters** or type `/fc alts` outside combat. Sort by lev
 
 ![The Characters tab shows ten characters and a level 57 shaman with one quest left in both Durotar and Desolace](docs/images/characters.png)
 
-In this preview, Ireneusz has one quest left in **Durotar** and one in **Desolace**. The collection counters below track exploration, rare kills, books, cooking recipes and dungeon keys for the selected character. The preview uses saved progress with sample names for the alts.
+In this preview, Ireneusz has one quest left in **Durotar** and one in **Desolace**. The collection counters track exploration, rare kills, books, cooking recipes, dungeon keys and flight points for the selected character. Log in to each character to update their counters. The preview uses sample progress and names for the alts.
 
 Log in to each character once after updating and wait for the quest counter to load. The addon keeps the last confirmed totals locally. Each card shows when the quest totals were last checked. Browsing an alt leaves the current character’s quests and waypoints untouched.
 
@@ -126,7 +126,7 @@ Open **What’s left?** with **`/fc here`**. In the example below, the player ha
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.32.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.33.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Upgrading from the old addon folder? See [moving or resetting settings](addon/ForeverCompletionist/README.md#moving-or-resetting-settings).
 
@@ -154,7 +154,7 @@ Open **Zone** and click the zone name. Search by name or area ID, compare comple
 
 ![Preview of the Felwood quest list and the zone picker with Felwood selected](docs/images/compact-zone.png)
 
-The **Progress** tab marks the next 5% milestone. In **Collections**, click the current collection name to see all nine collections and their progress. Pick a tile to switch lists. Each character remembers the last collection you opened. Recipes show the finished food.
+The **Progress** tab marks the next 5% milestone. In **Collections**, click the current collection name to see all ten collections and their progress. Pick a tile to switch lists. Each character remembers the last collection you opened. Recipes show the finished food.
 
 [Compare zone progress](docs/images/compact-progress.png) · [Browse companion pets](docs/images/companion-pets.png) · [Find a cooking recipe](docs/images/cooking-list.png)
 
@@ -194,6 +194,8 @@ Open an **Explore** challenge in the game's Legacy panel. Click the pin beside a
 
 Coordinates are adapted from [OpenMap](https://github.com/openmap-world/openmap) and matched against Forever's exploration criteria from the [client tables](https://wago.tools/db2/Criteria?build=1.60.1.71309). The addon includes the [OpenMap MIT notice](addon/ForeverCompletionist/Licenses/OpenMap-MIT.txt). To update the data, run `python addon/build_exploration.py PATH_TO_OPENMAP_EXPLORE_LUA PATH_TO_DB2_CSVS`.
 
+The flight catalog uses OpenMap's Forever nodes and direct routes. Regenerate it with `python addon/build_flights.py PATH_TO_OPENMAP/Data/Forever/FlightData.lua`. Character progress comes from flight master visits and optional character records.
+
 ## Library books
 
 Open **Collections → Books** or **`/fc books`** for the Forever library catalog. Search by title or item ID and filter the results to missing books or your current zone. Book cards show pickup spots, specific directions where available, and the turn-in for your faction. The list reads completed book quests and items currently in your bags or bank. Under **Settings → Book icons on the map**, choose **All** (default), **Missing** or **Hidden**. Minimap icons appear when you are close to a book and follow the current zoom and rotation. Clicking an icon opens the book card. TomTom is optional. The disputed Feralas location is labelled on its card.
@@ -205,6 +207,12 @@ The catalog adapts location data from [Librarian Books Forever](https://www.curs
 **My faction** shows shared entries and sources accessible to the current faction and class. **Whole account** includes both factions and other classes. The selected scope applies to the Pets, Mounts and Toys lists and their progress bars. Each collectible counts once within that scope. Cards display faction, account ownership and any known riding requirements separately.
 
 A faction-specific pet quest is assigned to its documented faction. Pets with a tradable teaching item stay available in both views, even if a vendor or quest giver serves only one side. [Forever companion sources](https://www.wowhead.com/forever/guide/lotr-a-collectors-guide-to-wow-forever-34946)
+
+## Flight paths
+
+Open **Collections → Flight paths** or type **`/fc fp`**. Filter by continent, search for a location or show missing points on the map. A flight master's card lists direct connections for your faction and shows which destinations you have unlocked. Select a destination to open its card and set a waypoint.
+
+The addon reads available character records from OpenMap and Forever Dungeon Journal. RestedXP alone is a hint. To check a continent, open the map at a flight master there. No flight is needed. The addon remembers confirmed stops per character. Unchecked points stay out of the missing filter. Special druid routes and battleground transports are outside this collection.
 
 ## Companion pets
 

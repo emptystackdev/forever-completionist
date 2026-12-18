@@ -100,6 +100,7 @@ end
 -- Use the selected zone even when the player is elsewhere. Only count sources
 -- that we can actually locate. Never change the quest progress denominator.
 local sources = {
+    {"flights", "flights.tab", KH.Flights},
     {"books", "books.title"}, {"recipes", "recipes.cooking", KH.Cooking},
     {"companions", "pets.tab", KH.Companions, "showPaidCompanions"},
     {"mounts", "mounts.tab", KH.Mounts, "showPaidMounts"},
@@ -112,7 +113,9 @@ function Explorer.LocalGroups(area)
     for _, spec in ipairs(sources) do
         local view, title, provider, paid = unpack(spec)
         local entries
-        if view == "books" then
+        if view == "flights" and map then
+            entries = provider.ForMap(map)
+        elseif view == "books" then
             entries = map and KH.Books.List("zone", map) or {}
         elseif view == "recipes" then
             local prof = KH.RecipeBook.Selected()
@@ -122,7 +125,7 @@ function Explorer.LocalGroups(area)
         end
         local group = {view = view, title = view == "recipes" and KH.RecipeBook.Name(KH.RecipeBook.Selected()) or L(title), done = 0, total = 0, unknown = 0, rows = {}}
         for _, entry in ipairs(entries or {}) do
-            if entry.book or entry.recipe or (entry.point and entry.point.map == map) then
+            if entry.flight or entry.book or entry.recipe or (entry.point and entry.point.map == map) then
                 group.total = group.total + 1
                 if entry.status == "owned" or entry.status == "delivered" then
                     group.done = group.done + 1

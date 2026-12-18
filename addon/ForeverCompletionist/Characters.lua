@@ -7,7 +7,7 @@ KH.Characters = Characters
 local current
 local personal = {
     {"exploration", "explore.title"}, {"rares", "rares.tab"}, {"books", "books.title"},
-    {"recipes", "recipes.cooking"}, {"keys", "keys.tab"},
+    {"recipes", "recipes.cooking"}, {"keys", "keys.tab"}, {"flights", "flights.tab"},
 }
 local tracked = {}
 for _, spec in ipairs(personal) do tracked[spec[1]] = true end
@@ -172,6 +172,7 @@ local function drawDetails(p, entry)
     p.empty:SetShown(not valid(near[1]))
     p.empty:SetText(q and L("characters.noZones") or L("characters.noData"))
     local counts = type(entry.collections) == "table" and entry.collections or {}
+    p.counters.flights.icon:SetTexture(Skin.CollectionIcon("flights", entry))
     for key, row in pairs(p.counters) do meter(row, counts[key]) end
     p.updated:SetText(q and type(q.updated) == "number" and date
         and L("characters.updated", date("%Y-%m-%d  %H:%M", q.updated)) or "")
@@ -319,13 +320,13 @@ function Characters.Create(frame, text, button)
     text(panel, gold, 16, -268, w, 16):SetText(L("characters.collections"))
     p.counters = {}
     for i, spec in ipairs(personal) do
-        local y = -294 - (i - 1) * 32
-        local icon = Skin.FramedIcon(panel, 15, y, 31)
+        local y = -292 - (i - 1) * 27
+        local icon = Skin.FramedIcon(panel, 16, y, 26)
         icon:SetTexture(Skin.CollectionIcon(spec[1]))
         icon:SetTexCoord(.07, .93, .07, .93)
-        text(panel, light, 54, y - 7, 130, 13):SetText(L(spec[2]))
-        p.counters[spec[1]] = {count = right(panel, light, RIGHT - 105, y - 7, 89, 13),
-            bar = Skin.SmallMeter(panel, 191, y - 12, RIGHT - 302, 7)}
+        text(panel, light, 52, y - 6, 132, 13):SetText(L(spec[2]))
+        p.counters[spec[1]] = {icon = icon, count = right(panel, light, RIGHT - 105, y - 6, 89, 13),
+            bar = Skin.SmallMeter(panel, 191, y - 10, RIGHT - 302, 7)}
     end
     Skin.Divider(panel, 16, -463, w)
     p.updated = text(panel, muted, 16, -477, w, 12)
