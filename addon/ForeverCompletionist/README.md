@@ -2,7 +2,7 @@
 
 Brakuje Ci jednego questa do 100% strefy? Otwórz Kronikę, znajdź brakujące zadanie i sprawdź, gdzie je zacząć. Porównuj postępy swoich postaci, uzupełniaj kolekcje i zdobywaj osiągnięcia.
 
-Wersja 0.34.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja 0.34.1. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
 
 Wpisz `/fc kronika`, żeby otworzyć Kronikę. Zakładka **Osiągnięcia** ma też własny skrót `/fc ach`. Poza walką możesz również użyć `/fc osiagniecia`.
 
@@ -119,7 +119,7 @@ Use **`/fc rep`** or choose **Reputations** in **Chronicle → Progress**. Each 
 1. Install the **WoW: Forever** editions of **Questie** and **QuestieDB**.
 2. Extract the `ForeverCompletionist` folder into `World of Warcraft\_forever_\Interface\AddOns` and enable the addons at character selection.
 3. Left-click the minimap book to open the Chronicle, or right-click it for the compact window. Drag the book around the rim or hide it in **Settings**.
-4. Use `/fc` to open the addon. Select **English** or **Polski** on first launch. Use the **Settings** gear or `/fc language` to change it later. The same selection applies to every character.
+4. Use `/fc` to open the addon. Select **English** or **Polski** on first launch. Closing the prompt keeps the displayed language. Use the **Settings** gear or `/fc language` to change it later. The same selection applies to every character.
 
 Select **What’s left? → Zone quests** to see the quests still needed in the selected zone and their requirements. Quest availability and locations come from Questie.
 

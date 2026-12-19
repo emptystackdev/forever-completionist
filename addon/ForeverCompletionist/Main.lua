@@ -181,16 +181,17 @@ end
 
 local function init()
     if started then return end
-    local upgrading = type(KronikaHordySettings) == "table"
+    local hasCharacterSettings = type(KronikaHordySettings) == "table"
     local prefs = type(KronikaAzerothPreferences) == "table" and KronikaAzerothPreferences or {}
     KronikaAzerothPreferences = prefs
-    local firstRun = not KH.Locale.Set(prefs.locale)
-    if firstRun then
-        local locale = upgrading and "plPL" or (GetLocale and GetLocale() or "enUS")
-        if not KH.Locale.Set(locale) then KH.Locale.Set("enUS") end
-        if upgrading then prefs.locale = "plPL" end
+    local hasLanguage = KH.Locale.Set(prefs.locale)
+    if not hasLanguage then
+        -- Character settings also exist after dismissing the first-run picker.
+        -- Save the displayed language even if the player skips the prompt.
+        if not KH.Locale.Set(GetLocale and GetLocale()) then KH.Locale.Set("enUS") end
+        prefs.locale = KH.Locale.Current()
     end
-    local s = type(KronikaHordySettings) == "table" and KronikaHordySettings or {}
+    local s = hasCharacterSettings and KronikaHordySettings or {}
     KronikaHordySettings = s
     s.scale = type(s.scale) == "number" and math.max(KH.UI.MIN_SCALE, math.min(KH.UI.MAX_SCALE, s.scale)) or 1
     s.expanded = s.expanded == true; s.locked = s.locked == true
@@ -241,7 +242,7 @@ local function init()
         end)
     end
     KH.Refresh()
-    if firstRun and not upgrading then KH.UI.OpenLanguage(KH.UI.MaybeOpenCompletionMode)
+    if not hasLanguage and not hasCharacterSettings then KH.UI.OpenLanguage(KH.UI.MaybeOpenCompletionMode)
     else KH.UI.MaybeOpenCompletionMode() end
     if not registered then
         local tries = 0

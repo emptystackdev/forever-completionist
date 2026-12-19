@@ -10,7 +10,12 @@ local KH = {}
 assert(loadfile(ADDON_PATH .. "Core.lua"))("ForeverCompletionist", KH)
 assert(loadfile(ADDON_PATH .. "LocaleData.lua"))("ForeverCompletionist", KH)
 assert(loadfile(ADDON_PATH .. "Locale.lua"))("ForeverCompletionist", KH)
+test("the addon starts in English before account settings load", function()
+    eq(KH.Locale.Current(), "enUS")
+end)
+-- Adapter tests below use Polish strings before the first simulated login.
 KronikaAzerothPreferences = {locale = "plPL", ultraCompletionist = false}
+assert(KH.Locale.Set(KronikaAzerothPreferences.locale))
 local function quest(id, completed, reason, extra)
     local q = {id=id, name="Quest "..id, completed=completed, reason=reason, level=20}
     for k,v in pairs(extra or {}) do q[k]=v end
@@ -3833,6 +3838,45 @@ test("first run offers languages without Questie and saves a shared selection", 
     eq(KronikaAzerothPreferences.locale, "plPL"); eq(reloaded, true)
     Questie, KronikaAzerothPreferences, KronikaHordySettings, ReloadUI = savedQuestie, prefs, settings, savedReload
     drain()
+end)
+
+test("dismissing the first language prompt keeps English across logins and alts", function()
+    local prefs, settings, getLocale = KronikaAzerothPreferences, KronikaHordySettings, GetLocale
+    KronikaAzerothPreferences, GetLocale = nil, function() return "enUS" end
+    local first, login = freshSession(nil)
+    login("PLAYER_LOGIN")
+    eq(first.Locale.Current(), "enUS")
+    eq(first.UI.questCard.TitleText.text, "Language")
+    first.UI.questCard:Hide()
+    first.UI.completionMode.save.scripts.OnClick()
+    local returning, relog = freshSession(first.settings)
+    relog("PLAYER_LOGIN")
+    eq(returning.Locale.Current(), "enUS")
+    eq(returning.UI.viewTabs[2].caption.text, "Progress")
+    eq(KronikaAzerothPreferences.locale, "enUS")
+    eq(KronikaAzerothPreferences.ultraCompletionist, false)
+    local alt, altLogin = freshSession(nil)
+    altLogin("PLAYER_LOGIN")
+    eq(alt.Locale.Current(), "enUS")
+    assert(not alt.UI.questCard or not alt.UI.questCard:IsShown())
+    drain()
+    KronikaAzerothPreferences, KronikaHordySettings, GetLocale = prefs, settings, getLocale
+end)
+
+test("existing character data cannot force Polish without a valid account language", function()
+    local prefs, settings, getLocale = KronikaAzerothPreferences, KronikaHordySettings, GetLocale
+    GetLocale = function() return "deDE" end
+    for _, old in ipairs({false, {ultraCompletionist=true}, {locale="invalid", ultraCompletionist=true}}) do
+        KronikaAzerothPreferences = old or nil
+        local instance, login = freshSession({scale=.85})
+        login("PLAYER_LOGIN")
+        eq(instance.Locale.Current(), "enUS")
+        eq(KronikaAzerothPreferences.locale, "enUS")
+        eq(instance.settings.scale, .85)
+        if old then eq(KronikaAzerothPreferences.ultraCompletionist, true) end
+    end
+    drain()
+    KronikaAzerothPreferences, KronikaHordySettings, GetLocale = prefs, settings, getLocale
 end)
 
 test("the settings cog uses saved preferences and keeps scale and language controls in sync", function()
