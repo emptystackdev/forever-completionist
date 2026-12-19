@@ -1,5 +1,15 @@
 # Forever Completionist
 
+## 0.34.1
+
+### English
+
+- Fixed a switch to Polish on the next login after closing the first language prompt without making a selection. The addon now remembers the displayed language across characters. If you were affected, type `/fc language` and choose **English** once.
+
+### Polski
+
+- Po zamknięciu pierwszego okna wyboru języka bez wskazania opcji addon mógł przy kolejnym logowaniu przełączyć się na polski. Teraz zapamiętuje wyświetlany język dla wszystkich postaci. Jeśli język już się zmienił, wpisz `/fc language` i wybierz **English**.
+
 ## 0.34.0
 
 ### English

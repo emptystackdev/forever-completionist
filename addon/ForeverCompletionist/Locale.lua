@@ -7,7 +7,7 @@ local Locale = {}
 KH.Locale = Locale
 
 local bundles = KH.LocaleBundles
-local active = "plPL"
+local active = "enUS"
 
 function Locale.Set(code)
     if type(code) ~= "string" or not bundles[code] then return false end
