@@ -831,6 +831,15 @@ KH.QuestLore = {
         description = "Fraggar przyjął już pierwszy dowód twojej pomocy, ale pozwala przynosić kolejne naszyjniki. To sposób na zdobywanie przychylności Wildhammer także po zakończeniu pierwszego polowania.",
     },
     [2932] = { -- Grim Message
+        -- QuestieDB's triggerEnd covers Zun'watha. Hiri'watha is the other valid village.
+        -- https://www.wowhead.com/forever/quest=2932/grim-message
+        placement = {
+            material = 9320, required = 20, item = 9319,
+            collect = "quest.grim_collect", assemble = "quest.grim_assemble", place = "quest.grim_place",
+            sources = "quest.grim_skulls", label = "quest.grim_pin", map = 1425,
+            sites = {{name = "Hiri'watha", x = 31, y = 57}, {name = "Zun'watha", x = 23.41, y = 58.06}},
+        },
+        tip = "Zbierz 20 czaszek trolli Witherbark i użyj Nimboya's Pike w torbie. Wejdź do Hiri'watha lub Zun'watha w Hinterlands i użyj Nimboya's Laden Pike w środku osady. Wystarczy jedna wioska.",
         description = "Nimboya rozlicza Witherbark za to, że według niego zdradzili Thralla. Każe zostawić dzidę z czaszkami w jednej z osad, żeby ostrzeżenie zobaczył cały klan.",
     },
     [2933] = { -- Venom Bottles
@@ -845,6 +854,7 @@ KH.QuestLore = {
         description = "Jad zwykłych pająków okazuje się słabszy od próbki z butelki. Lydon odsyła cię aż do Sen’jin Village, bo Master Gadrin zna zwyczaje Witherbark i może wskazać prawdziwe źródło.",
     },
     [2937] = { -- Summoning Shadra
+        tip = "Zbierz grupę przed użyciem Gadrin's Parchment przy ołtarzu Shadra’Alor nad jeziorem (34, 73). Shadra jest elitą. Zabierz z niej Shadra's Venom. Jeśli po porażce brakuje pergaminu, sprawdź najpierw, czy Shadra nadal jest przy ołtarzu. Jeśli zniknęła, możesz ponownie wziąć to zadanie u Master Gadrina w Sen’jin Village.",
         description = "Gadrin prowadzi cię do ołtarza Shadra’Alor. Zapisany na pergaminie rytuał ma przywołać pajęczą boginię trolli, której jadu szuka Lydon.",
     },
     [2938] = { -- Venom to the Undercity
@@ -4890,6 +4900,7 @@ KH.QuestLore = {
         description = "Galen ma pod rozkazami resztki kawalerii, która wciąż jeździ po Arathi w barwach Stromgarde. Zengu szuka pieczęci Arathoru wśród ludzi podległych księciu.",
     },
     [644] = { -- Sigil of Trollbane
+        tip = "Wejdź główną bramą Stromgarde i przejdź pod mostem. Skręć w prawo do dzielnicy milicji i trzymaj się prawej strony, aż wejdziesz na ten sam most. Za nim idź prosto do kaplicy (28, 58). Pieczęć ma Prince Galen Trollbane. Spróbuj najpierw odciągnąć strażników.",
         description = "Galen Trollbane osobiście strzeże ostatniej pieczęci potrzebnej do otwarcia grobowca ojca. Wyprawa po nią prowadzi do kaplicy w części miasta zajętej przez milicję.",
     },
     [645] = { -- Trol'kalar
@@ -4911,6 +4922,7 @@ KH.QuestLore = {
         description = "Gor’mul pamięta lata niewoli i dzień, w którym zobaczył Doomhammera. Przeszłość Hammerfall powraca w słowach orka, który sam był więźniem w tym miejscu.",
     },
     [656] = { -- Summoning the Princess
+        tip = "Zbierz grupę przed użyciem Scroll of Myzrael przy kryształach Shards of Myzrael (62.6, 34.1). Podczas walki pojawią się kolejne żywiołaki. Skupcie się na Myzrael, zabierzcie Eldritch Shackles i wróćcie do kryształów. Jeśli po walce brakuje zwoju i Myzrael zniknęła, wróć do Theldurina w Badlands po zadanie.",
         description = "Theldurin ostrzega, że Myzrael odzyskuje siłę. Prosi o sprowadzenie jej przed kryształy i użycie kajdan, zanim będzie dość potężna, by rzucić wyzwanie dawnym strażnikom.",
     },
     [662] = { -- Deep Sea Salvage

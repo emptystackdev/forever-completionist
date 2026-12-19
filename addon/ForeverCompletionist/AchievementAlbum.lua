@@ -10,6 +10,7 @@ local tabs = {
     {"collections", "collections.tab", "books"}, {"professions", "profession.title", "professions"},
     {"earned", "status.done", "done"},
     {"reputations", "rep.title", "reputations"}, {"raids", "raid.title", "raids"},
+    {"bosses", "boss.title", "album"},
 }
 local categoryNames = {}
 for _, tab in ipairs(tabs) do categoryNames[tab[1]] = tab[2] end
@@ -352,12 +353,13 @@ function Album.Create(frame, text, button, collections)
     a.selectCategory = selectCategory
     for i, spec in ipairs(tabs) do
         local key = spec[1]
-        local tab = button(menu, "", 7, -46 - (i - 1) * 30, 200, function()
+        local tab = button(menu, "", 7, -46 - (i - 1) * 27, 200, function()
             if key == "reputations" then return UI.OpenReputations(frame) end
             if key == "raids" then return UI.OpenRaids() end
+            if key == "bosses" then return UI.OpenBossJournal() end
             selectCategory(key)
         end, "action")
-        tab:SetHeight(29)
+        tab:SetHeight(26)
         tab.band = Skin.ListStrip(tab, .7)
         local icon = tab:CreateTexture(nil, "ARTWORK")
         icon:SetSize(18, 18)
@@ -452,7 +454,7 @@ function Album.Render(frame, reopening)
         tab.band:SetVertexColor(selected and 1 or .45, selected and .83 or .42, selected and .52 or .38)
         tab:SetEnabled(not selected or a.collection ~= nil)
     end
-    local embedded = a.category == "reputations" or a.category == "raids"
+    local embedded = a.category == "reputations" or a.category == "raids" or a.category == "bosses"
     local professions = a.category == "professions"
     a.list:SetShown(not embedded and not professions)
     if a.professions then a.professions:SetShown(professions) end
@@ -489,12 +491,18 @@ function Album.Render(frame, reopening)
         return
     end
     if embedded then
-        -- Returning from a quest must preserve the selected raid or faction.
+        -- Returning to the album must preserve the selected detail page.
         local page = a.panel.page
-        local raids = a.category == "raids"
-        local refresh = page and (raids and page.refreshRaids or not raids and page.refreshReputations)
+        local refresh, render
+        if a.category == "bosses" then
+            refresh, render = page and page.refreshBossJournal, UI.RenderBossJournal
+        elseif a.category == "raids" then
+            refresh, render = page and page.refreshRaids, UI.RenderRaids
+        else
+            refresh, render = page and page.refreshReputations, UI.RenderReputations
+        end
         if not refresh or not page:IsShown() then
-            if raids then UI.RenderRaids(frame) else UI.RenderReputations(frame) end
+            render(frame)
         elseif reopening then
             refresh()
         end

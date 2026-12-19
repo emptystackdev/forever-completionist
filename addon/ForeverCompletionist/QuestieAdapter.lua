@@ -1044,10 +1044,24 @@ function A.QuestReputation(id)
     return lines
 end
 
+-- Assembling a quest item consumes its materials, so check the finished item first.
+function A.PlacementStage(placement)
+    local count = C_Item and C_Item.GetItemCount or GetItemCount
+    local carried = call(count, placement.item, false)
+    if not carried then return end
+    if carried > 0 then return "place" end
+    local materials = call(count, placement.material, false)
+    if not materials then return end
+    if materials >= placement.required then return "assemble" end
+    return "collect", materials
+end
+
 function A.Details(q)
     local goals, objectives, requirements, prerequisites, followups = {}, {}, {}, {}, {}
     local waypoints = {start = {}, objectives = {}, finish = {}}
-    local data = query(q.id, "objectives")
+    local lore = KH.QuestLore and KH.QuestLore[q.id]
+    local placement = lore and lore.placement
+    local data = not placement and query(q.id, "objectives")
     local providedItem = query(q.id, "sourceItemId")
     local description = query(q.id, "objectivesText")
     if type(description) == "string" then description = {description} end
@@ -1067,8 +1081,23 @@ function A.Details(q)
         if id == providedItem then table.insert(objectives, L("quest.provided_item"))
         else itemSources(objectives, id, q.zoneOrSort, waypoints.objectives) end
     end
-    for _, id in ipairs(query(q.id, "requiredSourceItems") or {}) do
-        objectiveItem(id, L("quest.needed_item"))
+    if placement then
+        -- Keep the drop locations separate from each single-destination map action.
+        if q.status ~= "ready" and q.status ~= "done" then
+            local stage = q.status == "active" and A.PlacementStage(placement)
+            if not stage or stage == "collect" then
+                objectiveItem(placement.material, L("quest.needed_item"))
+            end
+            waypoints.placements = {}
+            for _, site in ipairs(placement.sites) do
+                table.insert(waypoints.placements, {map = placement.map, x = site.x, y = site.y,
+                    title = L(placement.label, site.name, site.x, site.y)})
+            end
+        end
+    else
+        for _, id in ipairs(query(q.id, "requiredSourceItems") or {}) do
+            objectiveItem(id, L("quest.needed_item"))
+        end
     end
     for i, kind in ipairs({L("quest.target"), L("quest.object"), L("quest.item")}) do
         for _, objective in ipairs(type(data) == "table" and data[i] or {}) do
@@ -1082,11 +1111,10 @@ function A.Details(q)
         end
     end
     local trigger = query(q.id, "triggerEnd")
-    local lore = KH.QuestLore and KH.QuestLore[q.id]
     local first = lore and lore.firstStop
     if first and q.status ~= "ready" and q.status ~= "done" then
         waypoints.objectives = {{map = first.map, x = first.x, y = first.y, title = L(first.label)}}
-    elseif not first and type(trigger) == "table" and type(trigger[1]) == "string" then
+    elseif not first and not placement and type(trigger) == "table" and type(trigger[1]) == "string" then
         table.insert(objectives, trigger[1] .. locations(trigger[2], q.zoneOrSort, waypoints.objectives, q.name))
     end
 

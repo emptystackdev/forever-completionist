@@ -761,6 +761,9 @@ assert(loadfile(ADDON_PATH.."QuestProgress.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."RaidPrep.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."UI.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."RaidCards.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."BossJournal.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."BossData.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."BossCards.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Chronicle.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."AchievementAlbum.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Characters.lua"))("ForeverCompletionist",KH)
@@ -5582,6 +5585,87 @@ test("an already visible header replaces its login fallback when the player ente
     SetPortraitTexture, UnitExists, UnitClass = oldPortrait, oldExists, oldClass
 end)
 
+test("Grim Message separates skull drops, assembly, either village and the turn-in in both quest views", function()
+    local oldFaction = UnitFactionGroup
+    UnitFactionGroup = function() return "Horde" end
+    local oldLevel, prefs, settings = UnitLevel, KronikaAzerothPreferences, KronikaHordySettings
+    UnitLevel = function() return 57 end
+    local addon, send = freshSession({})
+    send("PLAYER_LOGIN"); drain()
+    local ui, adapter, L = addon.UI, addon.Adapter, addon.Locale.Text
+    local oldItems, oldNPC, oldItem, oldMap = C_Item, qdb.QueryNPCSingle, qdb.QueryItemSingle, adapter.UiMap
+    local bags, points = {}, {}
+    C_Item = setmetatable({GetItemCount = function(id, bank)
+        if bank and (id == 9319 or id == 9320) then return 99 end
+        return bags[id] or 0
+    end}, {__index = oldItems or {}})
+    activeIDs[2932] = true
+    data[2932] = {name="Grim Message", zoneOrSort=47, questLevel=42, sourceItemId=15002,
+        startedBy={{2497}}, finishedBy={{2497}}, requiredSourceItems={9319,9320},
+        triggerEnd={"Place the grim message.", {[47]={{23.41,58.06}}}}}
+    adapter.UiMap = function(area) if area == 47 then return 1425 end return oldMap(area) end
+    qdb.QueryItemSingle = function(id, key)
+        if key == "name" then return id == 9320 and "Witherbark Skull" or "Nimboya's Laden Pike" end
+        if id == 9320 and key == "npcDrops" then return {2649} end
+    end
+    qdb.QueryNPCSingle = function(id, key)
+        if key == "name" then return id == 2497 and "Nimboya" or "Witherbark Scalper" end
+        if key == "spawns" then
+            if id == 2497 then return {[33]={{32.16,27.72}}} end
+            return {[47]={{22.43,57.72},{21.75,57.54}}}
+        end
+    end
+    addon.Compendium.OpenMap = function(value) points = value; return true end
+    for _, code in ipairs({"plPL","enUS"}) do
+        addon.Locale.Set(code)
+        local host
+        if code == "enUS" then ui.OpenChronicle(); host = ui.chronicle end
+        readyIDs[2932], bags[9320], bags[9319] = nil, 19, 0
+        local q = adapter.CardQuest(2932)
+        ui.QuestDetails(q, nil, nil, host)
+        local card = host and host.page or ui.questCard
+        local function has(text) return card.copyText:find(text, 1, true) ~= nil end
+        local function village(index, name, x, y)
+            card.actions[index].action()
+            eq(#points,1); eq(points[1].map,1425); eq(points[1].x,x); eq(points[1].y,y)
+            assert(points[1].title:find(name,1,true))
+        end
+        assert(has("19/20") and has("Witherbark Scalper") and has("Nimboya's Laden Pike"))
+        card.actions[1].action(); eq(#points,2); eq(points[1].x,22.43)
+        village(2,"Hiri'watha",31,57); village(3,"Zun'watha",23.41,58.06)
+        local original = card.refreshQuestStep
+        send("BAG_UPDATE_DELAYED"); eq(card.refreshQuestStep,original)
+        bags[9320] = 20
+        send("BAG_UPDATE_DELAYED")
+        assert(has(L("quest.grim_assemble")) and not has("Witherbark Scalper"))
+        bags[9320], bags[9319] = 0, 1
+        send("BAG_UPDATE_DELAYED")
+        assert(has(L("quest.grim_place")) and not has("0/20"))
+        village(1,"Hiri'watha",31,57); village(2,"Zun'watha",23.41,58.06)
+        bags[9319], readyIDs[2932] = 0, true
+        send("QUEST_LOG_UPDATE"); drain()
+        eq(card.quest.status,"ready"); assert(not has("Hiri'watha") and not has("0/20"))
+        card.actions[1].action(); eq(#points,1); eq(points[1].map,1434); eq(points[1].x,32.16)
+        card:Hide()
+    end
+    -- If bag counts aren't available, keep both choices and never invent a count.
+    readyIDs[2932] = nil
+    C_Item.GetItemCount = function() error("unavailable") end
+    local q = adapter.CardQuest(2932)
+    ui.QuestDetails(q)
+    assert(ui.questCard.copyText:find("Nimboya's Pike",1,true))
+    assert(not ui.questCard.copyText:find("0/20",1,true))
+    eq(#adapter.Details(q).waypoints.placements,2)
+    ui.questCard:Hide()
+    q.status = "done"
+    eq(adapter.Details(q).waypoints.placements,nil)
+    eq(#adapter.Details(q).waypoints.objectives,0)
+    readyIDs[2932], activeIDs[2932], data[2932] = nil, nil, nil
+    C_Item, qdb.QueryNPCSingle, qdb.QueryItemSingle, adapter.UiMap = oldItems, oldNPC, oldItem, oldMap
+    UnitFactionGroup = oldFaction
+    UnitLevel, KronikaAzerothPreferences, KronikaHordySettings = oldLevel, prefs, settings
+end)
+
 test("Corrupted Sabers uses the carrier at the moonwell and returns to Winna only for the turn-in", function()
     local addon, send = freshSession({})
     send("PLAYER_LOGIN"); drain()
@@ -5722,7 +5806,7 @@ test("Zone checklist follows the selected area, filters local sources and retain
     ui.OpenZoneChecklist(summary, "recipes")
     card.actions[1].action()
     assert(card.collection.nextStep:find("Selected vendor",1,true))
-    ui.RefreshRecipeStep()
+    ui.RefreshBagSteps()
     assert(card.collection.nextStep:find("Selected vendor",1,true))
     assert(card.actions[1].text:find("Selected vendor",1,true))
     card.previous()
@@ -6699,6 +6783,567 @@ do
         C_QuestLog.IsQuestFlaggedCompleted, C_QuestLog.IsOnQuest = complete, onQuest
         KronikaHordySettings, KronikaAzerothPreferences = oldSettings, oldPrefs
     end
+
+    test("Boss journal imports only this character's dated FDJ credits, one per encounter per run",function()
+        local oldTime, oldFDJ, account = time, ForeverDungeonJournalCharacterDB, ForeverDungeonJournalDB
+        local ns=ForeverDungeonJournal_NS
+        ForeverDungeonJournal_NS={DB={Uldaman={bosses={{name="Hidden add",runLogHidden=true}}}}}
+        time=function() return 1800000000 end
+        local first={dungeon="Uldaman",kills={
+            {b="The Lost Dwarves",t=1700000000,loot={{name="Private"}}},
+            {b="The Lost Dwarves",t=1700000010},{b="The Lost Dwarves",t=1700000012},
+            {m="Trash",t=1700000045},{b="Archaedas",t=1700000060},
+            {b="Hidden add",t=1700000013},{b="Inferred partner",c=1,t=1700000013},
+            {b="Unknown"},{b="",t=1720000000},{b="Future",t=1800000001},false}}
+        ForeverDungeonJournalDB={bossEvents={{name="Never import",last=1730000000}}}
+        ForeverDungeonJournalCharacterDB={runLog={runs={first, first,
+            {dungeon="Uldaman",kills={{b="The Lost Dwarves",t=1700001200}}},
+            {dungeon="Scarlet Monastery: Library",kills={{b="Arcanist Doan",t=1750000060}}},
+            {dungeon="Gnomeregan",kills={{m="Mob",t=1650000010}},finalKill=1650000010},
+            {dungeon="Something",kills=false},false}}}
+        session(57,function(addon)
+            local journal=addon.BossJournal
+            local s=journal.Snapshot()
+            eq(s.unique,3);eq(s.imported,4);eq(#s.recent,4)
+            eq(s.recent[1].instance,"Scarlet Monastery");eq(s.recent[1].wing,"Scarlet Monastery: Library")
+            eq(s.byName.Gnomeregan.count,0)
+            eq(s.byName.Uldaman.count,3)
+            local wins=s.byName.Uldaman.byName["The Lost Dwarves"].wins
+            eq(#wins,2);eq(wins[2].t,1700000012);eq(wins[2].loot,nil)
+            eq(first.kills[1].loot[1].name,"Private")
+            journal.Start();eq(#journal.Snapshot().recent,4)
+            ForeverDungeonJournalCharacterDB=nil
+            local previous=addon.settings
+            addon.settings={}
+            journal.Start();eq(#journal.Snapshot().recent,0)
+            addon.settings=previous
+            journal.Start();eq(#journal.Snapshot().recent,4)
+        end)
+        time,ForeverDungeonJournalCharacterDB,ForeverDungeonJournalDB=oldTime,oldFDJ,account
+        ForeverDungeonJournal_NS=ns
+    end)
+
+    test("Boss journal rejects wipes and world kills, merges both event orders and survives reloads without FDJ",function()
+        local oldTime,info,fdj,ns=time,GetInstanceInfo,ForeverDungeonJournalCharacterDB,ForeverDungeonJournal_NS
+        local stamp=1800000000
+        time=function() return stamp end
+        ForeverDungeonJournalCharacterDB,ForeverDungeonJournal_NS=nil,nil
+        session(57,function(addon,send)
+            local name,kind,map="Elwynn Forest","none",0
+            GetInstanceInfo=function() return name,kind,1,"",5,nil,nil,map end
+            send("BOSS_KILL",1,"World")
+            name,kind,map="Localized","party",70
+            send("ENCOUNTER_END",5,"Archaedas",1,5,0)
+            send("PARTY_KILL",nil,"Creature-0-0-0-0-1-0000")
+            local j=addon.BossJournal
+            eq(#j.Snapshot().recent,0)
+            send("BOSS_KILL",5,"Archaedas")
+            stamp=stamp+1
+            j.Start()
+            send("ENCOUNTER_END",5,"Another locale",1,5,1)
+            eq(#j.Snapshot().recent,1)
+            stamp=stamp+500
+            send("ENCOUNTER_END",5,"Archaedas",1,5,1)
+            send("BOSS_KILL",5,"Archaedas")
+            eq(j.Snapshot().byName.Uldaman.count,2)
+            name,kind,map="Onyxia's Lair","raid",249
+            send("ENCOUNTER_END",6,"Onyxia",1,40,true)
+            send("BOSS_KILL",6,"Onyxia")
+            eq(j.Snapshot().raids[1].name,name);eq(j.Snapshot().raids[1].count,1)
+            eq(j.Snapshot().unique,2)
+            name,kind,map="New instance","party",50000
+            send("BOSS_KILL",5,"Archaedas")
+            eq(j.Snapshot().unique,3)
+            ForeverDungeonJournalCharacterDB={runLog={runs={{dungeon="Uldaman",kills={
+                {b="Archaedas",t=1800000000},{b="Archaedas",t=1800000501},{b="Revelosh",t=1790000000}}}}}}
+            j.Start()
+            eq(j.Snapshot().imported,1);eq(#j.Snapshot().recent,5)
+            name,kind,map="Alcaz Prison","party",2994
+            ForeverDungeonJournal_NS={RUNLOG_ENCOUNTERS={[3403]={"Alcaz Prison","Overseer Wrex"}}}
+            send("BOSS_KILL",3403,"Localized")
+            eq(j.Snapshot().byName[name].bosses[1].name,"Overseer Wrex")
+            GetInstanceInfo=info
+        end)
+        time,GetInstanceInfo,ForeverDungeonJournalCharacterDB,ForeverDungeonJournal_NS=oldTime,info,fdj,ns
+    end)
+
+    test("Boss journal keeps optional dungeon and raid catalogs separate from personal victories",function()
+        local ns,info,fdj,clock=ForeverDungeonJournal_NS,GetInstanceInfo,ForeverDungeonJournalCharacterDB,time
+        time=function() return 1800000000 end
+        ForeverDungeonJournalCharacterDB=nil
+        ForeverDungeonJournal_NS={
+            DB={
+                ["Scarlet Monastery: Library"]={bosses={{name="Arcanist Doan",aliases={"Doan"}},
+                    {name="Houndmaster Loksey"},{name="Hidden",runLogHidden=true}}},
+                ["Scarlet Monastery: Armory"]={bosses={{name="Herod"},{name="Herod"}}}
+            },
+            RAIDS={{page="Barrow Deeps",bosses={"Before","After"}}}
+        }
+        session(57,function(addon,send)
+            local j=addon.BossJournal
+            GetInstanceInfo=function() return "Scarlet Monastery","party",1,"",5,nil,nil,189 end
+            send("BOSS_KILL",1,"Doan")
+            local names=j.Unrecorded(j.Snapshot().byName["Scarlet Monastery"])
+            eq(table.concat(names,", "),"Houndmaster Loksey, Herod")
+            GetInstanceInfo=function() return "Barrow Deeps","raid",1,"",10 end
+            send("BOSS_KILL",2,"Before")
+            local raid=j.Snapshot().byName["The Barrow Deeps"]
+            eq(table.concat(j.Unrecorded(raid)),"After");eq(raid.count,1)
+            eq(j.Snapshot().unique,2)
+            GetInstanceInfo=info
+            addon.UI.OpenBossJournal()
+            local page=addon.UI.chronicle.album.panel.page
+            page.navigation[3].action()
+            page.actions[1].action()
+            assert(page.copyText:find("After",1,true))
+            ForeverDungeonJournal_NS=nil
+            eq(#j.Unrecorded(raid),0);eq(raid.count,1)
+            addon.UI.chronicle:Hide()
+        end)
+        ForeverDungeonJournal_NS,GetInstanceInfo,ForeverDungeonJournalCharacterDB,time=ns,info,fdj,clock
+    end)
+
+    test("Boss journal counts each catalog encounter once across aliases, optional entries, new wins and reloads",function()
+        local ns,info,fdj,clock=ForeverDungeonJournal_NS,GetInstanceInfo,ForeverDungeonJournalCharacterDB,time
+        local now=1800000000
+        time=function() return now end
+        ForeverDungeonJournal_NS={DB={Uldaman={bosses={{name="Bonus boss"},{name="Olaf"}}}}}
+        ForeverDungeonJournalCharacterDB={runLog={runs={
+            {dungeon="Uldaman",kills={{b="Baelog",t=1700000000},{b="Outside",t=1700000050}}},
+            {dungeon="Uldaman",kills={{b="The Lost Dwarves",t=1700010000}}},
+            {dungeon="Other dungeon",kills={{b="Archaedas",t=1700020000}}},
+        }}}
+        session(57,function(addon,send)
+            local journal=addon.BossJournal
+            local function check(done,totalWins)
+                local s=journal.Snapshot()
+                eq(s.progress.recent.total,315);eq(s.progress.recent.done,done)
+                eq(s.progress.recent.count,totalWins);eq(#s.recent,totalWins)
+                eq(s.progress.dungeons.total,292);eq(s.progress.dungeons.done,done)
+                eq(s.progress.raids.total,23);eq(s.progress.raids.done,0)
+                eq(s.byName.Uldaman.total,8);eq(s.byName.Uldaman.done,done)
+                eq(s.byName["Other dungeon"].total,0)
+                eq(s.byName["Other dungeon"].done,0)
+                return s.byName.Uldaman
+            end
+            local zone=check(1,4)
+            eq(#zone.bosses,2);eq(#zone.byName["The Lost Dwarves"].wins,2)
+            eq(addon.settings.bossJournal.wins[1].boss,"Baelog")
+            GetInstanceInfo=function() return "Uldaman","party",1,"",5,nil,nil,70 end
+            send("BOSS_KILL",123,"Olaf")
+            send("ENCOUNTER_END",124,"The Lost Dwarves",1,5,1)
+            check(1,5)
+            now=now+120
+            send("BOSS_KILL",234,"Archaedas")
+            check(2,6)
+            addon.UI.OpenBossJournal()
+            local host=addon.UI.chronicle.album.panel
+            addon.UI.ShowBossRecords(host,true,"Uldaman",function() end)
+            eq(host.page.headerMeter.value,.25)
+            eq(host.page.actions[2].caption.text,"The Lost Dwarves")
+            host.page.actions[2].action()
+            assert(host.page.copyText:find(addon.Locale.Text("boss.kills",3),1,true))
+            host.page.previous()
+            addon.UI.ShowBossRecords(host,true,"Other dungeon",function() end)
+            assert(not host.page.headerMeter:IsVisible())
+            ForeverDungeonJournal_NS=nil
+            journal.Start();check(2,6)
+            for i,boss in ipairs(addon.BossData.Uldaman) do
+                now=now+120
+                send("BOSS_KILL",100+i,boss[1])
+            end
+            check(8,14)
+            addon.UI.ShowBossRecords(host,true,"Uldaman",function() end)
+            eq(host.page.headerMeter.value,1)
+            eq(host.page.headerMeter.barColor[2],.68)
+        end)
+        ForeverDungeonJournal_NS,GetInstanceInfo,ForeverDungeonJournalCharacterDB,time=ns,info,fdj,clock
+    end)
+
+    test("Boss journal fits both languages, pages history, keeps the album menu and returns to dungeon and raid plans",function()
+        local oldTime, info, fdj = time, GetInstanceInfo, ForeverDungeonJournalCharacterDB
+        time=function() return 1800000000 end
+        for _,lang in ipairs({"plPL","enUS"}) do
+            local runs={}
+            for i=1,10 do runs[i]={dungeon="Maraudon",kills={{b="Princess Theradras",t=1710000000+i*500}}} end
+            ForeverDungeonJournalCharacterDB={runLog={runs=runs}}
+            session(57,function(addon,send)
+                local ui,L=addon.UI,addon.Locale.Text
+                ui.ShowCompact("dungeons")
+                local shortcut=ui.instanceTabs[3]
+                assert(shortcut:IsVisible() and shortcut.width>=shortcut.caption:GetUnboundedStringWidth()+26)
+                shortcut.scripts.OnClick()
+                local f=ui.chronicle
+                local a=f.album
+                local card=a.panel.page
+                local function has(text) assert(card.copyText:find(text,1,true),text.." missing in "..card.copyText) end
+                eq(a.category,"bosses");assert(a.tabs.bosses:IsVisible())
+                local tab=bounds(a.tabs.bosses,f)
+                assert(tab.y>bounds(a.tabs.raids,f).y+bounds(a.tabs.raids,f).h)
+                assert(tab.y+tab.h<bounds(a.zoneMap,f).y)
+                has(L("boss.progress", L("boss.fraction",1,315,"<1"),314,10));has("Forever Dungeon Journal")
+                assert(card.headerMeter:IsVisible() and math.abs(card.headerMeter.value-1/315)<1e-8)
+                assert(bounds(card.headerMeter,card).y>=bounds(card.meta,card).y+card.meta:GetHeight())
+                assert(bounds(card.headerMeter,card).y+card.headerMeter:GetHeight()<bounds(card.navigation[1],card).y)
+                card.pageAfter.scripts.OnClick()
+                eq(card.pageNumber.text,"2 / 2")
+                card.actions[1].action();has(L("boss.first",date()));has("Princess Theradras")
+                assert(not card.headerMeter:IsVisible())
+                card.previous();eq(card.pageNumber.text,"2 / 2")
+                card.navigation[2].action()
+                has(L("boss.progress",L("boss.fraction",1,292,"<1"),291,10))
+                eq(card.actions[1].caption.text,"Maraudon")
+                local row=card.actions[1]
+                assert(row.tally:IsVisible() and math.abs(row.tally.bar.value-1/9)<1e-8)
+                eq(row.tally.count.text,L("boss.fraction",1,9,11))
+                local right=bounds(row.tally,row).x
+                assert(bounds(row.caption,row).x+row.caption:GetWidth()<right)
+                assert(bounds(row.subline,row).x+row.subline:GetWidth()<right)
+                card.actions[1].action();has("Princess Theradras")
+                assert(not row.tally:IsVisible())
+                has(L("boss.progress", L("boss.fraction",1,9,11),8,10))
+                card.actions[1].action();has(L("boss.kills",10))
+                card.previous();card.previous()
+                card.navigation[3].action()
+                has("Onyxia's Lair");has(L("boss.noRecords"))
+                has(L("boss.progress",L("boss.fraction",0,23,0),23,0))
+                eq(card.headerMeter.value,0)
+                GetInstanceInfo=function() return "Onyxia's Lair","raid",1,"",40,nil,nil,249 end
+                inCombat=true
+                send("BOSS_KILL",1084,"Onyxia")
+                eq(addon.BossJournal.Snapshot().unique,2)
+                has(L("boss.progress",L("boss.fraction",0,23,0),23,0))
+                inCombat=false;send("PLAYER_REGEN_ENABLED")
+                has(L("boss.progress",L("boss.fraction",1,23,4),22,1));eq(card.actions[1].caption.text,"Onyxia's Lair")
+                eq(card.actions[1].tally.bar.value,1)
+                eq(card.actions[1].tally.bar.barColor[2],.68)
+                eq(card.actions[1].tally.count.text,L("boss.fraction",1,1,100))
+                GetInstanceInfo=info
+                ui.OpenRaids("onyxia")
+                assert(not card.headerMeter:IsVisible() and not card.actions[1].tally:IsVisible())
+                local link
+                for _,b in ipairs(card.actions) do
+                    if b:IsVisible() and b.caption.text==L("boss.title") then link=b end
+                end
+                assert(link);link.action();has("Onyxia")
+                eq(a.category,"raids")
+                a.tabs.bosses.scripts.OnClick();has("Princess Theradras")
+                ui.OpenRaids("onyxia")
+                link.action()
+                card.previous();has("Drakefire Amulet")
+                a.tabs.bosses.scripts.OnClick();has("Princess Theradras")
+                a.tabs.dungeons.scripts.OnClick();assert(a.list:IsVisible() and not card:IsVisible())
+                SlashCmdList.FOREVERCOMPLETIONIST(lang=="plPL" and "bossowie" or "bosses")
+                has(L("boss.progress",L("boss.fraction",2,315,"<1"),313,11))
+                f:Hide()
+                ui.OpenDungeonPlan({zoneID=2100,zoneName="Maraudon",rows={},total=0,done=0},nil,{phase="prepare"})
+                card=ui.questCard
+                card.navigation[4].action();has("Princess Theradras")
+                has(L("boss.progress",L("boss.fraction",1,9,11),8,10))
+                card.previous();eq(card.dungeonRun.phase,"prepare")
+                assert(not card.headerMeter:IsVisible())
+                card:Hide()
+                for _,q in ipairs({{644,"Prince Galen"},{2937,"Gadrin's Parchment"},{656,"Scroll of Myzrael"}}) do
+                    assert(addon.Locale.Content("quests",q[1],addon.QuestLore[q[1]]).tip:find(q[2],1,true))
+                end
+            end,lang)
+        end
+        time,GetInstanceInfo,ForeverDungeonJournalCharacterDB=oldTime,info,fdj
+    end)
+
+    test("Boss portraits, preview controls and unseen encounters work in both languages without an external journal",function()
+        local portrait,fdj,info,oldTime=SetPortraitTextureFromCreatureDisplayID,ForeverDungeonJournalCharacterDB,GetInstanceInfo,time
+        ForeverDungeonJournalCharacterDB=nil
+        time=function() return 1800000000 end
+        GetInstanceInfo=function() return "Maraudon","party",1,"",5,nil,nil,349 end
+        for _,lang in ipairs({"plPL","enUS"}) do
+            SetPortraitTextureFromCreatureDisplayID=function(icon,id) icon:SetTexture(id) end
+            session(57,function(addon,send)
+                local ui,L=addon.UI,addon.Locale.Text
+                local zones,count,stories=0,0,0
+                for name,rows in pairs(addon.BossData) do
+                    local setting="boss.setting."..name
+                    assert(L(setting)~=setting and #L(setting)>30,setting)
+                    assert(addon.BossJournal.Snapshot().byName[name],name)
+                    zones=zones+1
+                    local seen={}
+                    for _,row in ipairs(rows) do
+                        local id=row[1]:lower():gsub("’",""):gsub("[%s%p]","")
+                        assert(not seen[id] and ((row.item and row.item>0) or (row[2]>0 and row[3]>0)),row[1])
+                        seen[id]=true
+                        count=count+1
+                        local story="boss.story."..(row.story or row[2])
+                        if L(story)~=story then stories=stories+1 end
+                    end
+                end
+                eq(zones,31);eq(count,315);assert(stories>=190)
+                ui.OpenBossJournal()
+                local host=ui.chronicle.album.panel
+                local page=host.page
+                for name,rows in pairs(addon.BossData) do
+                    ui.ShowBossRecords(host,true,name,function() end)
+                    local catalog={}
+                    for _,row in ipairs(rows) do catalog[row[1]]=row end
+                    for i=1,#rows do
+                        local n=(i-1)%8+1
+                        if n==1 and i>1 then page.pageAfter.scripts.OnClick() end
+                        local button=page.actions[n]
+                        local row=catalog[button.caption.text]
+                        assert(row and button:IsVisible() and button.bossBadge:IsVisible(),name.." / "..button.caption.text)
+                        catalog[row[1]]=nil
+                        button.action()
+                        local profile=page.bossProfile
+                        assert(profile:IsVisible() and not profile.body.text:find("boss.",1,true),row[1])
+                        assert(profile.body:GetStringHeight()+profile.heading:GetStringHeight()+50<=profile:GetHeight(),row[1])
+                        if row[3] then eq(profile.preview.model.displayID,row[3]) end
+                        page.previous()
+                    end
+                    eq(next(catalog),nil)
+                end
+                eq(addon.BossJournal.Snapshot().unique,0)
+                send("BOSS_KILL",123,"Princess Theradras")
+                ui.OpenBossJournal()
+                local a=ui.chronicle.album
+                local card=a.panel.page
+                eq(card.actions[1].bossBadge.art.portraitDisplay,12292)
+                card.actions[1].action()
+                local pane=card.bossProfile
+                local preview=pane.preview
+                local model=preview.model
+                assert(pane:IsVisible() and preview.icon:IsVisible())
+                eq(pane.body.text,L("boss.story.12201"))
+                assert(card.copyText:find(pane.body.text,1,true))
+                eq(model.displayID,12292)
+                model.scripts.OnModelLoaded(model)
+                assert(not preview.icon:IsVisible() and preview.hint:IsVisible())
+                local scale=model.cameraScale
+                model.scripts.OnMouseWheel(model,1)
+                assert(model.cameraScale<scale)
+                card.previous();assert(not pane:IsVisible())
+                ui.ShowBossRecords(a.panel,true,"Sunken Temple",function() end)
+                assert(card.actions[1].bossBadge:IsVisible())
+                card.pageAfter.scripts.OnClick()
+                local shade
+                for _,b in ipairs(card.actions) do
+                    if b:IsVisible() and b.caption.text=="Shade of Eranikus" then shade=b end
+                end
+                assert(shade);shade.action()
+                eq(model.displayID,7806);eq(pane.body.text,L("boss.story.5709"))
+                assert(card.copyText:find(L("boss.noRecords"),1,true))
+                eq(addon.BossJournal.Snapshot().unique,1)
+                ui.ShowBossRecords(a.panel,true,"Ruins of Lordaeron",function() end)
+                for _,b in ipairs(card.actions) do
+                    if b:IsVisible() and b.caption.text=="Lordaeron Captain" then b.action();break end
+                end
+                eq(pane.body.text,L("boss.story.captain"))
+                assert(not model:IsVisible() and preview.icon:IsVisible() and not preview.hint:IsVisible())
+                ui.ShowBossRecords(a.panel,true,"Hall of Thanes",function() end)
+                for _,b in ipairs(card.actions) do
+                    if b:IsVisible() and b.caption.text=="Plunder" then b.action();break end
+                end
+                eq(pane.body.text,L("boss.setting.Hall of Thanes"))
+                assert(model:IsVisible() and model.displayID==142840)
+                ui.ShowBossRecords(a.panel,true,"Sunken Temple",function() end)
+                card.pageAfter.scripts.OnClick()
+                SetPortraitTextureFromCreatureDisplayID=nil
+                card.pageBefore.scripts.OnClick();card.pageAfter.scripts.OnClick()
+                eq(card.pageNumber.text,"2 / 2")
+                assert(not card.actions[1].bossBadge:IsVisible() and card.actions[1].visualIcon:IsVisible())
+                ui.ShowBossRecords(a.panel,true,"Onyxia's Lair",function() end)
+                model.SetDisplayInfo=function() error("display unavailable") end
+                model.SetCreature=function() error("creature unavailable") end
+                card.actions[1].action()
+                assert(not model:IsVisible() and preview.icon:IsVisible() and not preview.hint:IsVisible())
+                eq(addon.BossJournal.Snapshot().unique,1)
+            end,lang)
+        end
+        SetPortraitTextureFromCreatureDisplayID,ForeverDungeonJournalCharacterDB,GetInstanceInfo,time=portrait,fdj,info,oldTime
+    end)
+
+    test("Boss journal filters missing encounters, keeps full totals and updates on the last kill",function()
+        local ns,info,fdj,clock=ForeverDungeonJournal_NS,GetInstanceInfo,ForeverDungeonJournalCharacterDB,time
+        time=function() return 1800000000 end
+        ForeverDungeonJournal_NS={DB={Uldaman={bosses={{name="Bonus boss"},{name="Olaf"}}}}}
+        ForeverDungeonJournalCharacterDB=nil
+        for _,lang in ipairs({"plPL","enUS"}) do
+            session(57,function(addon,send)
+                local j,ui,L=addon.BossJournal,addon.UI,addon.Locale.Text
+                local prefs=KronikaAzerothPreferences
+                local old=prefs.onlyMissingBosses
+                prefs.onlyMissingBosses=nil
+                local wins=addon.settings.bossJournal.wins
+                local function win(zone,name)
+                    wins[#wins+1]={instance=zone,boss=name,t=1700000000+#wins*300}
+                end
+                for _,row in ipairs(addon.BossData.Uldaman) do
+                    win("Uldaman",row[1]=="The Lost Dwarves" and "Olaf" or row[1])
+                end
+                for _,row in ipairs(addon.BossData.Maraudon) do
+                    if row[1]~="Meshlok the Harvester" then win("Maraudon",row[1]) end
+                end
+                j.Start()
+                local s=j.Snapshot()
+                eq(#j.Missing(s),299);eq(#j.Missing(s,s.byName.Uldaman),0)
+                ui.OpenBossJournal()
+                local page=ui.chronicle.album.panel.page
+                eq(page.navigation[4].caption.text,L("boss.missing",299))
+                page.navigation[4].action()
+                eq(page.actions[1].caption.text,"Meshlok the Harvester")
+                assert(page.actions[1].subline.text:find("Maraudon",1,true))
+                page.pageAfter.scripts.OnClick()
+                local first=page.actions[1].caption.text
+                page.actions[1].action();page.previous()
+                eq(page.pageNumber.text,"2 / 38");eq(page.actions[1].caption.text,first)
+                page.navigation[2].action()
+                eq(page.actions[2].caption.text,"Uldaman")
+                local c=page.headerFilter.check
+                assert(not c:GetChecked())
+                c.captionButton.scripts.OnClick()
+                assert(c:GetChecked() and prefs.onlyMissingBosses)
+                eq(page.actions[1].caption.text,"Maraudon")
+                assert(not page.copyText:find("Uldaman",1,true))
+                page.actions[1].action()
+                eq(page.actions[1].caption.text,"Meshlok the Harvester")
+                assert(not page.actions[2]:IsVisible() and not page.pageAfter:IsVisible())
+                assert(math.abs(page.headerMeter.value-8/9)<1e-8)
+                local filter=bounds(page.headerFilter,page)
+                assert(filter.x+filter.w<=bounds(page.back,page).x)
+                page.actions[1].action();assert(not page.headerFilter:IsVisible())
+                page.previous();assert(c:GetChecked() and page.headerFilter:IsVisible())
+                GetInstanceInfo=function() return "Maraudon","party",1,"",5,nil,nil,349 end
+                send("BOSS_KILL",123,"Meshlok the Harvester")
+                GetInstanceInfo=info
+                assert(page.copyText:find(L("boss.complete"),1,true))
+                eq(page.headerMeter.value,1)
+                page.previous()
+                assert(not page.copyText:find("Maraudon",1,true))
+                eq(page.navigation[4].caption.text,L("boss.missing",298))
+                page.navigation[3].action();assert(c:GetChecked())
+                ui.chronicle:Hide()
+                ui.OpenDungeonPlan({zoneID=2100,zoneName="Maraudon",rows={},total=0,done=0},nil,{phase="prepare"})
+                local standalone=ui.questCard
+                standalone.navigation[4].action()
+                local check=standalone.headerFilter.check
+                assert(check:GetChecked() and standalone.copyText:find(L("boss.complete"),1,true))
+                check:SetChecked(false);check.scripts.OnClick(check)
+                assert(standalone.pageAfter:IsVisible() and not prefs.onlyMissingBosses)
+                standalone.previous();assert(not standalone.headerFilter:IsVisible())
+                standalone:Hide()
+                for _,row in ipairs(j.Missing(j.Snapshot())) do win(row.instance,row.name) end
+                j.Start()
+                ui.OpenBossJournal();page.navigation[4].action()
+                eq(page.navigation[4].caption.text,L("boss.missing",0))
+                assert(page.copyText:find(L("boss.completeAll"),1,true))
+                eq(page.headerMeter.value,1)
+                prefs.onlyMissingBosses=old
+            end,lang)
+        end
+        ForeverDungeonJournal_NS,GetInstanceInfo,ForeverDungeonJournalCharacterDB,time=ns,info,fdj,clock
+    end)
+
+    test("Boss journal searches every encounter, preserves context and clears the shared card field",function()
+        local ns,info,fdj,clock=ForeverDungeonJournal_NS,GetInstanceInfo,ForeverDungeonJournalCharacterDB,time
+        local now=1800000000
+        time=function() return now end
+        ForeverDungeonJournal_NS,ForeverDungeonJournalCharacterDB=nil,nil
+        for _,lang in ipairs({"plPL","enUS"}) do
+            session(57,function(addon,send)
+                local j,ui,L=addon.BossJournal,addon.UI,addon.Locale.Text
+                local prefs=KronikaAzerothPreferences
+                local old=prefs.onlyMissingBosses
+                prefs.onlyMissingBosses=nil
+                ui.OpenBossJournal()
+                local page=ui.chronicle.album.panel.page
+                local field=page.cardSearch
+                local function typeQuery(value)
+                    field:SetFocus()
+                    field:SetText(value)
+                    field.scripts.OnTextChanged(field,true)
+                    assert(field.focus and field:IsVisible())
+                    eq(field:GetText(),value)
+                end
+                local tab,bar,list=bounds(page.navigation[1],page),bounds(field,page),bounds(page.scroll,page)
+                assert(bar.y>tab.y+tab.h and bar.y+bar.h<list.y)
+                assert(bar.x==list.x and bar.w==list.w)
+                assert(field.hint:IsVisible() and not field.clear:IsVisible())
+                eq(field.hint.text,L("boss.search"))
+                typeQuery("  olAF ")
+                eq(page.navigation[1].caption.text,L("quest.all"))
+                eq(page.actions[1].caption.text,"The Lost Dwarves")
+                eq(field.count.text,L("boss.results",1))
+                eq(j.Snapshot().unique,0)
+                typeQuery("upper blackrock Drakk")
+                eq(page.actions[1].caption.text,"General Drakkisath")
+                typeQuery("Ghamoora")
+                eq(page.actions[1].caption.text,"Ghamoo-ra")
+                typeQuery("#12237")
+                eq(page.actions[1].caption.text,"Meshlok the Harvester")
+                assert(page.actions[1].subline.text:find("Maraudon",1,true))
+                typeQuery("Maraudon")
+                eq(field.count.text,L("boss.results",9))
+                assert(field.clear:IsVisible() and not field.hint:IsVisible())
+                page.pageAfter.scripts.OnClick()
+                eq(page.pageNumber.text,"2 / 2")
+                local first=page.actions[1].caption.text
+                page.actions[1].action()
+                assert(not field:IsVisible() and not field.focus)
+                page.previous()
+                eq(page.pageNumber.text,"2 / 2");eq(page.actions[1].caption.text,first)
+                eq(field:GetText(),"Maraudon")
+                page.navigation[3].action()
+                eq(field.count.text,L("boss.results",0))
+                assert(page.copyText:find(L("search.no_matches"),1,true))
+                typeQuery("Onyxia")
+                eq(page.actions[1].caption.text,"Onyxia")
+                page.navigation[2].action()
+                eq(field.count.text,L("boss.results",0))
+                typeQuery("Princess Theradras")
+                eq(page.actions[1].caption.text,"Princess Theradras")
+                page.headerFilter.check.captionButton.scripts.OnClick()
+                eq(field:GetText(),"Princess Theradras")
+                eq(field.count.text,L("boss.results",1))
+                GetInstanceInfo=function() return "Maraudon","party",1,"",5,nil,nil,349 end
+                send("BOSS_KILL",123,"Princess Theradras")
+                now=now+300;send("BOSS_KILL",123,"Princess Theradras")
+                GetInstanceInfo=info
+                eq(field.count.text,L("boss.results",0))
+                assert(page.copyText:find(L("search.no_matches"),1,true))
+                assert(not page.copyText:find(L("boss.complete"),1,true))
+                page.navigation[4].action()
+                eq(field.count.text,L("boss.results",0))
+                typeQuery("maraudon")
+                eq(field.count.text,L("boss.results",8))
+                assert(math.abs(page.headerMeter.value-1/315)<1e-8)
+                page.navigation[1].action()
+                eq(field.count.text,L("boss.results",9))
+                typeQuery("theradras")
+                eq(field.count.text,L("boss.results",1))
+                assert(page.actions[1].subline.text:find(L("boss.kills",2),1,true))
+                typeQuery("%[")
+                eq(field.count.text,L("boss.results",0))
+                field.scripts.OnEscapePressed(field)
+                eq(field:GetText(),"");eq(page.navigation[1].caption.text,L("boss.recent"))
+                assert(field.hint:IsVisible() and not field.clear:IsVisible() and not field.focus)
+                assert(page.actions[2]:IsVisible())
+                ui.chronicle:Hide()
+                ui.OpenDungeonPlan({zoneID=2100,zoneName="Maraudon",rows={},total=0,done=0},nil,{phase="prepare"})
+                page=ui.questCard
+                page.navigation[4].action();field=page.cardSearch
+                typeQuery("Onyxia")
+                eq(field.count.text,L("boss.results",0))
+                typeQuery("mesh")
+                eq(page.actions[1].caption.text,"Meshlok the Harvester")
+                page.actions[1].action();page.previous()
+                eq(field:GetText(),"mesh");assert(page.headerFilter.check:GetChecked())
+                field.clear.scripts.OnClick()
+                eq(field:GetText(),"");assert(not field.clear:IsVisible())
+                page.previous();assert(not field:IsVisible())
+                page:Hide()
+                prefs.onlyMissingBosses=old
+            end,lang)
+        end
+        ForeverDungeonJournal_NS,GetInstanceInfo,ForeverDungeonJournalCharacterDB,time=ns,info,fdj,clock
+    end)
 
     test("Raid access checks level and carried amulet independently from the Onyxia chain", function()
         session(57,function(addon,send,s)

@@ -2,7 +2,7 @@
 
 Brakuje Ci jednego questa do 100% strefy? Otwórz Kronikę, znajdź brakujące zadanie i sprawdź, gdzie je zacząć. Porównuj postępy swoich postaci, uzupełniaj kolekcje i zdobywaj osiągnięcia.
 
-Wersja 0.33.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja 0.34.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
 
 Wpisz `/fc kronika`, żeby otworzyć Kronikę. Zakładka **Osiągnięcia** ma też własny skrót `/fc ach`. Poza walką możesz również użyć `/fc osiagniecia`.
 
@@ -29,6 +29,16 @@ Liczy się każde oddanie, również powtórka. Przy nowych oddaniach XP i pieni
 Otwórz **Kronika → Postacie** lub wpisz `/fc postacie` albo `/fc alts` poza walką. Wybierz postać, żeby sprawdzić kolejny próg questów, dwie rozpoczęte strefy najbliższe 100%, ukończone strefy i dungeony oraz pięć kolekcji. Listę posortujesz według poziomu lub postępu questów.
 
 Po aktualizacji zaloguj się raz na każdą postać i poczekaj na załadowanie licznika questów. Addon zapisuje wyniki lokalnie. Podgląd pokazuje datę ostatniego odczytu questów i nie zmienia punktów na mapie aktualnej postaci.
+
+**Dziennik bossów** otworzysz przez **Instancje → Bossowie** albo `/fc bossowie` poza walką. W Kronice wybierz dungeon lub rajd, a potem bossa, żeby sprawdzić daty i źródła zwycięstw tej postaci. Dziennik wczytuje jednorazowo wcześniejsze walki z datą z opcjonalnego Forever Dungeon Journal. Nowe zwycięstwa zapisuje samodzielnie, gdy gra potwierdzi wygraną. Brak zapisu może oznaczać lukę w historii. Walki nie zmieniają procentu ukończonych zadań.
+
+Wbudowany katalog zawiera 315 spotkań. Bossów bez zapisanego zwycięstwa znajdziesz poniżej pokonanych. Kliknij portret, żeby przeczytać opis i obejrzeć model. Przeciągaj myszą, żeby go obracać, i używaj kółka do przybliżania. W walkach grupowych zobaczysz jednego z przeciwników. Kapitana Lordaeronu reprezentuje ikona miecza Haunting Blade.
+
+Przy ostatnich zwycięstwach zobaczysz postęp w całym katalogu. Dungeony i rajdy mają osobne wyniki oraz paski dla każdej instancji. Do 100% liczymy każde spotkanie raz, w tym rzadkich bossów. Grupa bossów w jednym starciu daje jeden wpis do postępu. Kolejne zwycięstwa i walki spoza katalogu zostają w historii.
+
+Zakładka **Brakujący** pokazuje bossów, dla których ta postać nie ma zapisanego zwycięstwa. Na górze znajdziesz instancje najbliższe 100%. Zaznacz **Ukryj ukończone** na liście dungeonów lub rajdów albo **Tylko brakujący** w instancji. Oba przełączniki korzystają z tego samego zapisanego ustawienia. Paski nadal pokazują pełny postęp.
+
+Wpisz nazwę bossa, jego alias, nazwę instancji, skrzydło lub ID NPC. Podczas pisania zakładka **Ostatnie** zmienia się na **Wszystkie**, więc znajdziesz też bossów, których jeszcze nie udało Ci się pokonać. Wybierz **Brakujący**, żeby zawęzić wyniki. **Wstecz** przywraca frazę i stronę wyników. Naciśnij **Esc** w polu albo kliknij **×**, żeby je wyczyścić.
 
 W małym oknie wybierz **Instancje → Rajdy**, a w Kronice osiągnięć wybierz **Rajdy**. Komenda `/fc rajdy` otwiera przygotowania do trzech rajdów na 60. poziomie. Kliknij rajd, żeby wskazać wejście na mapie. Od poziomu 55 karta Onyxii podpowiada kolejny quest Twojej frakcji. Sprawdza też, czy masz przy sobie Drakefire Amulet. W The Barrow Deeps brosza otwiera wewnętrzne drzwi. Karta śledzi odłamki, materiały i reputację u The Watchers.
 
@@ -89,6 +99,16 @@ On the first login after updating, Forever Completionist checks this character�
 Activity includes repeat turn-ins. The game supplies XP and money for new turn-ins. A plus sign marks a partial sum and a dash means missing data. The day changes at local midnight. A login or `/reload` starts a new session. Turn in at least one quest per day to keep your streak. Browse the chart week by week back to the first recorded day.
 
 **Moving to another computer.** WoW stores the archive for each character in `_forever_/WTF/Account/<account>/<realm>/<character>/SavedVariables/ForeverCompletionist.lua`. The archive keeps Questie entries separate from new turn-ins. With the game closed, copy `_forever_/WTF/Account` to preserve account settings and Questie history too. Back up any existing saves on the destination PC first. Replacing a file does not merge histories.
+
+Open **Instances → Bosses** or type **`/fc bosses`** outside combat. Select an instance and a boss for a dated history of victories on this character. Both dungeon plans and raid cards also link directly to the instance history. Forever Completionist records new successful encounters and imports earlier dated boss credits once from the optional Forever Dungeon Journal. Missing history does not affect quest percentages.
+
+The built-in catalog lists 315 encounters, with unrecorded bosses below your victories. Select a portrait to read the description, drag the model to turn it and use the wheel to zoom. Group encounters show one representative. Lordaeron Captain uses the Haunting Blade icon. WoW renders the art from game identifiers cross-checked against Forever Dungeon Journal, Spoken_Bosses and AtlasLoot Classic. These addons are optional.
+
+**Recent** shows overall progress. **Dungeons** and **Raids** show separate totals and a bar for each instance. Each encounter in the catalog counts once, including rare bosses. Group fights give one credit. Repeat wins and encounters outside the catalog stay in your history.
+
+Open **Missing** to see every boss without a recorded victory for this character. Instances closest to 100% appear first. Select **Hide completed** in Dungeons or Raids, or **Only missing** inside an instance. Both controls share a saved setting. Progress bars always show the full totals.
+
+Search by boss name, alias, instance, wing or NPC ID. While you type, **Recent** becomes **All** so you can also find bosses you haven’t defeated. Switch to **Missing** to narrow the results. **Back** restores your search and page. Press **Esc** in the field or click **×** to clear it.
 
 Open **Instances → Raids** in the compact window, choose **Raids** in **Chronicle → Progress** or type **`/fc raids`** outside combat. Check entry requirements, mark entrances on the map and follow your faction’s Onyxia chain from level 55. The Barrow Deeps card tracks the optional inner prison key separately from raid access.
 
@@ -203,6 +223,7 @@ Wersja 0.3.0 zachowuje reguły liczenia: `Core.lua` jest identyczny bajtowo z we
 | `/fc skala 0.85` | Skala panelu od 0.6 do 1.5 |
 | `/fc strefa` | Wybór strefy |
 | `/fc rajdy` lub `/fc raids` | Dostęp do rajdów, wejścia i zapasy postaci |
+| `/fc bossowie` lub `/fc bosses` | Dziennik pokonanych bossów w dungeonach i rajdach |
 | `/fc auto` | Śledzenie bieżącej strefy |
 | `/fc reset` | Przywrócenie położenia i skali oraz pokazanie panelu |
 | `/fc raport` | Raport wybranej strefy |

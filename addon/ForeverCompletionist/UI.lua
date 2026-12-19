@@ -28,7 +28,8 @@ local ADDON_ISSUE_URL = "https://github.com/emptystackdev/forever-completionist/
 local filters = {{"remaining", "quest.remaining"}, {"ready", "quest.ready_filter"}, {"done", "quest.done_filter"}, {"extra", "quest.outside_progress"}, {"all", "quest.all"}}
 local views = {{"zone", "zone.label"}, {"overall", "overview.tab"}, {"quests", "quest.tab"},
     {"collections", "collections.tab", "books"}, {"dungeons", "instances.title", "dungeon"}}
-local instanceViews = {{"dungeons", "dungeon.list", "dungeon"}, {"raids", "raid.title", "raids"}}
+local instanceViews = {{"dungeons", "dungeon.list", "dungeon"}, {"raids", "raid.title", "raids"},
+    {"bosses", "boss.tab", "album"}}
 local collectionViews = {{"books", "books.title"}, {"companions", "pets.tab"}, {"mounts", "mounts.tab"},
     {"toys", "toys.tab"}, {"recipes", "recipes.tab"}, {"tabards", "tabards.tab"}, {"keys", "keys.tab"},
     {"exploration", "explore.title"}, {"rares", "rares.tab"}, {"flights", "flights.tab"}}
@@ -430,8 +431,12 @@ local function createInstances(body)
     UI.instancePanel, UI.instanceTabs = panel, {}
     for i, spec in ipairs(instanceViews) do
         local key = spec[1]
-        local b = button(panel, L(spec[2]), INSET + (i - 1) * (CONTENT_WIDTH / 2 + 3),
-            -113, CONTENT_WIDTH / 2 - 3, function() UI.ShowView(key) end, "tab", 13)
+        local pitch = (CONTENT_WIDTH + 6) / #instanceViews
+        local b = button(panel, L(spec[2]), INSET + (i - 1) * pitch,
+            -113, pitch - 6, function()
+                if key == "bosses" then return UI.OpenBossJournal() end
+                UI.ShowView(key)
+            end, "tab", 13)
         selectionMarker(b)
         buttonIcon(b, spec[3])
         local start = math.max(4, math.floor((b:GetWidth() - b.caption:GetUnboundedStringWidth() - 21) / 2))
@@ -1729,6 +1734,79 @@ local function renderCollectionPreview(card, previewData)
     return COLLECTION_PREVIEW_HEIGHT + 12
 end
 
+-- The journal reuses the collection model's camera controls, but has its own
+-- preview so a boss never becomes the active pet, mount or rare selection.
+function UI.BossProfile(card, profile)
+    local pane = card.bossProfile
+    if not profile then
+        if pane then pane:Hide() end
+        return 0
+    end
+    local w = card.textWidth
+    local left = math.floor(w * .42)
+    if not pane then
+        pane = CreateFrame("Frame", nil, card.content)
+        card.bossProfile = pane
+        pane:SetPoint("TOPLEFT", CARD_PAGE_MARGIN, -15)
+        pane:SetWidth(w)
+        pane.fill, pane.trim, pane.paper = Skin.CardPanel(pane)
+        pane.fill:SetColorTexture(.14, .09, .04, .94)
+        local preview = createCollectionPreview(pane)
+        pane.preview = preview
+        preview:ClearAllPoints()
+        preview:SetPoint("TOPLEFT", 10, -9)
+        preview:SetWidth(left - 10)
+        preview.hint:SetFont(Skin.FontPath(), 10, "")
+        preview.hint:SetText(L("boss.rotate"))
+        preview.hint:SetWidth(left - 22)
+        preview.hint:SetJustifyH("CENTER")
+        preview.hint:SetWordWrap(true)
+        local x = left + 17
+        local width = w - x - 15
+        pane.heading = label(pane, "GameFontNormal", x, -18, width, true)
+        pane.heading:SetFont(Skin.FontPath(), 16, "")
+        pane.heading:SetWordWrap(true)
+        pane.body = label(pane, "GameFontHighlight", x, 0, width, true)
+        pane.body:SetFont(Skin.FontPath(), 13, "")
+        pane.body:SetSpacing(3)
+        pane.body:SetWordWrap(true)
+        pane.rule = Skin.Divider(pane, x, 0, width)
+    end
+    pane:Show()
+    pane.heading:SetText(profile.heading)
+    local y = 28 + math.ceil(pane.heading:GetStringHeight())
+    pane.rule:ClearAllPoints()
+    pane.rule:SetPoint("TOPLEFT", left + 17, -y)
+    pane.body:ClearAllPoints()
+    pane.body:SetPoint("TOPLEFT", left + 17, -y - 11)
+    pane.body:SetText(profile.body)
+    local height = math.max(207, y + 29 + math.ceil(pane.body:GetStringHeight()))
+    pane:SetHeight(height)
+    local preview, model = pane.preview, pane.preview.model
+    preview:SetHeight(height - 18)
+    model:Hide()
+    model:ClearModel()
+    model:SetSize(left - 14, height - 38 - math.ceil(preview.hint:GetStringHeight()))
+    preview.hint:Hide()
+    if profile.artwork then
+        preview.icon.portraitDisplay = nil
+        preview.icon:SetTexture(profile.artwork)
+        preview.icon:SetTexCoord(.07, .93, .07, .93)
+        preview.icon:SetVertexColor(1, 1, 1)
+    elseif not setPortrait(preview.icon, profile.display) then
+        preview.icon.portraitDisplay = nil
+        Skin.SetIcon(preview.icon, profile.raid and "raids" or "dungeon")
+    end
+    preview.icon:Show()
+    if not profile.display then return height + 12 end
+    model.angle, model.cameraScale, model.requested = .4, 1.45, true
+    model:Show()
+    local ok = model.SetDisplayInfo and pcall(model.SetDisplayInfo, model, profile.display)
+    if not ok and model.SetCreature then ok = pcall(model.SetCreature, model, profile.npc) end
+    if not ok then model:Hide() end
+    return height + 12
+end
+
 local function setCardIcon(texture, icon, art)
     texture.portraitDisplay = nil
     Skin.SetIcon(texture, icon or "dungeon")
@@ -1942,6 +2020,8 @@ end
 
 local function cardActionLayout(control, action)
     local visual = action.visual
+    if control.bossBadge then control.bossBadge:Hide() end
+    if control.tally then control.tally:Hide() end
     if control.meter then control.meter:Hide() end
     if control.summary then control.summary:Hide() end
     if visual and not control.visualIcon then
@@ -1978,8 +2058,30 @@ local function cardActionLayout(control, action)
         return math.max(action.height or (action.detail and 42 or 28),
             math.ceil(control.caption:GetStringHeight()) + 10)
     end
-    control.visualIcon:Show()
-    setCardIcon(control.visualIcon, visual.icon, visual.art)
+    local inset = 38
+    if visual.display or visual.bossArt then
+        if not control.bossBadge then
+            local badge = CreateFrame("Frame", nil, control)
+            badge:SetSize(48, 48)
+            badge:SetPoint("LEFT", 4, 0)
+            badge.art = Skin.FramedIcon(badge, 0, 0, 48)
+            control.bossBadge = badge
+        end
+        local badge = control.bossBadge
+        if visual.bossArt then
+            badge.art.portraitDisplay = nil
+            badge.art:SetTexture(visual.bossArt)
+            badge.art:SetTexCoord(.07, .93, .07, .93)
+        end
+        if visual.bossArt or setPortrait(badge.art, visual.display) then
+            local shade = visual.muted and .68 or 1
+            badge.art:SetVertexColor(shade, shade, shade)
+            badge:Show()
+            inset = 58
+        end
+    end
+    control.visualIcon:SetShown(inset == 38)
+    if inset == 38 then setCardIcon(control.visualIcon, visual.icon, visual.art) end
     if visual.texture then
         control.visualIcon:SetTexture(visual.texture)
         control.visualIcon:SetTexCoord(.07, .93, .07, .93)
@@ -1987,11 +2089,29 @@ local function cardActionLayout(control, action)
     end
     control.focusLine:SetShown(visual.color ~= nil)
     if visual.color then control.focusLine:SetColorTexture(unpack(visual.color)) end
-    local width = control:GetWidth() - (visual.marker and 100 or 64)
+    local width = control:GetWidth() - inset - (visual.marker and 62 or 26)
+    if visual.tally then
+        local tally = control.tally
+        if not tally then
+            tally = CreateFrame("Frame", nil, control)
+            control.tally = tally
+            tally:SetSize(116, 28)
+            tally:SetPoint("RIGHT", -28, 0)
+            tally.count = label(tally, "GameFontNormal", 0, 0, 116, true)
+            tally.count:SetFont(Skin.FontPath(), 12, "")
+            tally.count:SetJustifyH("CENTER")
+            tally.bar = Skin.ChronicleMeter(tally, 2, -21, 112, 5)
+        end
+        tally.count:SetText(visual.tally)
+        tally.count:SetTextColor(unpack(visual.progress == 100 and {.45,.91,.53} or {1,.81,.41}))
+        Skin.SetMeterProgress(tally.bar, visual.progress)
+        tally:Show()
+        width = width - tally:GetWidth() - 16
+    end
     control.caption:SetWidth(width)
     if visual.percent then
         control.subline:Hide()
-        control.caption:SetPoint("TOPLEFT", 38, -7)
+        control.caption:SetPoint("TOPLEFT", inset, -7)
         local meterTop = math.max(28, math.ceil(control.caption:GetStringHeight()) + 12)
         control.meter = control.meter or Skin.ChronicleMeter(control, 39, -28, control:GetWidth() - 114, 6)
         control.meter:ClearAllPoints()
@@ -2002,16 +2122,16 @@ local function cardActionLayout(control, action)
     end
     if not visual.detail then
         control.subline:Hide()
-        control.caption:SetPoint("LEFT", 38, 0)
-        return math.max(32, math.ceil(control.caption:GetStringHeight()) + 10)
+        control.caption:SetPoint("LEFT", inset, 0)
+        return math.max(inset == 58 and 50 or 32, math.ceil(control.caption:GetStringHeight()) + 10)
     end
-    control.caption:SetPoint("TOPLEFT", 38, -7)
+    control.caption:SetPoint("TOPLEFT", inset, inset == 58 and -9 or -7)
     control.subline:ClearAllPoints()
     control.subline:SetPoint("TOPLEFT", control.caption, "BOTTOMLEFT", 0, -2)
     control.subline:SetWidth(width)
     control.subline:SetText(visual.detail)
     control.subline:Show()
-    return math.max(43, math.ceil(control.caption:GetStringHeight() + control.subline:GetStringHeight()) + 16)
+    return math.max(inset == 58 and 50 or 43, math.ceil(control.caption:GetStringHeight() + control.subline:GetStringHeight()) + 16)
 end
 
 local function renderCardPortrait(card, portrait)
@@ -2127,6 +2247,47 @@ local function renderCardSidebar(card, sidebar, pageTop)
     side.scroll:SetVerticalScroll(math.min(sidebar.scroll or 0, side.scroll:GetVerticalScrollRange()))
 end
 
+-- Keep the same edit box while the list redraws, including its cursor position.
+local function cardSearch(f, search, top)
+    local field = f.cardSearch
+    if not search then
+        if field then
+            field.change = nil
+            field:ClearFocus()
+            field:Hide()
+        end
+        return top
+    end
+    if not field then
+        local width = f.pageWidth
+        field = edit(f, f.inset, 0, width, search.label, function(text) field.change(text) end)
+        f.cardSearch = field
+        rowIcon(field, "search", 14, 6)
+        field.hint = listLabel(field, 24, -4, width - 32, true)
+        field.count = listLabel(field, width - 136, -4, 108, true)
+        field.count:SetJustifyH("RIGHT")
+        local function clear()
+            field:ClearFocus()
+            if field:GetText() ~= "" then field.change("") end
+        end
+        field.clear = button(field, "×", width - 24, 0, 23, clear, "quiet")
+        field.clear:SetHeight(23)
+        field:SetScript("OnEscapePressed", clear)
+        field:SetScript("OnHide", function(self) self:ClearFocus() end)
+    end
+    field.change = search.change
+    field:ClearAllPoints()
+    field:SetPoint("TOPLEFT", f.inset, -top)
+    if field:GetText() ~= search.text then field:SetText(search.text) end
+    field:SetTextInsets(24, search.count and 140 or 26, 0, 0)
+    field.hint:SetText(search.label)
+    field.hint:SetShown(search.text == "")
+    field.count:SetText(search.count or "")
+    field.clear:SetShown(search.text ~= "")
+    field:Show()
+    return top + 32
+end
+
 local function prepareCard(title, subtitle, previous, page, quest, previewData, navigation, presentation)
     local host = presentation and presentation.host
     local embedded = presentation and presentation.embedded
@@ -2145,7 +2306,7 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
         f:SetFrameStrata("DIALOG")
     end
     f.refreshLibrary, f.collection, f.refreshChecklist = nil, previewData, nil
-    f.refreshReputations, f.refreshRaids = nil, nil
+    f.refreshReputations, f.refreshRaids, f.refreshBossJournal = nil, nil, nil
     if UI.textWindow then UI.textWindow:Hide() end
     local sidebar = presentation and presentation.sidebar
     local extra = sidebar and CARD_SIDEBAR_WIDTH or 0
@@ -2160,9 +2321,32 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
     end
     if sidebar and not presentation.plainTitle then renderCardPortrait(f, presentation.portrait)
     elseif f.cover then f.cover:Hide() end
+    local titleEnd = width - (embedded and previous and 175 or 54)
+    local filter = presentation and presentation.headerFilter
+    if filter then
+        local group = f.headerFilter
+        if not group then
+            group = CreateFrame("Frame", nil, f)
+            f.headerFilter = group
+            group.check = preferenceCheck(group, "", 0, 0, 120, function(checked) group.change(checked) end)
+        end
+        group.change = filter.change
+        group.check:SetChecked(filter.checked)
+        local caption = group.check.captionButton
+        caption:SetText(filter.label)
+        caption:SetWidth(math.ceil(caption.caption:GetUnboundedStringWidth()) + 8)
+        group:SetSize(23 + caption:GetWidth(), 22)
+        group:ClearAllPoints()
+        group:SetPoint("TOPLEFT", titleEnd - group:GetWidth(), embedded and -13 or -18)
+        group:Show()
+        titleEnd = titleEnd - group:GetWidth() - 12
+    elseif f.headerFilter then
+        f.headerFilter:Hide()
+        f.headerFilter.change = nil
+    end
     f.TitleText:ClearAllPoints()
     f.TitleText:SetPoint("TOPLEFT", titleInset, embedded and -12 or -13)
-    f.TitleText:SetWidth(width - titleInset - (embedded and previous and 175 or 54))
+    f.TitleText:SetWidth(titleEnd - titleInset)
     f.TitleText:SetFont(Skin.FontPath(title), embedded and 20 or CARD_TITLE_SIZE, "")
     f.TitleText:SetHeight(0)
     f.TitleText:SetText(title)
@@ -2186,6 +2370,16 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
         f.dragHandle:SetHeight(headerHeight - 5)
     end
     local pageTop = embedded and math.max(48, metaTop + metaHeight + 4) or headerHeight + 10
+    if presentation and presentation.headerProgress then
+        f.headerMeter = f.headerMeter or Skin.ChronicleMeter(f, inset + 2, 0, f.pageWidth - 4, 9)
+        f.headerMeter:ClearAllPoints()
+        f.headerMeter:SetPoint("TOPLEFT", inset + 2, -pageTop - 5)
+        Skin.SetMeterProgress(f.headerMeter, presentation.headerProgress)
+        f.headerMeter:Show()
+        pageTop = pageTop + 26
+    elseif f.headerMeter then
+        f.headerMeter:Hide()
+    end
     if navigation then
         f.navigation = f.navigation or {}
         for i, item in ipairs(navigation) do
@@ -2210,6 +2404,7 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
     elseif f.navigation then
         for _, tab in ipairs(f.navigation) do tab:Hide() end
     end
+    pageTop = cardSearch(f, presentation and presentation.search, pageTop)
     f.scroll:ClearAllPoints()
     f.scroll:SetPoint("TOPLEFT", inset + extra, -pageTop)
     f.scroll:SetPoint("BOTTOMRIGHT", -inset - 22, CARD_BOTTOM)
@@ -2246,6 +2441,9 @@ end
 local function drawCardContents(f, title, subtitle, sections, previewData, presentation, pageTop)
     local sidebar = presentation and presentation.sidebar
     local copy, y, actionIndex = {title, subtitle}, 15 + renderCollectionPreview(f, previewData), 0
+    local profile = presentation and presentation.bossProfile
+    y = y + UI.BossProfile(f, profile)
+    if profile then copy[#copy + 1] = profile.heading .. "\n" .. profile.body end
     local step = presentation and presentation.nextStep
     if step then
         local heading = L("next.title")
@@ -2297,6 +2495,7 @@ local function drawCardContents(f, title, subtitle, sections, previewData, prese
             control.rewardItem = action.rewardItem
             control:Show()
             copy[#copy + 1] = action.label
+            if action.visual and action.visual.tally then copy[#copy + 1] = action.visual.tally end
             if action.visual and action.visual.meta then
                 copy[#copy + 1] = action.visual.count .. "  ·  " .. action.visual.meta
             end
@@ -2846,6 +3045,7 @@ function UI.QuestDetails(q, previous, context, host, backLabel)
     local note = polish and KH.QuestNotes[q.id]
     local chapter = polish and KH.QuestStories.contextByQuest[q.id]
     local goal = entry and entry.tip or translation and translation.summary
+    if lore and lore.placement and (q.status == "ready" or q.status == "done") then goal = nil end
     local sections = {}
     local back = function() UI.QuestDetails(adapter.CardQuest(q.id) or q, previous, context, host, backLabel) end
     if q.firstTurnIn and q.group == "main" then
@@ -2909,7 +3109,14 @@ function UI.QuestDetails(q, previous, context, host, backLabel)
     end
     local map = approach and adapter.UiMap(approach.area)
     local label = lore and lore.firstStop and L(lore.firstStop.label) or map and L("map.objective")
+    if lore and lore.placement then label = L(lore.placement.sources) end
     local actions = waypointActions(detail.waypoints.objectives, label, nil, host)
+    if detail.waypoints.placements then
+        actions = actions or {}
+        for _, point in ipairs(detail.waypoints.placements) do
+            actions[#actions + 1] = waypointActions({point}, point.title, nil, host)[1]
+        end
+    end
     if map then
         local label = L(approach.label or "map.approach")
         local trail = waypointActions({
@@ -2974,7 +3181,9 @@ function UI.QuestDetails(q, previous, context, host, backLabel)
     local subtitle = table.concat(meta, "  ·  ")
     local presentation = {host = host, backLabel = backLabel, nextStep = KH.NextStep.Quest(q, detail)}
     local card, pageTop = showCard(q.name, subtitle, sections, previous, nil, q, nil, nil, presentation)
-    card.refreshQuestStep = function(snapshot)
+    card.refreshQuestStep = function(snapshot, bagsOnly)
+        -- Avoid rebuilding the quest snapshot for unrelated loot.
+        if bagsOnly and KH.NextStep.Quest(q, detail) == presentation.nextStep then return end
         local current = adapter.CardQuest(q.id, snapshot)
         if current and (current.status ~= q.status or KH.NextStep.Quest(current, detail) ~= presentation.nextStep) then
             local scroll = card.scroll:GetVerticalScroll()
@@ -3494,6 +3703,16 @@ function UI.OpenDungeonPlan(summary, previous, options)
     end
     if phase == "run" and options.wing then subtitle = subtitle .. "  ·  " .. guide.WingName(options.wing) end
     local route = KH.DungeonRunStages[summary.zoneID]
+    if route then
+        navigation[#navigation + 1] = {label = L("boss.tab"), icon = "album", run = function()
+            local card = host and host.page or UI.questCard
+            local scroll, side = card.scroll:GetVerticalScroll(), card.sidebar.scroll:GetVerticalScroll()
+            UI.ShowBossRecords(host, false, route.name, function()
+                UI.OpenDungeonPlan(summary, previous, {phase = phase, wing = options.wing,
+                    stage = options.stage, host = host, scroll = scroll, sidebarScroll = side})
+            end)
+        end}
+    end
     local card = showCard(summary.zoneName, subtitle, sections, previous, nil, nil, nil, navigation,
         {sidebar = sidebar, portrait = route and route.portrait, host = host, backLabel = L("chronicle.back_overview")})
     card.dungeonRun = {summary = summary, previous = previous, phase = phase, wing = options.wing, stage = options.stage}
@@ -5099,10 +5318,16 @@ local function refreshCollectionCard(card, view, host)
     end
 end
 
-function UI.RefreshRecipeStep()
+function UI.RefreshBagSteps()
     local function refresh(card, host)
-        local preview = card and card.collection
-        if not (card and card:IsShown() and preview and preview.entry.recipe) then return end
+        if not card or not card:IsShown() then return end
+        if card.quest and card.quest.status == "active" and card.refreshQuestStep then
+            local lore = KH.QuestLore[card.quest.id]
+            if lore and lore.placement then card.refreshQuestStep(nil, true) end
+            return
+        end
+        local preview = card.collection
+        if not (preview and preview.entry.recipe) then return end
         if KH.NextStep.Recipe(preview.entry, preview.selectedArea or KH.Adapter.CurrentZone()) ~= preview.nextStep then
             openCollectionEntry(preview.collection, preview.entry, card.previous, host, preview.selectedArea)
         end
