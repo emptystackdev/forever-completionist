@@ -219,6 +219,7 @@ local function init()
             or type(p.x) ~= "number" or type(p.y) ~= "number" then s[key] = nil end
     end
     KH.settings = s; started = true
+    KH.BossJournal.Start()
     KH.Statistics.Start()
     KH.Achievements.History()
     rosterDirty = characters.Identify()
@@ -324,6 +325,7 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
     elseif command == "flights" or command == "fp" or command == "loty" then KH.UI.ShowCompact("flights")
     elseif command == "rares" or command == "rare" or command == "rzadkie" then KH.UI.ShowCompact("rares")
     elseif command == "raids" or command == "raid" or command == "rajdy" then KH.UI.OpenRaids()
+    elseif command == "bosses" or command == "bossowie" or command == "journal" then KH.UI.OpenBossJournal()
     elseif command == "rep" or command == "reputations" or command == "reputacje" then
         KH.UI.OpenReputations(KH.UI.ChronicleVisible() and KH.UI.chronicle or nil)
     elseif command == "preview" then alerts.Preview(value == "ach")
@@ -468,16 +470,18 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
             KH.UI.RefreshRaids()
             local changed = KH.DungeonKeys.Scan(event)
             if changed then alerts.Collection("keys"); KH.UI.RefreshCollection("keys") end
-            if event == "BAG_UPDATE_DELAYED" then KH.UI.RefreshRecipeStep() end
+            if event == "BAG_UPDATE_DELAYED" then KH.UI.RefreshBagSteps() end
             if event == "BAG_UPDATE_DELAYED" or event == "BANKFRAME_OPENED" then refreshLibrary() end
             if (event == "BAG_UPDATE_DELAYED" or changed) and (KH.UI.DungeonRunVisible() or KH.UI.DungeonTrackerVisible()) then
                 KH.QueueRefresh()
             end
         end
     elseif event == "ENCOUNTER_END" or event == "BOSS_KILL" then
-        local encounter = ...
-        if (event == "BOSS_KILL" or select(5, ...) == 1)
-            and KH.DungeonGuide.NoteBossDefeat(KH.Adapter.CurrentDungeon(), encounter) then KH.QueueRefresh() end
+        local encounter, name, _, _, success = ...
+        if started and (event == "BOSS_KILL" or success == 1 or success == true) then
+            if KH.BossJournal.Record(encounter, name) then KH.UI.RefreshBossJournal(true) end
+            if KH.DungeonGuide.NoteBossDefeat(KH.Adapter.CurrentDungeon(), encounter) then KH.QueueRefresh() end
+        end
     elseif event == "QUEST_TURNED_IN" then
         if started then
             KH.Statistics.TurnIn(...)
@@ -494,6 +498,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         refreshLibrary()
         KH.QueueRefresh()
     elseif event == "PLAYER_REGEN_ENABLED" then
+        KH.UI.RefreshBossJournal()
         KH.UI.RefreshRaids()
         if reputationsDirty then KH.QueueRefresh() end
         if next(dirty) then collectionChanged(next(dirty)) end

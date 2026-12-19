@@ -126,7 +126,7 @@ Open **What’s left?** with **`/fc here`**. In the example below, the player ha
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.33.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.34.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Upgrading from the old addon folder? See [moving or resetting settings](addon/ForeverCompletionist/README.md#moving-or-resetting-settings).
 
@@ -165,6 +165,20 @@ The **Progress** tab marks the next 5% milestone. In **Collections**, click the 
 If you’ve finished one objective, the **Next step** on the quest card highlights the first one still open. When you’re ready to turn in, it shows the destination if known. Recipe cards can suggest a vendor or trainer in your zone.
 
 [Preview the quest card for The People's Militia](docs/images/quest-next-step.png) · [See the reward choices](docs/images/quest-rewards.png)
+
+## Boss journal
+
+Open **Instances → Bosses** or type `/fc bosses` outside combat. In the Chronicle, browse recent victories or choose **Dungeons** or **Raids**. Select a boss to see when you first defeated it, how often you won and where each record came from. A dungeon plan or raid card also opens the journal for that instance.
+
+**Recent** shows progress across the full catalog. **Dungeons** and **Raids** show separate totals and a progress bar for each instance. Each recorded encounter in the catalog counts once, including rare bosses. A group of bosses in one encounter shares a single credit. Repeat wins and victories outside the catalog remain in your history.
+
+Open **Missing** to see every boss without a recorded victory for this character. Instances closest to 100% appear first. Select **Hide completed** in Dungeons or Raids, or **Only missing** inside an instance. Both controls share a saved setting. Progress bars always show the full totals.
+
+Search by boss name, alias, instance, wing or NPC ID. While you type, **Recent** becomes **All** so you can also find bosses you haven’t defeated. Switch to **Missing** to narrow the results. **Back** restores your search and page. Press **Esc** in the field or click **×** to clear it.
+
+Browse **315 encounters across 28 dungeons and 3 raids** even before your first run. Open a portrait, drag the model to rotate it and scroll to zoom. Read a short story or quest tip for 190 encounters. The remaining cards introduce the location. Group encounters show one representative. The Lordaeron Captain card uses the Haunting Blade icon. If a model is unavailable, the card keeps its portrait or an instance icon.
+
+The journal tracks successful encounters reported by the game for each character. It can import earlier dated boss credits once from that character’s optional Forever Dungeon Journal run log. Bosses without a recorded victory appear separately below your victories. Some earlier wins may be missing. Boss victories and quest completion are counted separately.
 
 ## Dungeon plans
 

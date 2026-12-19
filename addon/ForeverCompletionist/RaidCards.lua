@@ -225,6 +225,10 @@ function UI.RenderRaids(frame, selected, supplies, offset, fromSheet)
         elseif selected == "hyjal" then
             addSection(sections, L("raid.inside"), L("raid.hyjalRoute"), nil, {icon = "zone"})
         end
+        addSection(sections, nil, nil, {{label = L("boss.title"), visual = {icon = "album"}, run = function()
+            local scroll = card.scroll:GetVerticalScroll()
+            UI.ShowBossRecords(panel, not fromSheet, raid.name, function() open(selected, false, scroll) end)
+        end}})
     end
     card = showCard(title, "", sections, previous, nil, nil, nil, tabs,
         {host = panel, embedded = not fromSheet, backLabel = supplies and raid and raid.name or L("chronicle.back_overview")})

@@ -1,5 +1,29 @@
 # Forever Completionist
 
+## 0.34.0
+
+### English
+
+- **Boss journal.** Open **Instances → Bosses**, choose **Boss journal** in the Chronicle or type `/fc bosses`. Browse recent victories, pick a dungeon or raid and select a boss to see the dates of your first, latest and repeat victories. Each dungeon plan and raid card links to its own history.
+- **Boss progress.** See your overall progress, dungeon and raid totals, and a bar for each instance. Each encounter in the built-in catalog counts once, including rare bosses. A full bar turns green. Repeat victories stay in your history.
+- **Missing bosses.** Find all remaining encounters in **Missing**, hide completed dungeons and raids, or show only missing bosses inside an instance.
+- **Boss search.** Find bosses by name, alias, instance, wing or NPC ID. Switch tabs with the same search and return from a boss card to the same results page.
+- **Boss portraits and 3D previews.** Browse 315 encounters across 28 dungeons and 3 raids before your first run. Drag a model to turn it and use the mouse wheel to zoom. Read a short story or quest tip for 190 encounters and learn about the location for the others.
+- **Earlier encounters.** The journal records new victories per character. If Forever Dungeon Journal is available, a one-time import adds dated boss records from before tracking began. Each entry shows its source. Bosses without a recorded victory appear separately. Quest percentages and achievements stay unchanged.
+- **Three quest tips.** Find Prince Galen in Stromgarde for **Sigil of Trollbane**. **Summoning Shadra** and **Summoning the Princess** now warn you before you use the scroll and explain how to retry.
+- **Grim Message (#2932).** The quest card counts Witherbark Skulls in your bags and tells you when to use Nimboya's Pike. Separate map buttons show where to collect skulls and where to plant the loaded pike. Choose either Hiri'watha or Zun'watha. Once the quest is ready to turn in, the card points to Nimboya.
+
+### Polski
+
+- **Dziennik bossów.** Otwórz **Instancje → Bossowie**, wybierz **Dziennik bossów** w Kronice lub wpisz `/fc bossowie`. Przejrzyj ostatnie zwycięstwa albo wybierz dungeon lub rajd. Kliknij bossa, żeby sprawdzić pierwszą, ostatnią i każdą kolejną wygraną. Historię instancji otworzysz też z planu dungeonu lub karty rajdu.
+- **Postęp w pokonywaniu bossów.** Sprawdź wynik łączny, osobne wyniki dungeonów i rajdów oraz paski postępu każdej instancji. Każde spotkanie z katalogu liczy się raz, również starcia z rzadkimi bossami. Przy 100% pasek zmienia kolor na zielony. Kolejne wygrane zostają w historii.
+- **Brakujący bossowie.** W zakładce **Brakujący** sprawdzisz, kogo jeszcze pokonać. Możesz też ukryć ukończone dungeony i rajdy lub wyświetlić tylko brakujących bossów w wybranej instancji.
+- **Wyszukiwarka bossów.** Wpisz nazwę bossa, jego alias, nazwę instancji, skrzydło lub ID NPC. Możesz zmienić zakładkę bez ponownego wpisywania frazy. Po powrocie z karty bossa zobaczysz tę samą stronę wyników.
+- **Portrety i modele 3D.** Jeszcze przed pierwszą wyprawą możesz obejrzeć karty 315 spotkań z 28 dungeonów i 3 rajdów. Przeciągnij model, żeby go obrócić, i użyj kółka myszy, żeby go przybliżyć. Przy 190 spotkaniach znajdziesz historię bossa lub wskazówkę, a przy pozostałych opis miejsca.
+- **Wcześniejsze walki.** Każda postać ma własny dziennik. Jeśli Forever Dungeon Journal ma zapisy z datami sprzed rozpoczęcia śledzenia, addon wczyta je jednorazowo. Przy każdym wpisie zobaczysz źródło. Bossów bez zapisanego zwycięstwa pokazujemy osobno. Procenty za zadania i osiągnięcia pozostają bez zmian.
+- **Trzy podpowiedzi.** W **Sigil of Trollbane** znajdziesz drogę do kaplicy w Stromgarde. Karty **Summoning Shadra** i **Summoning the Princess** ostrzegają przed użyciem zwoju i wyjaśniają, jak ponowić próbę.
+- **Grim Message (#2932).** Karta zadania liczy czaszki trolli Witherbark w torbach i podpowiada, kiedy użyć Nimboya's Pike. Osobne przyciski na mapie wskazują miejsca zbierania czaszek i wbicia włóczni. Wystarczy wybrać jedną z dwóch wiosek, Hiri'watha lub Zun'watha. Gdy zadanie jest gotowe do oddania, karta kieruje do Nimboyi.
+
 ## 0.33.0
 
 ### English

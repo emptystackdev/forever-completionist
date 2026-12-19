@@ -15,6 +15,14 @@ function NextStep.Quest(q, detail)
         local lore = KH.QuestLore[q.id]
         if lore and lore.maulItem and detail.finish[1] then return L("next.turn_in", detail.finish[1]) end
         if lore and lore.firstStop then return L(lore.firstStop.hint) end
+        if lore and lore.placement then
+            local placement = lore.placement
+            local stage, count = KH.Adapter.PlacementStage(placement)
+            if stage == "collect" then return L(placement.collect, count, placement.required) end
+            if stage then return L(placement[stage]) end
+            -- When the client cannot read bags, the card still shows the full instructions.
+            return
+        end
         local objectives = KH.Adapter.LiveObjectives(q)
         local route = lore and lore.approach
         if route and route.order then

@@ -308,6 +308,7 @@ local journalNames = {
     [16667] = {"Shaper's Terrace"},
     [16985] = {"Shaper's Terrace"},
 }
+Guide.JournalNames = journalNames
 
 local phases = {"before", "preparation", "optional", "outside", "inside", "run", "uncertain", "after", "ready"}
 
