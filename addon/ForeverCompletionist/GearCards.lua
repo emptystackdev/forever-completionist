@@ -1,0 +1,247 @@
+local _, KH = ...
+local UI, Skin, L, Sets = KH.UI, KH.Skin, KH.Locale.Text, KH.GearSets
+local show, add = UI.Cards.Show, UI.Cards.AddSection
+local colors = {owned={.39,.83,.47}, missing={1,.72,.24}, unknown={.69,.67,.64}}
+
+-- Let the pointer settle. The shared GameTooltip may also be owned by other addons.
+local hover, gearTip
+function UI.HideGearHover(owner)
+    if not hover or hover.owner ~= owner then return end
+    hover = nil
+    if gearTip then gearTip:Hide() end
+end
+
+function UI.GearHover(owner, id)
+    if hover then UI.HideGearHover(hover.owner) end
+    local request = {owner=owner}
+    hover = request
+    C_Timer.After(.18, function()
+        if hover ~= request or not owner:IsVisible() then return end
+        if not gearTip then
+            gearTip = CreateFrame("GameTooltip","ForeverCompletionistGearTooltip",UIParent,"GameTooltipTemplate")
+            gearTip:EnableMouse(false)
+        end
+        gearTip:SetOwner(owner,"ANCHOR_RIGHT")
+        gearTip:ClearLines()
+        if id then gearTip:SetHyperlink("item:" .. id)
+        else gearTip:AddLine(L("chronicle.rotate_character"),1,.82,0) end
+        gearTip:Show()
+    end)
+end
+
+local function dress(model)
+    model:Undress()
+    model.pendingItems = {}
+    for _, piece in ipairs(model.gearPieces) do
+        if C_Item and C_Item.IsItemDataCachedByID and not C_Item.IsItemDataCachedByID(piece.item) then
+            model.pendingItems[piece.item] = true
+        end
+        -- DressUpModel treats a number as a source ID. This is an item ID.
+        model:TryOn("item:" .. piece.item)
+    end
+    model:SetRotation(model.angle, false)
+    return true
+end
+
+local function applyOutfit(model)
+    if model.dressing or not model.gearPieces then return end
+    model.dressing = true
+    local ok, dressed = pcall(dress,model)
+    model.dressing = false
+    model.fallback:SetShown(not (ok and dressed))
+end
+
+local function updateModel(pane, row)
+    local model = pane.model
+    if model and model.setID == row.id then
+        -- A wardrobe refresh or a filter change only affects the text and badges.
+        -- Retry individual pieces that arrived late without clearing the outfit.
+        for id in pairs(model.pendingItems or {}) do
+            if C_Item and C_Item.IsItemDataCachedByID and C_Item.IsItemDataCachedByID(id) then
+                model.pendingItems[id] = nil
+                pcall(model.TryOn, model, "item:" .. id)
+            end
+        end
+        return
+    end
+    pane.fallback:SetTexture(Skin.CollectionIcon("sets", row))
+    pane.fallback:Show()
+    if not model then return end
+    model.angle, model.gearPieces, model.setID = 0, row.pieces, row.id
+    model.dressing, model.awaitingLoad = true, true
+    model:Show()
+    local ok = pcall(model.SetUnit, model, "player", false, true)
+    model.dressing = false
+    if ok then applyOutfit(model) else model:Hide() end
+end
+
+local function makePreview(card)
+    local pane = CreateFrame("Frame", nil, card.content)
+    pane:SetPoint("TOPLEFT", 15, -15)
+    local compact = card:GetHeight() < 540
+    pane:SetSize(card.textWidth, compact and 220 or 252)
+    pane.pitch = compact and 52 or 58
+    Skin.CardPanel(pane)
+    pane.fallback = pane:CreateTexture(nil, "ARTWORK")
+    pane.fallback:SetSize(96,96)
+    pane.fallback:SetPoint("CENTER")
+    local ok, model = pcall(CreateFrame,"DressUpModel",nil,pane)
+    if ok and model and model.TryOn and model.Undress and model.SetUnit then
+        pane.model = model
+        model.fallback = pane.fallback
+        model:SetScript("OnModelLoaded",function(self)
+            if not self.awaitingLoad then return end
+            self.awaitingLoad = false
+            applyOutfit(self)
+        end)
+        -- DressUpModel frames the player by width. A fixed width crops the
+        -- helm and boots in the shorter Chronicle pane.
+        local height = pane:GetHeight() - 6
+        model:SetSize(math.min(math.floor(height * 1.08), card.textWidth - 180), height)
+        model:SetPoint("CENTER")
+        model:SetPortraitZoom(0)
+        model:EnableMouse(true)
+        model:RegisterForDrag("LeftButton")
+        model.angle = 0
+        model:SetScript("OnEnter", function(self) UI.GearHover(self) end)
+        model:SetScript("OnLeave", UI.HideGearHover)
+        local function stop(self) self:SetScript("OnUpdate", nil) end
+        model:SetScript("OnDragStop", stop)
+        model:SetScript("OnHide", function(self)
+            stop(self)
+            UI.HideGearHover(self)
+            self.setID, self.gearPieces, self.awaitingLoad = nil, nil, nil
+        end)
+        model:SetScript("OnDragStart", function(self)
+            UI.HideGearHover(self)
+            self.cursor = GetCursorPosition()
+            self:SetScript("OnUpdate", function(m)
+                local x = GetCursorPosition()
+                m.angle = m.angle + (x - m.cursor) * .015 / m:GetEffectiveScale()
+                m.cursor = x
+                m:SetRotation(m.angle, false)
+            end)
+        end)
+    end
+    pane.slots = {}
+    for i = 1, 8 do
+        local slot = CreateFrame("Button", nil, pane)
+        slot:SetSize(48,48)
+        slot.icon = Skin.FramedIcon(slot,0,0,48)
+        slot.icon:SetTexCoord(.07,.93,.07,.93)
+        slot.mark = slot:CreateTexture(nil,"OVERLAY")
+        slot.mark:SetSize(20,20)
+        slot:SetScript("OnClick",function(self) UI.HideGearHover(self); self.open() end)
+        slot:SetScript("OnEnter",function(self) UI.GearHover(self,self.item) end)
+        slot:SetScript("OnLeave",UI.HideGearHover)
+        slot:SetScript("OnHide",UI.HideGearHover)
+        pane.slots[i] = slot
+    end
+    return pane
+end
+
+function UI.GearPreview(card, preview)
+    if not preview then
+        if card.gearPane then
+            if card.gearPane.model then card.gearPane.model.setID, card.gearPane.model.gearPieces = nil, nil end
+            card.gearPane:Hide()
+        end
+        return 0
+    end
+    local pane = card.gearPane or makePreview(card)
+    card.gearPane = pane
+    pane:Show()
+    local row = preview.row
+    updateModel(pane,row)
+    local half = math.ceil(row.total / 2)
+    for i, slot in ipairs(pane.slots) do
+        local piece = row.pieces[i]
+        slot:SetShown(piece ~= nil)
+        if piece then
+            local left = i <= half
+            local count, pos = left and half or row.total - half, left and i or i - half
+            slot:ClearAllPoints()
+            slot:SetPoint(left and "LEFT" or "RIGHT", left and 31 or -31, ((count + 1)/2 - pos)*pane.pitch)
+            slot.mark:ClearAllPoints()
+            if left then slot.mark:SetPoint("RIGHT",slot,"LEFT",-5,0)
+            else slot.mark:SetPoint("LEFT",slot,"RIGHT",5,0) end
+            if slot.item ~= piece.item then UI.HideGearHover(slot) end
+            slot.item = piece.item
+            slot.open = function() preview.open(i) end
+            slot.icon:SetTexture(Skin.CollectionIcon("sets",piece))
+            local tint = piece.status == "owned" and 1 or .69
+            slot.icon:SetVertexColor(tint,tint,tint)
+            Skin.SetIcon(slot.mark,piece.status == "owned" and "done" or piece.status == "missing" and "available" or "blocked")
+        end
+    end
+    return pane:GetHeight() + 12
+end
+
+local function itemAction(part, label, detail, open)
+    return {label=label, rewardItem=part.item, gearItem=part.item, visual={icon="available",
+        texture=Skin.CollectionIcon("sets",part), detail=detail, color=colors[part.status]}, run=open}
+end
+
+local function partCard(set, index, previous, host)
+    local piece = Sets.Piece(set,index)
+    local sections = {}
+    local function reopen() partCard(set,index,previous,host) end
+    local function link(id)
+        return function() if SetItemRef then SetItemRef("item:" .. id,"[" .. id .. "]","LeftButton") end end
+    end
+    local actions = {itemAction(piece,piece.name,L("sets." .. piece.status) .. "  ·  #" .. piece.item,link(piece.item))}
+    if piece.base or piece.token then
+        local id = piece.base or piece.token
+        Sets.Request(id)
+        local name = KH.GearDrops[id] and KH.GearDrops[id][1] or (C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id))
+        actions[2] = itemAction({item=id},name or "#" .. id,L(piece.base and "sets.base" or "sets.token"),link(id))
+    end
+    add(sections,nil,nil,actions)
+    if piece.quest then
+        add(sections,L("sets.quest"),piece.quest .. "\n" .. L(piece.base and "sets.upgradeHint" or "sets.raidHint"))
+    end
+    if piece.vendor then
+        UI.Cards.AddLocation(sections,L("sets.vendor"),piece.source,{piece.vendor},host)
+        add(sections,L("sets.cost"),L(set.kind == "elite" and "sets.seal" or "sets.marks"))
+    end
+    for _, pair in ipairs(piece.drops or {}) do
+        local zone, name = pair[1], pair[2]
+        local instance = KH.BossData[zone] and zone or zone:match("^[^:]+")
+        if zone:find("Blackrock Spire",1,true) then instance = "Blackrock Spire" end
+        local boss = KH.BossJournal.Find(instance,name)
+        if boss then
+            add(sections,zone,nil,{{label=boss.name,visual={icon="dungeon",display=boss.display,detail=L("sets.journal")},
+                run=function() UI.ShowGearBoss(host,instance,boss.name,reopen) end}})
+        else
+            add(sections,zone,name)
+        end
+    end
+    local card = show(piece.name,set.name,sections,previous,nil,nil,nil,nil,{host=host,embedded=host and host.gearBrowser})
+    card.refreshGearSet = reopen
+end
+
+function UI.OpenGearSet(entry, previous, host, missing, offset)
+    local row = Sets.Read(entry.gearSet)
+    local sections, actions, card = {}, {}
+    if missing == nil then missing = KronikaAzerothPreferences.onlyMissingSets == true end
+    local function open(index)
+        local scroll = card.scroll:GetVerticalScroll()
+        partCard(row.gearSet,index,function() UI.OpenGearSet(row,previous,host,missing,scroll) end,host)
+    end
+    for i, piece in ipairs(row.pieces) do
+        Sets.Request(piece.item)
+        if not missing or piece.status == "missing" then
+            actions[#actions+1] = itemAction(piece,piece.name,L("sets." .. piece.status) .. "  ·  " .. piece.source,
+                function() open(i) end)
+        end
+    end
+    if row.unknown > 0 then add(sections,nil,L("sets.waiting")) end
+    add(sections,L("sets.pieces"),#actions == 0 and L("sets.none") or nil,actions)
+    local filter = {label=L("pets.only_missing"), checked=missing,
+        change=function(value) UI.OpenGearSet(row,previous,host,value) end}
+    card = show(row.name,Sets.SourceText(row),sections,previous,nil,nil,nil,nil,
+        {host=host,embedded=host and host.gearBrowser,headerProgress=row.unknown == 0 and row.percent or nil,headerFilter=filter,
+            gearPreview={row=row,open=open}})
+    if offset then card.scroll:SetVerticalScroll(math.min(offset,card.scroll:GetVerticalScrollRange())) end
+    card.refreshGearSet = function() UI.OpenGearSet(row,previous,host,missing,card.scroll:GetVerticalScroll()) end
+end

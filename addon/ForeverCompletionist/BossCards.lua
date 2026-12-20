@@ -211,6 +211,10 @@ local function render(host, embedded, view, instance, boss, previous, index, off
     if embedded and UI.chronicle.album.category == "raids" then card.refreshRaids = card.refreshBossJournal end
 end
 
+function UI.ShowGearBoss(host, instance, boss, previous)
+    render(host, host and host.gearBrowser, "recent", instance, boss, previous)
+end
+
 function UI.ShowBossRecords(host, embedded, name, previous)
     render(host, embedded, "recent", name, nil, previous)
 end
@@ -242,5 +246,7 @@ function UI.RefreshBossJournal(changed)
     if UI.ChronicleVisible() then
         refresh(UI.chronicle.page)
         refresh(UI.chronicle.album.panel.page)
+        local gear = UI.chronicle.album.gear
+        if gear then refresh(gear.page) end
     end
 end

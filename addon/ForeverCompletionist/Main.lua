@@ -184,6 +184,7 @@ local function init()
     local hasCharacterSettings = type(KronikaHordySettings) == "table"
     local prefs = type(KronikaAzerothPreferences) == "table" and KronikaAzerothPreferences or {}
     KronikaAzerothPreferences = prefs
+    KH.WhatsNew.Start(prefs, hasCharacterSettings or next(prefs) ~= nil)
     local hasLanguage = KH.Locale.Set(prefs.locale)
     if not hasLanguage then
         -- Character settings also exist after dismissing the first-run picker.
@@ -198,7 +199,7 @@ local function init()
     if s.view ~= "overall" and s.view ~= "quests" and s.view ~= "books"
         and s.view ~= "companions" and s.view ~= "mounts" and s.view ~= "toys" and s.view ~= "recipes"
         and s.view ~= "tabards" and s.view ~= "keys" and s.view ~= "exploration" and s.view ~= "rares" and s.view ~= "flights"
-        and s.view ~= "dungeons" and s.view ~= "raids" then
+        and s.view ~= "dungeons" and s.view ~= "raids" and s.view ~= "sets" then
         s.view = "zone"
     end
     if s.view ~= "zone" then s.expanded = true end
@@ -321,6 +322,8 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
         KH.UI.collections.recipes.showProfessions()
     elseif command == "recipes" or command == "przepisy" then KH.UI.ShowCompact("recipes")
     elseif command == "tabards" or command == "tabardy" then KH.UI.ShowCompact("tabards")
+    elseif command == "sets" or command == "zestawy" then KH.UI.ShowCompact("sets")
+    elseif command == "news" or command == "nowosci" then KH.WhatsNew.Show()
     elseif command == "keys" or command == "klucze" then KH.UI.ShowCompact("keys")
     elseif command == "explore" or command == "eksploracja" then KH.UI.ShowCompact("exploration")
     elseif command == "flights" or command == "fp" or command == "loty" then KH.UI.ShowCompact("flights")
@@ -346,8 +349,8 @@ local dirty, refreshQueued = {}, false
 local function collectionChanged(view)
     if not started then return end
     -- Keep journal callbacks synchronous while browsing a collection.
-    -- Legacy emits bursts of unrelated criteria events, so coalesce those.
-    if view ~= "exploration" and not InCombatLockdown() and KH.UI.HasVisibleWindow() then
+    -- Legacy criteria and wardrobe item data arrive in bursts. Refresh them once per batch.
+    if view ~= "exploration" and view ~= "sets" and not InCombatLockdown() and KH.UI.HasVisibleWindow() then
         dirty[view] = nil
         alerts.Collection(view)
         KH.UI.RefreshCollection(view)
@@ -432,6 +435,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "ITEM_DATA_LOAD_RESULT" then
         local id, success = ...
         local tracked = KH.Tabards.OnItemData(id, success)
+        if KH.GearSets.OnItemData(id) and success then collectionChanged("sets") end
         if started and success then
             KH.UI.RefreshQuestRewards(nil, false, id)
             if tracked then collectionChanged("tabards") end
@@ -439,11 +443,13 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "TRANSMOG_COLLECTION_UPDATED" or event == "TRANSMOG_COLLECTION_SOURCE_ADDED"
         or event == "TRANSMOG_COLLECTION_SOURCE_REMOVED" then
         collectionChanged("tabards")
+        collectionChanged("sets")
     elseif event == "TOYS_UPDATED" then
         collectionChanged("toys")
     elseif event == "PLAYER_ENTERING_WORLD" then
         dungeonLocationDirty = true
         if started then
+            KH.WhatsNew.Schedule()
             if characters.Identify() then KH.RecipeBook.Sync(); rosterDirty = true end
             KH.Explorer.Invalidate()
             KH.Flights.Start()
@@ -503,7 +509,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         KH.UI.RefreshRaids()
         if reputationsDirty then KH.QueueRefresh() end
         if next(dirty) then collectionChanged(next(dirty)) end
-        if started then alerts.Play() end
+        if started then alerts.Play(); KH.WhatsNew.Schedule() end
         if pending then pending = false; KH.QueueRefresh() end
         KH.Books.RefreshMap()
         KH.Flights.RefreshMap()

@@ -24,6 +24,7 @@ local collections = {
     {view = "exploration", title = "explore.title"},
     {view = "rares", title = "rares.tab"},
     {view = "flights", title = "flights.tab"},
+    {view = "sets", title = "sets.tab"},
 }
 
 local function setProgress(bar, done, total)
@@ -428,8 +429,8 @@ function Chronicle.Create(label, button, rowIcon)
     frame.raid:Hide()
 
     local shelf = CreateFrame("Frame", nil, journal)
-    shelf:SetPoint("TOPLEFT", links, "BOTTOMLEFT", 0, -12)
-    local columns, pitch = 2, 36
+    shelf:SetPoint("TOPLEFT", links, "BOTTOMLEFT", 0, -6)
+    local columns, pitch = 2, 31
     local gap = 12
     local width = (JOURNAL_WIDTH - gap) / columns
     shelf:SetSize(JOURNAL_WIDTH, 35 + math.ceil(#collections / columns) * pitch)
@@ -441,18 +442,19 @@ function Chronicle.Create(label, button, rowIcon)
         local x = ((index - 1) % columns) * (width + gap)
         local y = -35 - math.floor((index - 1) / columns) * pitch
         local tile = button(shelf, "", x, y, width, function()
-            if view == "recipes" then UI.SelectProfession(185) else UI.ShowCompact(view) end
+            if view == "sets" then frame.album.selectCategory("sets")
+            elseif view == "recipes" then UI.SelectProfession(185) else UI.ShowCompact(view) end
         end, "action")
         tile:SetHeight(pitch - 4)
         Skin.CardAction(tile)
-        local icon = Skin.FramedIcon(tile, 3, -1, 30)
+        local icon = Skin.FramedIcon(tile, 3, -1, 25)
         icon:SetTexture(Skin.CollectionIcon(spec.view))
         icon:SetTexCoord(.07, .93, .07, .93)
         tile.name = text(tile, "GameFontHighlightSmall", 40, -2, width - 134, 13)
         tile.name:SetText(L(spec.title))
         tile.count = text(tile, "GameFontDisableSmall", width - 90, -3, 80, 12)
         tile.count:SetJustifyH("RIGHT")
-        tile.bar = Skin.SmallMeter(tile, 41, -21, width - 52, 5)
+        tile.bar = Skin.SmallMeter(tile, 41, -19, width - 52, 5)
         frame.collections[view] = tile
     end
     if #collections % columns == 1 then
@@ -482,6 +484,8 @@ function Chronicle.RefreshCollections(frame, only)
         end
     end
     KH.AchievementAlbum.Render(frame)
+    local gear = frame.album.gear
+    if gear and gear:IsVisible() and (not only or only == "sets") then gear.refresh() end
     local panel = frame.album.professions
     if panel and panel:IsVisible() and (not only or only == "recipes") then panel.refresh() end
     KH.Characters.Render(frame.roster)

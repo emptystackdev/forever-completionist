@@ -12,9 +12,9 @@ local GLOBAL_QUEST_TOP, ZONE_QUEST_TOP, ZONE_DETAILS_TOP = 218, 84, 288
 local PAGER_TOP, FOOT_TOP = 676, 714
 local WIDTH, INSET = 460, 36
 local CONTENT_WIDTH = WIDTH - 2 * INSET
-local HEADER_EXTRA, HEADER_ZONE_WIDTH = 58, CONTENT_WIDTH - 163
-local HEADER_SETTINGS_X = WIDTH - INSET - 24
-local HEADER_REPORT_X, HEADER_ACTION_Y, HEADER_ACTION_HEIGHT = HEADER_SETTINGS_X - 29, -69, 22
+local HEADER_EXTRA, HEADER_ZONE_WIDTH = 58, CONTENT_WIDTH - 184
+local HEADER_SETTINGS_X = WIDTH - 74
+local HEADER_REPORT_X, HEADER_ACTION_Y, HEADER_ACTION_HEIGHT = HEADER_SETTINGS_X - 29, -64, 30
 local HEADER_SEARCH_Y = -100
 local FULL_HEIGHT, COMPACT_HEIGHT = 758 + HEADER_EXTRA, 324 + HEADER_EXTRA
 local COLUMN_WIDTH = (CONTENT_WIDTH - 24) / 2
@@ -32,7 +32,7 @@ local instanceViews = {{"dungeons", "dungeon.list", "dungeon"}, {"raids", "raid.
     {"bosses", "boss.tab", "album"}}
 local collectionViews = {{"books", "books.title"}, {"companions", "pets.tab"}, {"mounts", "mounts.tab"},
     {"toys", "toys.tab"}, {"recipes", "recipes.tab"}, {"tabards", "tabards.tab"}, {"keys", "keys.tab"},
-    {"exploration", "explore.title"}, {"rares", "rares.tab"}, {"flights", "flights.tab"}}
+    {"exploration", "explore.title"}, {"rares", "rares.tab"}, {"flights", "flights.tab"}, {"sets", "sets.tab"}}
 local viewLabel, collectionView = {}, {}
 for _, view in ipairs(views) do viewLabel[view[1]] = view[2] end
 for _, view in ipairs(instanceViews) do viewLabel[view[1]] = view[2] end
@@ -919,7 +919,7 @@ function UI.Create()
     local titleLeft = INSET + 53
     f.TitleText:ClearAllPoints()
     f.TitleText:SetPoint("TOPLEFT", titleLeft, -14)
-    f.TitleText:SetPoint("TOPRIGHT", -49, -14)
+    f.TitleText:SetPoint("TOPRIGHT", HEADER_REPORT_X - WIDTH - 9, -14)
     f.TitleText:SetFont(Skin.FontPath(), 19, "")
     f.TitleText:SetHeight(0)
     f.TitleText:SetText(KH.displayName)
@@ -976,12 +976,18 @@ function UI.Create()
         UI.ShowTooltip(self, L("zone.current"), {UI.currentZoneName or L("zone.open_current")})
     end)
     UI.currentZone:SetScript("OnLeave", UI.HideTooltip)
-    UI.chronicleButton = button(f, L("chronicle.open"), INSET + HEADER_ZONE_WIDTH + 7, HEADER_ACTION_Y, 92,
-        function() UI.OpenChronicle() end, "standard", 12)
-    UI.chronicleButton:SetHeight(HEADER_ACTION_HEIGHT)
-    buttonIcon(UI.chronicleButton, "books")
-    UI.chronicleButton.new = Skin.Selected(UI.chronicleButton)
-    UI.chronicleButton.new:SetWidth(90)
+    local launch = button(f, L("chronicle.open"), INSET + HEADER_ZONE_WIDTH + 8, HEADER_ACTION_Y,
+        CONTENT_WIDTH - HEADER_ZONE_WIDTH - 8, function() UI.HideTooltip(); UI.OpenChronicle() end, "primary", 13)
+    UI.chronicleButton = launch
+    launch:SetHeight(HEADER_ACTION_HEIGHT)
+    launch.icon = rowIcon(launch, "books", 20, 9)
+    Skin.SetIcon(launch.icon, "books", true)
+    launch.caption:ClearAllPoints()
+    launch.caption:SetPoint("LEFT", 32, 0)
+    launch.caption:SetWidth(launch:GetWidth() - 57)
+    launch.arrow = Skin.RightArrow(launch, 10)
+    launch.new = Skin.Selected(launch)
+    launch.new:SetWidth(launch:GetWidth() - 4)
     UI.chronicleButton.new:SetShown((KH.Chronicle.HasNewAchievements() or KH.Chronicle.HasNewStatistics()))
     UI.chronicleButton:SetScript("OnEnter", function(self)
         local lines = {L("chronicle.nav.summary")}
@@ -991,15 +997,15 @@ function UI.Create()
         UI.ShowTooltip(self, L("chronicle.open"), lines)
     end)
     UI.chronicleButton:SetScript("OnLeave", UI.HideTooltip)
-    UI.bugReport = button(f, "", HEADER_REPORT_X, HEADER_ACTION_Y, 23,
+    UI.bugReport = button(f, "", HEADER_REPORT_X, -17, 23,
         function() UI.OpenBugReport() end, "quiet")
     rowIcon(UI.bugReport, "report", 17, 3)
-    UI.bugReport:SetHeight(HEADER_ACTION_HEIGHT)
+    UI.bugReport:SetHeight(24)
     UI.bugReport:SetScript("OnEnter", function(self) UI.ShowTooltip(self, L("report.quest_title"), {}) end)
     UI.bugReport:SetScript("OnLeave", UI.HideTooltip)
-    UI.settingsButton = button(f, "", HEADER_SETTINGS_X, HEADER_ACTION_Y, 24,
+    UI.settingsButton = button(f, "", HEADER_SETTINGS_X, -17, 24,
         function() UI.ToggleSettings() end, "quiet")
-    UI.settingsButton:SetHeight(HEADER_ACTION_HEIGHT)
+    UI.settingsButton:SetHeight(24)
     local cog = UI.settingsButton:CreateTexture(nil, "ARTWORK")
     cog:SetSize(18, 18)
     cog:SetPoint("CENTER")
@@ -2020,6 +2026,11 @@ end
 
 local function cardActionLayout(control, action)
     local visual = action.visual
+    if control.gearItem ~= action.gearItem then UI.HideGearHover(control) end
+    control.gearItem = action.gearItem
+    if action.gearItem and not control.arrow then control.arrow = Skin.RightArrow(control, 15) end
+    if control.arrow then control.arrow:SetShown(action.gearItem ~= nil) end
+    control.marker:SetShown(not action.gearItem)
     if control.bossBadge then control.bossBadge:Hide() end
     if control.tally then control.tally:Hide() end
     if control.meter then control.meter:Hide() end
@@ -2089,7 +2100,7 @@ local function cardActionLayout(control, action)
     end
     control.focusLine:SetShown(visual.color ~= nil)
     if visual.color then control.focusLine:SetColorTexture(unpack(visual.color)) end
-    local width = control:GetWidth() - inset - (visual.marker and 62 or 26)
+    local width = control:GetWidth() - inset - (action.gearItem and 42 or visual.marker and 62 or 26)
     if visual.tally then
         local tally = control.tally
         if not tally then
@@ -2307,6 +2318,7 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
     end
     f.refreshLibrary, f.collection, f.refreshChecklist = nil, previewData, nil
     f.refreshReputations, f.refreshRaids, f.refreshBossJournal = nil, nil, nil
+    f.refreshGearSet = nil
     if UI.textWindow then UI.textWindow:Hide() end
     local sidebar = presentation and presentation.sidebar
     local extra = sidebar and CARD_SIDEBAR_WIDTH or 0
@@ -2443,6 +2455,7 @@ local function drawCardContents(f, title, subtitle, sections, previewData, prese
     local copy, y, actionIndex = {title, subtitle}, 15 + renderCollectionPreview(f, previewData), 0
     local profile = presentation and presentation.bossProfile
     y = y + UI.BossProfile(f, profile)
+    y = y + UI.GearPreview(f, presentation and presentation.gearPreview)
     if profile then copy[#copy + 1] = profile.heading .. "\n" .. profile.body end
     local step = presentation and presentation.nextStep
     if step then
@@ -2477,6 +2490,7 @@ local function drawCardContents(f, title, subtitle, sections, previewData, prese
                 control.marker:SetFont(Skin.FontPath(), 13, "")
                 control.mapIcon = rowIcon(control, "pin", 15, f.textWidth - 81)
                 control:SetScript("OnEnter", function(self)
+                    if self.gearItem then return UI.GearHover(self, self.gearItem) end
                     if self.rewardItem and GameTooltip then
                         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
                         GameTooltip:SetHyperlink("item:" .. self.rewardItem)
@@ -2484,8 +2498,10 @@ local function drawCardContents(f, title, subtitle, sections, previewData, prese
                     end
                 end)
                 control:SetScript("OnLeave", function(self)
+                    if self.gearItem then return UI.HideGearHover(self) end
                     if self.rewardItem and GameTooltip then GameTooltip:Hide() end
                 end)
+                control:SetScript("OnHide", UI.HideGearHover)
                 f.actions[actionIndex] = control
             end
             control:ClearAllPoints()
@@ -4276,7 +4292,7 @@ local function collectionRow(panel, y, icon, open, onHover, x, width)
     local chevron = label(row, "GameFontNormalSmall", width - 16, -5, 12)
     chevron:SetFont(Skin.FontPath(), 17, ""); chevron:SetText("›")
     row:SetScript("OnEnter", function(self)
-        if self.entry then UI.ShowTooltip(self, self.entry.name, onHover(self.entry)) end
+        if self.entry and not self.entry.gearSet then UI.ShowTooltip(self, self.entry.name, onHover(self.entry)) end
     end)
     row:SetScript("OnLeave", UI.HideTooltip)
     row:SetScript("OnClick", function(self)
@@ -4537,6 +4553,7 @@ function UI.RefreshLibrary(changed)
 end
 
 local function collectionMeta(entry, includeSource)
+    if entry.gearSet then return KH.GearSets.SourceText(entry) end
     if entry.flight then return KH.Flights.Label(entry) end
     if entry.rareZone or entry.rare then return KH.Rares.SourceText(entry) end
     if entry.exploration then return KH.Explorer.SourceText(entry) end
@@ -4561,6 +4578,7 @@ local function collectionMeta(entry, includeSource)
 end
 
 local function openCollectionEntry(collection, entry, previous, host, selectedArea)
+    if entry.gearSet then return UI.OpenGearSet(entry, previous, host) end
     if entry.rareZone then return UI.OpenRareZone(entry, previous, host) end
     if entry.rare then return UI.OpenRare(entry, previous, host) end
     if entry.exploration then return UI.OpenExploration(entry, previous, host) end
@@ -5081,6 +5099,120 @@ function UI.CreateProfessionPanel(host, text)
     return panel
 end
 
+-- Keep this browser under the Chronicle header, including the outfit, source
+-- and encounter cards. Compact panel filters are independent of this list.
+function UI.CreateGearPanel(frame, text)
+    local parent = frame.album.panel
+    local panel = CreateFrame("Frame", nil, parent)
+    panel:SetPoint("TOPLEFT")
+    panel:SetSize(parent:GetWidth(), parent:GetHeight())
+    panel.gearBrowser = true
+    local list = CreateFrame("Frame", nil, panel)
+    list:SetAllPoints()
+    panel.list = list
+    list.page, list.scope, list.rows, list.tabs = 1, 1, {}, {}
+    local width = panel:GetWidth() - 32
+
+    local function reset()
+        list.page = 1
+        panel.refresh()
+    end
+    text(list, "GameFontNormal", 16, -14, 158, 19):SetText(L("sets.tab"))
+    for index, key in ipairs(KH.GearSets.scopes) do
+        local tab = button(list, L(key), 0, 0, 1, function()
+            list.scope = index
+            reset()
+        end, "tab", 13)
+        selectionMarker(tab)
+        list.tabs[index] = tab
+    end
+    fitTabRow(list.tabs, 180, -10, width - 164, 14)
+    Skin.Divider(list, 16, -41, width)
+    list.search = edit(list, 16, -51, 284, L("sets.search"), reset)
+    list.searchHint = text(list.search, "GameFontDisableSmall", 8, -4, 268, 11)
+    list.searchHint:SetText(L("sets.search"))
+    list.missing = preferenceCheck(list, L("pets.only_missing"), 314, -51, 119, reset)
+    list.classes = preferenceCheck(list, L("sets.classes"), 464, -51, 135, reset)
+    list.tip = text(list, "GameFontDisableSmall", 16, -85, width - 114, 11)
+    list.count = text(list, "GameFontNormal", 16 + width - 110, -84, 110, 12)
+    list.count:SetJustifyH("RIGHT")
+    list:SetScript("OnHide", function() list.search:ClearFocus() end)
+
+    function panel.open()
+        if panel.page then panel.page:Hide() end
+        list:Show()
+        panel.refresh()
+    end
+    local function openRow(self)
+        if not self.entry or InCombatLockdown() then return end
+        list:Hide()
+        UI.OpenGearSet(self.entry, panel.open, panel, list.missing:GetChecked() == true)
+    end
+    for i = 1, 8 do
+        local row = button(list, "", 16, -109 - (i-1)*44, width, openRow, "action")
+        row:SetHeight(41)
+        Skin.CardAction(row)
+        row.icon = Skin.FramedIcon(row, 2, -1, 39)
+        row.icon:SetTexCoord(.07,.93,.07,.93)
+        row.name = text(row, "GameFontHighlight", 47, -4, width - 236, 13)
+        row.group = text(row, "GameFontDisableSmall", 47, -22, width - 236, 11)
+        row.status = rowIcon(row, "blocked", 17, width - 180)
+        row.progress = text(row, "GameFontNormal", width - 159, -5, 120, 12)
+        row.progress:SetJustifyH("RIGHT")
+        row.bar = Skin.ChronicleMeter(row, width - 155, -26, 116, 6)
+        row.arrow = Skin.RightArrow(row, 12)
+        list.rows[i] = row
+    end
+    list.empty = text(list, "GameFontDisableSmall", 16, -129, width, 13)
+    list.empty:SetJustifyH("CENTER")
+    list.prev = button(list, "‹", 16, -467, 42, function()
+        list.page = list.page - 1
+        panel.refresh()
+    end, "standard", 18)
+    list.next = button(list, "›", 16 + width - 42, -467, 42, function()
+        list.page = list.page + 1
+        panel.refresh()
+    end, "standard", 18)
+    list.pages = text(list, "GameFontHighlightSmall", 65, -474, width - 98, 12)
+    list.pages:SetJustifyH("CENTER")
+
+    function panel.refresh()
+        if not list:IsShown() then
+            local page = panel.page
+            if page and page.refreshGearSet then page.refreshGearSet() end
+            return
+        end
+        local query = list.search:GetText() or ""
+        local rows, counts = KH.GearSets.List(false, list.missing:GetChecked(), query, false,
+            list.scope, list.classes:GetChecked())
+        list.searchHint:SetShown(query == "")
+        list.tip:SetText(L(counts.ready and "sets.tip" or "sets.waiting"))
+        list.count:SetText(counts.ready and L("chronicle.fraction",counts.owned,counts.target) or "—")
+        for i, tab in ipairs(list.tabs) do
+            tab.selected:SetShown(i == list.scope)
+            tab:SetEnabled(i ~= list.scope)
+        end
+        list.empty:SetShown(#rows == 0)
+        list.empty:SetText(L(query:find("%S") and "search.no_matches" or "sets.empty"))
+        local offset = collectionPage(list,#rows)
+        for i, row in ipairs(list.rows) do
+            local entry = rows[offset+i]
+            row.entry = entry
+            row:SetShown(entry ~= nil)
+            if entry then
+                row.name:SetText(entry.name)
+                row.group:SetText(entry.group)
+                row.icon:SetTexture(Skin.CollectionIcon("sets",entry))
+                Skin.SetIcon(row.status,entry.status == "owned" and "done" or entry.status == "missing" and "available" or "blocked")
+                row.progress:SetText(L("chronicle.fraction",entry.done,entry.total) .. "  ·  " ..
+                    (entry.unknown > 0 and "?" or entry.percent .. "%"))
+                Skin.SetMeterProgress(row.bar, entry.unknown == 0 and entry.percent or nil)
+            end
+        end
+    end
+    return panel
+end
+
 local function createCollectionList(parent, view, locale, provider, paidPreference, missingPreference)
     local panel = CreateFrame("Frame", nil, parent)
     panel:SetAllPoints()
@@ -5092,9 +5224,15 @@ local function createCollectionList(parent, view, locale, provider, paidPreferen
     local flights = view == "flights"
     local hasScope = view ~= "keys" and view ~= "exploration" and view ~= "rares"
     if flights then scopeLabels = {"flights.all", "flights.kalimdor", "flights.eastern"} end
+    if view == "sets" then scopeLabels = KH.GearSets.scopes end
     if not hasScope then scopeLabels = {} end
     for index, key in ipairs(scopeLabels) do
         local tab = button(panel, L(key), INSET, -165, CONTENT_WIDTH, function()
+            if view == "sets" then
+                collection.scope, collection.page = index, 1
+                UI.RenderCollections()
+                return
+            end
             if flights then
                 collection.continent = index == 2 and 1414 or index == 3 and 1415 or nil
                 collection.page = 1
@@ -5125,7 +5263,12 @@ local function createCollectionList(parent, view, locale, provider, paidPreferen
         KronikaAzerothPreferences[missingPreference] = checked
         reset()
     end)
-    if flights then
+    if view == "sets" then
+        collection.allClasses = preferenceCheck(panel, L("sets.classes"), INSET + 194, -193, CONTENT_WIDTH - 218, function(checked)
+            collection.browse = checked
+            reset()
+        end)
+    elseif flights then
         collection.pins = preferenceCheck(panel, L("flights.pins"), INSET + 194, -193, CONTENT_WIDTH - 218, function(checked)
             KH.settings.flightPins = checked
             KH.Flights.RefreshMap()
@@ -5179,6 +5322,7 @@ function UI.CreateCollectionLists(parent)
         exploration = createCollectionList(parent, "exploration", "explore", KH.Explorer, nil, "onlyMissingExploration"),
         rares = createCollectionList(parent, "rares", "rares", KH.Rares, nil, "onlyMissingRares"),
         flights = createCollectionList(parent, "flights", "flights", KH.Flights, nil, "onlyMissingFlights"),
+        sets = createCollectionList(parent, "sets", "sets", KH.GearSets, nil, "onlyMissingSets"),
     }
 end
 
@@ -5201,6 +5345,9 @@ function UI.RenderCollections()
         rows, counts = collection.provider.List(showPaid, onlyMissing, query, accountWide, collection.zoneOnly, nil, prof)
         collection.professionButton:SetText(KH.RecipeBook.Name(prof) .. "   ›")
         UI.collectionNav.icon:SetTexture(KH.RecipeBook.Icon(prof))
+    elseif collection.allClasses then
+        rows, counts = KH.GearSets.List(false, onlyMissing, query, false, collection.scope, collection.browse)
+        collection.allClasses:SetChecked(collection.browse == true)
     elseif flights then
         rows, counts = KH.Flights.List(false, onlyMissing, query, false, collection.continent)
         flightScope = collection.continent == 1414 and counts.kalimdor or collection.continent == 1415 and counts.eastern or counts
@@ -5217,6 +5364,7 @@ function UI.RenderCollections()
     for index, tab in ipairs(collection.scopeTabs) do
         local selected = (index == 2) == ((cooking and collection.zoneOnly == true) or (not cooking and accountWide))
         if flights then selected = index == (collection.continent == 1414 and 2 or collection.continent == 1415 and 3 or 1) end
+        if collection.allClasses then selected = index == (collection.scope or 1) end
         tab:SetEnabled(not selected)
         tab.selected:SetShown(selected)
     end
@@ -5247,6 +5395,9 @@ function UI.RenderCollections()
             caption = "|cff73cf73" .. L("recipes.zone_done", caption) .. "|r"
         end
         collection.sourceCount:SetText(caption)
+    elseif collection.allClasses then
+        detail = L("sets.tip")
+        collection.sourceCount:SetText(L(counts.ready and "sets.tip" or "sets.waiting"))
     elseif flights then
         detail = counts.ready and L("flights.progress", counts.owned, counts.target) or L("flights.source.unknown")
         collection.sourceCount:SetText(flightScope.unknown > 0 and L("flights.check", flightScope.unknown) or L("flights.tip"))
@@ -5271,7 +5422,7 @@ function UI.RenderCollections()
     end
 
     collectionHeader(counts.owned, (counts.ready or partial) and counts.target or nil, detail,
-        cooking or collection.view == "exploration" or collection.view == "rares" or collection.view == "flights")
+        cooking or collection.allClasses or collection.view == "exploration" or collection.view == "rares" or collection.view == "flights")
     local offset = collectionPage(collection, #rows)
     local waiting = (onlyMissing or collection.view ~= "companions") and not counts.ready
         and not (cooking and KH.RecipeBook.Active(prof) == false)
@@ -5285,6 +5436,7 @@ function UI.RenderCollections()
 end
 
 local function refreshCollectionCard(card, view, host)
+    if view == "sets" and card and card:IsShown() and card.refreshGearSet then card.refreshGearSet() end
     local preview = card and card.collection
     if not (card and card:IsShown() and preview and preview.collection.view == view) then return end
     if view == "flights" then

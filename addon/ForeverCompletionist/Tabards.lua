@@ -50,9 +50,14 @@ local function ownership(id)
         end
         if not appearance or appearance == 0 then return end
     end
-    if wardrobe.PlayerHasTransmogByItemInfo then return wardrobe.PlayerHasTransmogByItemInfo(id) end
+    if wardrobe.PlayerHasTransmogByItemInfo then
+        local known = wardrobe.PlayerHasTransmogByItemInfo(id)
+        if type(known) == "boolean" then return known end
+    end
     if wardrobe.PlayerHasTransmog then return wardrobe.PlayerHasTransmog(id) end
 end
+
+Tabards.AppearanceOwned = ownership
 
 function Tabards.SourceText(entry)
     return L("tabards.source." .. entry.id)

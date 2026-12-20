@@ -8,7 +8,7 @@ local tabs = {
     {"overview", "album.overview", "overall"}, {"world", "album.zones", "zone"},
     {"dungeons", "dungeon.list", "dungeon"}, {"other", "overview.other_categories", "quests"},
     {"collections", "collections.tab", "books"}, {"professions", "profession.title", "professions"},
-    {"earned", "status.done", "done"},
+    {"sets", "sets.tab", "sets"}, {"earned", "status.done", "done"},
     {"reputations", "rep.title", "reputations"}, {"raids", "raid.title", "raids"},
     {"bosses", "boss.title", "album"},
 }
@@ -63,7 +63,8 @@ local function goals(frame)
                 id = entry.id or entry.book.item, name = entry.name, entry = entry, category = "item", view = collection,
                 total = known and (entry.total or 1),
                 done = known and (entry.done or ((entry.status == "owned" or entry.status == "delivered") and 1 or 0)),
-                detail = entry.flight and KH.Flights.Label(entry)
+                detail = entry.gearSet and KH.GearSets.SourceText(entry)
+                    or entry.flight and KH.Flights.Label(entry)
                     or entry.rareZone and KH.Rares.SourceText(entry)
                     or entry.exploration and KH.Explorer.SourceText(entry)
                     or entry.key and L("keys.location." .. entry.location)
@@ -104,6 +105,7 @@ local function openGoal(frame, goal)
         if goal.entry.book then UI.OpenBook(goal.entry.book, back, frame)
         else UI.OpenCollectionEntry(UI.collections[goal.view], goal.entry, back, frame) end
     elseif goal.category == "collections" then
+        if goal.id == "sets" then return album.selectCategory("sets") end
         album.parentPage, album.page, album.collection = album.page, 1, goal.id
         album.expandedID, album.expandedCategory = nil, nil
         Album.Render(frame)
@@ -129,6 +131,14 @@ end
 
 local function previewText(frame, goal)
     if goal.entry then
+        if goal.entry.gearSet then
+            local names = {}
+            for _, piece in ipairs(goal.entry.pieces) do
+                if piece.status == "missing" then names[#names + 1] = piece.name end
+                if #names == 2 then break end
+            end
+            return #names > 0 and table.concat(names, "  ·  ") or L("sets.tip")
+        end
         if goal.entry.rareZone then
             local names = {}
             for _, member in ipairs(goal.entry.mobs) do
@@ -336,7 +346,10 @@ function Album.Create(frame, text, button, collections)
     text(menu, "GameFontNormal", 13, -15, 185, 16):SetText(L("album.catalog"))
     a.tabs = {}
     local function selectCategory(key, profession)
-        if key == "professions" then
+        if key == "sets" then
+            if not a.gear then a.gear = UI.CreateGearPanel(frame, text) end
+            a.gear.open()
+        elseif key == "professions" then
             if not a.professions then a.professions = UI.CreateProfessionPanel(frame, text) end
             a.professions.open(profession)
         end
@@ -369,10 +382,10 @@ function Album.Create(frame, text, button, collections)
         rowLabel(text, tab, "GameFontHighlightSmall", 38, 153, 14):SetText(L(spec[2]))
         a.tabs[key] = tab
     end
-    Skin.Divider(menu, 13, -323, 188)
+    Skin.Divider(menu, 13, -348, 188)
     a.zoneMap = CreateFrame("Frame", nil, menu)
-    a.zoneMap:SetPoint("TOPLEFT", 13, -335)
-    a.zoneMap:SetSize(188, 44)
+    a.zoneMap:SetPoint("TOPLEFT", 13, -355)
+    a.zoneMap:SetSize(188, 26)
     a.zoneMap.tiles, a.zoneMap.tint = {}, {.80, .74, .60}
     a.zoneMap.fallback = a.zoneMap:CreateTexture(nil, "BACKGROUND")
     a.zoneMap.fallback:SetAllPoints()
@@ -456,7 +469,9 @@ function Album.Render(frame, reopening)
     end
     local embedded = a.category == "reputations" or a.category == "raids" or a.category == "bosses"
     local professions = a.category == "professions"
-    a.list:SetShown(not embedded and not professions)
+    local gear = a.category == "sets"
+    a.list:SetShown(not embedded and not professions and not gear)
+    if a.gear then a.gear:SetShown(gear) end
     if a.professions then a.professions:SetShown(professions) end
     if not embedded and a.panel.page then a.panel.page:Hide() end
     local overview = a.category == "overview" and not a.collection
@@ -486,6 +501,10 @@ function Album.Render(frame, reopening)
     if not a.collection then trackCompletions(a, list) end
     a.seal:SetShown(a.latest ~= nil)
     if a.latest then a.seal:SetText(L("album.seal", a.latest.name)) end
+    if gear then
+        if reopening then a.gear.refresh() end
+        return
+    end
     if professions then
         if reopening then a.professions.refresh() end
         return
