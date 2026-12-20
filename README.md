@@ -12,7 +12,7 @@ This shaman has finished **9 of 10 zones** for **Well Travelled**. Durotar is at
 
 ![Well Travelled showing one quest left in Durotar and one in Desolace](docs/images/achievement-requirements.png)
 
-The full catalog has **90 achievements across eight categories**, including three secrets, worth up to **1,950 points**. Your goals reflect the professions you know. The addon credits confirmed past progress when you first log in and celebrates new achievements as you earn them.
+The full catalog has **93 achievements across eight categories**, including three secrets, worth up to **2,000 points**. Your goals reflect the professions you know. The addon credits confirmed past progress when you first log in and celebrates new achievements as you earn them.
 
 ![Well Travelled achievement banner awarding 15 points](docs/images/achievement-banner.png)
 
@@ -126,7 +126,7 @@ Open **What’s left?** with **`/fc here`**. In the example below, the player ha
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.34.1** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.35.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Use `/fc language` to choose **English** or **Polski** for all characters. If an earlier version switched to Polish unexpectedly, select **English** once to restore it.
 
@@ -138,7 +138,7 @@ Drag the lower-right corner to resize the main window. The addon remembers the s
 
 ## Chronicle
 
-Left-click the book beside the minimap or type `/fc chronicle`. The **Progress** tab shows your next milestone, the zones closest to 100% and the goals you’ve already finished. Expand a row to see which quests are left. Click a dungeon row to open its plan.
+Click **Open Chronicle** beside the current zone, left-click the book beside the minimap or type `/fc chronicle`. The **Progress** tab shows your next milestone, the zones closest to 100% and the goals you’ve already finished. Expand a row to see which quests are left. Click a dungeon row to open its plan.
 
 ![Chronicle navigation with five tabs, nine completed zones and one quest left in Durotar and Desolace](docs/images/achievement-chronicle.png)
 
@@ -156,7 +156,7 @@ Open **Zone** and click the zone name. Search by name or area ID, compare comple
 
 ![Preview of the Felwood quest list and the zone picker with Felwood selected](docs/images/compact-zone.png)
 
-The **Progress** tab marks the next 5% milestone. In **Collections**, click the current collection name to see all ten collections and their progress. Pick a tile to switch lists. Each character remembers the last collection you opened. Recipes show the finished food.
+The **Progress** tab marks the next 5% milestone. In **Collections**, click the current collection name to see all eleven collections and their progress. Pick a tile to switch lists. Each character remembers the last collection you opened. Recipes show the finished food.
 
 [Compare zone progress](docs/images/compact-progress.png) · [Browse companion pets](docs/images/companion-pets.png) · [Find a cooking recipe](docs/images/cooking-list.png)
 
@@ -223,6 +223,14 @@ The catalog adapts location data from [Librarian Books Forever](https://www.curs
 **My faction** shows shared entries and sources accessible to the current faction and class. **Whole account** includes both factions and other classes. The selected scope applies to the Pets, Mounts and Toys lists and their progress bars. Each collectible counts once within that scope. Cards display faction, account ownership and any known riding requirements separately.
 
 A faction-specific pet quest is assigned to its documented faction. Pets with a tradable teaching item stay available in both views, even if a vendor or quest giver serves only one side. [Forever companion sources](https://www.wowhead.com/forever/guide/lotr-a-collectors-guide-to-wow-forever-34946)
+
+## Gear sets
+
+Choose **Open Chronicle → Progress → Gear sets** to browse the catalog and its boss cards alongside the category menu. For the compact list, use **Collections → Gear sets** or type `/fc sets`. Try on a full outfit, drag the model to rotate it, then select a piece to see its sources. Follow a boss link into the journal, look up a quest step or mark a PvP vendor on the map.
+
+The catalog has 118 variants across both factions, including dungeon sets, Tier 0.5 upgrades, Tier 1 and PvP armor. The default list and the three new achievements use your class and armor type. **All classes** expands the list for your faction without changing achievement progress. The wardrobe supplies the counts. A question mark means the game has not confirmed that appearance. **Only missing** skips unconfirmed pieces.
+
+Returning players see **What’s new** once per account after this update. Reopen it with `/fc news`.
 
 ## Flight paths
 

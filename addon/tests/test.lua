@@ -751,6 +751,8 @@ assert(loadfile(ADDON_PATH.."MountData.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Mounts.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Toys.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Tabards.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."GearSetData.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."GearSets.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."DungeonKeys.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."NextStep.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."QuestRewardData.lua"))("ForeverCompletionist",KH)
@@ -769,6 +771,8 @@ assert(loadfile(ADDON_PATH.."RaidCards.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."BossJournal.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."BossData.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."BossCards.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."GearCards.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."WhatsNew.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Chronicle.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."AchievementAlbum.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Characters.lua"))("ForeverCompletionist",KH)
@@ -1895,7 +1899,7 @@ test("header shortcut, collection picker, and book controls fit without overlap"
     local ui = KH.UI
     local oldView = KH.settings.view
     ui.ShowView("books")
-    local groups = {{ui.currentZone, ui.bugReport, ui.settingsButton}, ui.viewTabs,
+    local groups = {{ui.currentZone, ui.chronicleButton}, {ui.frame.TitleText, ui.bugReport, ui.settingsButton, ui.frame.CloseButton}, ui.viewTabs,
         {ui.collectionNav}, ui.bookTabs}
     local nav = bounds(ui.collectionNav, ui.frame)
     assert(nav.y > bounds(ui.viewTabs[1], ui.frame).y + ui.viewTabs[1].height)
@@ -1915,6 +1919,8 @@ test("header shortcut, collection picker, and book controls fit without overlap"
     assert(questSearch.y + questSearch.h < bounds(ui.viewTabs[1], ui.frame).y)
     local shortcutY = bounds(ui.currentZone, ui.frame).y
     for _, widget in ipairs(groups[1]) do eq(bounds(widget, ui.frame).y, shortcutY) end
+    assert(bounds(ui.bugReport,ui.frame).y + ui.bugReport.height < shortcutY)
+    eq(bounds(ui.bugReport,ui.frame).y,bounds(ui.settingsButton,ui.frame).y)
     for _, group in ipairs(groups) do
         local right = 0
         for _, widget in ipairs(group) do
@@ -5468,7 +5474,7 @@ test("compact frames and collection meters use Chronicle artwork with a marker o
     local ui, skin = KH.UI, KH.Skin
     local meters = {ui.bar, ui.overallBar, ui.collectionNav.bar}
     for _, tile in ipairs(ui.collectionMenu.tiles) do meters[#meters+1] = tile.bar end
-    eq(#meters, 13)
+    eq(#meters, 14)
     for _, frame in ipairs({ui.frame, ui.picker, ui.questCard, ui.textWindow}) do
         eq(frame.wood.backdrop.edgeFile, ui.chronicle.wood.backdrop.edgeFile)
     end
@@ -5492,7 +5498,7 @@ end)
 test("collection icons, both lines of text and status stay separate on every compact row", function()
     local lists = {KH.UI.bookRows}
     for _, list in pairs(KH.UI.collections) do lists[#lists+1] = list.rows end
-    eq(#lists, 10)
+    eq(#lists, 11)
     for _, rows in ipairs(lists) do
         eq(#rows, rows == KH.UI.bookRows and 13 or 12)
         for _, row in ipairs(rows) do
@@ -6066,13 +6072,13 @@ test("collection picker fits both languages, remembers a character's choice and 
         nav.scripts.OnClick()
         eq(search.focus, false)
         eq(nav.up.shown, true)
-        eq(#menu.tiles, 10)
+        eq(#menu.tiles, 11)
         local rare = bounds(menu.tiles[9],menu)
         local soon = bounds(menu.tiles[10],menu)
         eq(rare.w,menu.tiles[1].width)
         eq(soon.w,rare.w);eq(soon.h,rare.h);eq(soon.y,rare.y)
         eq(soon.x,bounds(menu.tiles[2],menu).x)
-        eq(menu.placeholder,nil)
+        assert(menu.placeholder and menu.tiles[11].scripts.OnClick)
         eq(menu.tiles[10].nameLabel.text,locale=="plPL" and "Punkty lotów" or "Flight paths")
         assert(menu.tiles[10].scripts.OnClick and menu.tiles[10].bar)
         eq(menu.tiles[8].nameLabel.text, locale == "plPL" and "Eksploracja" or "Exploration")
@@ -6767,7 +6773,9 @@ do
             eq(right.x,bounds(host.collections.exploration,host).x)
             eq(right.y,left.y);eq(right.w,left.w);eq(right.h,left.h)
             assert(right.y + right.h <= host.height)
-            eq(host.collectionPlaceholder,nil)
+            assert(host.collectionPlaceholder and host.collections.sets)
+            local last = bounds(host.collections.sets, host)
+            assert(last.y + last.h <= host.height)
             assert(host.collections.flights.scripts.OnClick)
             local album=host.album
             album.tabs.collections.scripts.OnClick()
@@ -8878,7 +8886,7 @@ do
             assert(b.Active(164) and b.Active(186) and b.Active(185))
             eq(b.Active(171),false)
             local score=a.Achievements.Read()
-            eq(score.total,89);eq(score.maximum,1925)
+            eq(score.total,92);eq(score.maximum,1975)
             eq(score.byID.collections_all.total,10)
             assert(score.byID.recipes_all and score.byID.chef_all and score.byID.picnic_all)
             eq(score.byID.workshop_2,nil)
@@ -8905,7 +8913,7 @@ do
             GetProfessions=function() return nil,2943,nil,2942 end
             send("SKILL_LINES_CHANGED");drain()
             score=a.Achievements.Read()
-            eq(score.total,79);eq(score.maximum,1715)
+            eq(score.total,82);eq(score.maximum,1765)
             eq(score.byID.trade_25.details[1].item,129)
             eq(score.byID.trade_75,nil)
             eq(score.byID.collections_all.total,9)
@@ -8978,7 +8986,7 @@ do
             send("SKILL_LINES_CHANGED");drain()
             complete()
             local score=a.Achievements.Read()
-            eq(score.total,78);eq(score.maximum,1710)
+            eq(score.total,81);eq(score.maximum,1760)
             eq(score.byID.collections_all.done,9);eq(score.byID.collections_all.total,9)
             eq(score.byID.collections_all.earned,0)
             eq(#score.byID.collections_all.details,9)
@@ -8988,13 +8996,13 @@ do
         end)
     end)
 
-    test("Achievement catalog has 90 stable medals, unique icons, translations and three secrets", function()
+    test("Achievement catalog has 93 stable medals, unique icons, translations and three secrets", function()
         local before = KH.Locale.Current()
         for _, lang in ipairs({"enUS", "plPL"}) do
             KH.Locale.Set(lang)
             local _, model = medalModel()
             local book = model.Read()
-            eq(book.total,90);eq(book.maximum,1950);eq(book.points,0)
+            eq(book.total,93);eq(book.maximum,2000);eq(book.points,0)
             local ids, icons, hidden = {}, {}, 0
             for i, row in ipairs(book.rows) do
                 local spec = KH.AchievementCatalog[i]
@@ -9165,7 +9173,7 @@ do
         end
     end)
 
-    test("All 90 medals and 1950 points are reachable without making The Forever Completionist depend on secrets",function()
+    test("All 93 medals and 2000 points are reachable without making The Forever Completionist depend on secrets",function()
         session("enUS",function(_,state)
             local a,m,ids,notices=medalModel()
             local s = {loaded=true,done=2399,total=2400,unknown=0,zones={},rows={},raidFlags={[6602]=true,[97252]=true}}
@@ -9202,20 +9210,370 @@ do
             local flights={}
             for i=1,34 do flights[i]={status="owned",name="Flight "..i,continent=i<=21 and 1414 or 1415} end
             m.Collection("flights",flights,34,34,true)
+            m.Collection("sets",{},5,10,true)
             m.Professions({order={164,197}, Active=function()return true end, Name=tostring, Count=function()return 270,450,450 end},true)
             eq(#notices,0);eq(ids.perfect_1,0);eq(ids.perfect_10,nil)
             eq(ids.forever_all,nil);eq(ids.home_1,nil)
             s.zones[1].done=10;s.done=2400
             m.TurnIn(1);m.Quests(s)
             local full=m.Read()
-            eq(full.earned,90);eq(full.points,1950);eq(#notices,1)
+            eq(full.earned,93);eq(full.points,2000);eq(#notices,1)
             for _, row in ipairs(full.rows) do assert(row.earned and row.ratio==1,row.id) end
             ids.forever_all,ids.home_1=nil,nil
             local other,b=medalModel()
             other.settings.achievements=ids
-            b.History();eq(b.Read().earned,89);eq(ids.forever_all,0)
+            b.History();eq(b.Read().earned,92);eq(ids.forever_all,0)
             UnitRace=race
         end)
+    end)
+
+    test("Gear wardrobe reads both live chest probes and falls back only with a valid appearance",function()
+        local old=C_TransmogCollection
+        local probes={[2870]={64064,157016,true}, [276739]={63895,309762,true},
+            [16666]={68041,162981,false}, [16667]={68042,162982,false}}
+        C_TransmogCollection={
+            GetItemInfo=function(id) if probes[id] then return unpack(probes[id],1,2) end end,
+            GetAppearanceInfoBySource=function(source)
+                if source==157016 or source==309762 then return {appearanceIsCollected=true} end
+            end,
+            PlayerHasTransmog=function(id) return probes[id] and probes[id][3] or false end,
+        }
+        local piece=KH.GearSets.Piece
+        for id,data in pairs(probes) do
+            eq(piece({kind="t0",items={id}},1).status,data[3] and "owned" or "missing")
+        end
+        eq(piece({kind="t0",items={16669}},1).status,"unknown")
+        C_TransmogCollection.GetItemInfo=function() error("Wardrobe still loading") end
+        eq(piece({kind="t0",items={16669}},1).status,"unknown")
+        C_TransmogCollection=old
+    end)
+
+    test("Gear catalog covers every class and faction, all sources, filters and partial wardrobe data",function()
+        session("enUS",function(login,state)
+            local api=C_TransmogCollection
+            C_TransmogCollection=nil
+            local a=login()
+            local sets=a.GearSets
+            local rows,counts=sets.List(false,true)
+            eq(#rows,0);eq(counts.ready,false)
+            local seen={}
+            eq(#a.GearCatalog,118)
+            for _,set in ipairs(a.GearCatalog) do
+                local row=sets.Read(set)
+                assert(not seen[row.id]);seen[row.id]=true
+                eq(row.unknown,row.total)
+                for _,p in ipairs(row.pieces) do
+                    assert(p.source and (p.vendor or p.drops[1]))
+                    if p.token then assert(p.quest and a.BossJournal.Find(p.drops[1][1],p.drops[1][2])) end
+                    if p.base then assert(p.quest and a.GearDrops[p.base]) end
+                end
+            end
+            local unlocked={[16668]=true,[16669]=true,[16670]=true,[16671]=true,[16672]=true}
+            C_TransmogCollection={PlayerHasTransmog=function(id) return unlocked[id]==true end}
+            rows,counts=sets.List(nil,true,"the elements")
+            eq(#rows,1);eq(rows[1].done,5);eq(rows[1].percent,62);eq(rows[1].missing,3)
+            eq(counts.target,16);eq(counts.owned,0)
+            eq(#sets.List(nil,true,"General Drakkisath",nil,2),4)
+            eq(#sets.List(nil,true,"",nil,3),3)
+            eq(#sets.List(nil,true,"",nil,4),6)
+            eq(#sets.List(nil,true,"",nil,1,true),88)
+            eq(#sets.List(nil,false,"Field Marshal",nil,4,true),0)
+            state.faction="Alliance"
+            eq(#sets.List(nil,false,"Field Marshal",nil,4,true),15)
+            eq(#sets.List(nil,false,"Warlord's",nil,4,true),0)
+            unlocked[16666],unlocked[16667],unlocked[16673]=true,true,true
+            rows,counts=sets.List(nil,true,"the elements")
+            eq(#rows,0);eq(counts.owned,1)
+            C_TransmogCollection=api
+        end)
+    end)
+
+    test("Gear cards preview item links, filter pieces, navigate to the correct boss and refresh on unlock",function()
+        session("enUS",function(login,state,prefs)
+            local api=C_TransmogCollection
+            C_TransmogCollection={PlayerHasTransmog=function(id) return id~=16666 and id~=16667 end}
+            local oldTry,oldClear=methods.TryOn,methods.Undress
+            function methods:Undress() self.outfit={} end
+            function methods:TryOn(link) self.outfit[#self.outfit+1]=link end
+            local a,send=login()
+            eq(a.settings.achievements.sets_5,0)
+            local ui=a.UI
+            SlashCmdList.FOREVERCOMPLETIONIST("sets")
+            eq(a.settings.view,"sets")
+            local panel=ui.collections.sets
+            panel.search:SetText("16666");ui.RenderCollections()
+            local row=panel.rows[1].entry
+            eq(row.name,"The Elements");eq(row.done,6)
+            ui.OpenCollectionEntry(panel,row)
+            local card=ui.questCard
+            local model=card.gearPane.model
+            eq(model.unit,"player");eq(#model.outfit,8);eq(model.outfit[3],"item:16666")
+            card.headerFilter.change(true)
+            eq(card.actions[1].rewardItem,16667);eq(card.actions[2].rewardItem,16666)
+            assert(not card.actions[3]:IsShown())
+            card.actions[2].action()
+            assert(not card.gearPane:IsShown() and card.copyText:find("General Drakkisath",1,true))
+            card.actions[2].action()
+            assert(card.copyText:find("General Drakkisath",1,true))
+            card.previous();card.previous()
+            assert(card.gearPane:IsShown() and card.headerFilter.check:GetChecked())
+            C_TransmogCollection.PlayerHasTransmog=function()return true end
+            send("TRANSMOG_COLLECTION_SOURCE_ADDED");drain()
+            assert(card.copyText:find("8/8",1,true));assert(not card.actions[1]:IsShown())
+            panel.scopeTabs[3].scripts.OnClick()
+            eq(panel.scope,3);eq(panel.page,1)
+            C_TransmogCollection=api
+            methods.TryOn,methods.Undress=oldTry,oldClear
+        end)
+    end)
+
+    test("Release notes are shown once per account after an update, can be reopened and link to sets",function()
+        for _,language in ipairs({"plPL","enUS"}) do
+            session(language,function(login,state,prefs)
+                prefs.lastNews="0.34.1"
+                local a,send=login()
+                local f=a.UI.news
+                assert(f and f:IsShown())
+                eq(prefs.lastNews,"0.35.0")
+                assert(f.TitleText.text:find("0.35.0",1,true))
+                f.dismiss.scripts.OnClick()
+                send("PLAYER_ENTERING_WORLD");drain();assert(not f:IsShown())
+                state.guid="Player-11-002"
+                local alt=login()
+                assert(not alt.UI.news)
+                SlashCmdList.FOREVERCOMPLETIONIST("news")
+                local manual=alt.UI.news
+                assert(manual:IsShown())
+                manual.open.scripts.OnClick()
+                assert(not manual:IsShown());eq(alt.UI.chronicle.album.category,"sets")
+                assert(alt.UI.chronicle.album.gear.list:IsVisible())
+            end)
+        end
+    end)
+
+    test("News leaves first login alone and waits for combat to end before marking an upgrade as read",function()
+        session("enUS",function(login,state,prefs)
+            local a,send=login()
+            a.UI.news:Hide()
+            prefs.lastNews=nil
+            a.WhatsNew.Start(prefs,false)
+            a.WhatsNew.Schedule();drain()
+            assert(not a.UI.news:IsShown())
+            prefs.lastNews="0.34.1"
+            a.WhatsNew.Start(prefs,true)
+            a.WhatsNew.Schedule();inCombat=true;drain()
+            eq(prefs.lastNews,"0.34.1");assert(not a.UI.news:IsShown())
+            inCombat=false;send("PLAYER_REGEN_ENABLED");drain()
+            assert(a.UI.news:IsShown());eq(prefs.lastNews,"0.35.0")
+        end)
+    end)
+
+    test("Gear set details work in the Chronicle and link to upgrades, tokens and faction vendors without a 3D model",function()
+        session("plPL",function(login,state,prefs)
+            local api=C_TransmogCollection
+            C_TransmogCollection={PlayerHasTransmog=function()return false end}
+            local a=login()
+            local ui=a.UI
+            ui.OpenChronicle();drain()
+            local host=ui.chronicle
+            eq(host.collections.sets.total,16)
+            eq(#host.collections.sets.entries,16)
+            local create=CreateFrame
+            CreateFrame=function(kind,...)
+                if kind=="DressUpModel" then error("model unavailable") end
+                return create(kind,...)
+            end
+            local function open(query,scope)
+                local row=a.GearSets.List(false,true,query,false,scope)[1]
+                ui.OpenCollectionEntry(ui.collections.sets,row,function()a.Chronicle.ShowDashboard(host)end,host)
+                assert(host.page.gearPane.fallback:IsShown())
+                host.page.actions[1].action()
+                return host.page
+            end
+            local page=open("Five Thunders",2)
+            eq(page.actions[2].rewardItem,16667)
+            assert(page.copyText:find("Saving the Best for Last",1,true))
+            page=open("#279033",3)
+            eq(page.actions[2].rewardItem,279033)
+            assert(page.copyText:find("Onyxia",1,true))
+            page=open("Warlord's",4)
+            assert(page.copyText:find("Lady Palanseer",1,true))
+            assert(page.copyText:find("Emboldened Seal",1,true))
+            CreateFrame=create
+            C_TransmogCollection=api
+        end)
+    end)
+
+    test("News waits for an open card and does not interrupt the next character",function()
+        session("enUS",function(login,state,prefs)
+            local a=login()
+            a.UI.news:Hide()
+            prefs.lastNews=nil
+            a.WhatsNew.Start(prefs,true)
+            a.UI.Cards.Show("Test","",{})
+            a.WhatsNew.Schedule();drain()
+            assert(not a.UI.news:IsShown() and prefs.lastNews==nil)
+            a.UI.questCard:Hide();drain()
+            assert(a.UI.news:IsShown())
+            eq(prefs.lastNews,"0.35.0")
+            assert(not login().UI.news)
+        end)
+    end)
+
+    test("Gear hover never re-dresses the model or takes over the global tooltip, badges and arrows have dedicated space",function()
+        session("enUS",function(login)
+            local api,hyperlink=C_TransmogCollection,methods.SetHyperlink
+            local oldTry,oldClear=methods.TryOn,methods.Undress
+            local clears,tips,link=0,0
+            local owned={[16671]=true,[16672]=true,[16673]=true}
+            C_TransmogCollection={PlayerHasTransmog=function(id)return owned[id] or false end}
+            function methods:Undress() clears=clears+1 end
+            function methods:TryOn() end
+            function methods:SetHyperlink(id)
+                assert(self~=GameTooltip)
+                tips=tips+1;link=id
+            end
+            local a,send=login()
+            local ui=a.UI
+            ui.ShowCompact("sets")
+            local row=ui.collections.sets.rows[1]
+            eq(row.entry.name,"The Elements")
+            row.scripts.OnEnter(row);row.scripts.OnLeave(row)
+            assert(not ui.tooltip or not ui.tooltip:IsShown())
+            row.scripts.OnClick(row)
+            local card=ui.questCard
+            local pane=card.gearPane
+            local model=pane.model
+            eq(clears,1)
+            for _,slot in ipairs(pane.slots) do
+                local b,m=bounds(slot,pane),bounds(slot.mark,pane)
+                assert(m.x>=4 and m.x+m.w<=pane.width-4)
+                assert(m.x+m.w<b.x or m.x>b.x+b.w)
+                assert(m.y>=b.y and m.y+m.h<=b.y+b.h)
+                slot.scripts.OnEnter(slot);slot.scripts.OnLeave(slot)
+            end
+            local button=card.actions[1]
+            local mark=bounds(button.arrow,button)
+            assert(button.arrow:IsVisible() and not button.marker:IsShown())
+            assert(mark.x+mark.w<=button.width-12 and mark.x>bounds(button.subline,button).x+button.subline.width)
+            button.scripts.OnEnter(button);button.scripts.OnLeave(button)
+            drain();eq(tips,0)
+            local slot=pane.slots[3]
+            slot.scripts.OnEnter(slot);drain()
+            eq(tips,1);eq(link,"item:16666")
+            slot.scripts.OnLeave(slot)
+            button.scripts.OnEnter(button);drain()
+            eq(tips,2);eq(link,"item:16667")
+            button.scripts.OnLeave(button)
+            model.angle=1.25
+            card.headerFilter.change(true)
+            owned[16666]=true
+            for i=1,5 do send("TRANSMOG_COLLECTION_UPDATED") end
+            drain()
+            eq(clears,1);eq(model.angle,1.25)
+            assert(card.copyText:find("4/8",1,true))
+            local other=a.GearSets.List(false,false,"The Gladiator")[1]
+            ui.OpenGearSet(other)
+            eq(clears,2);eq(model.angle,0)
+            C_TransmogCollection,methods.SetHyperlink=api,hyperlink
+            methods.TryOn,methods.Undress=oldTry,oldClear
+        end)
+    end)
+
+    test("Gear preview scales its full-body viewport with the shorter Chronicle pane",function()
+        session("enUS",function(login)
+            local oldTry,oldClear=methods.TryOn,methods.Undress
+            function methods:Undress() end
+            function methods:TryOn() end
+            local ui=login().UI
+            ui.ShowCompact("sets")
+            local row=ui.collections.sets.rows[1]
+            row.scripts.OnClick(row)
+            local standalone=ui.questCard.gearPane
+            ui.questCard:Hide()
+            ui.OpenChronicle()
+            ui.chronicle.album.selectCategory("sets")
+            local browser=ui.chronicle.album.gear
+            local first=browser.list.rows[1]
+            first.scripts.OnClick(first)
+            local embedded=browser.page.gearPane
+            assert(embedded.model.height<standalone.model.height)
+            assert(embedded.model.width<standalone.model.width)
+            for _,pane in ipairs({standalone,embedded}) do
+                local b=bounds(pane.model,pane)
+                assert(b.w<=b.h*1.1 and b.w>=b.h)
+                eq(b.y*2+b.h,pane.height)
+                eq(b.x*2+b.w,pane.width)
+                eq(pane.model.portraitZoom,0)
+            end
+            methods.TryOn,methods.Undress=oldTry,oldClear
+        end)
+    end)
+
+    test("Gear browser, model, item and boss stay in the Chronicle with working back links in both languages",function()
+        for _,lang in ipairs({"plPL","enUS"}) do
+            session(lang,function(login)
+                local api=C_TransmogCollection
+                C_TransmogCollection={PlayerHasTransmog=function(id)return id==16671 or id==16672 or id==16673 end}
+                local create=CreateFrame
+                CreateFrame=function(kind,...)
+                    if kind=="DressUpModel" then error("model unavailable") end
+                    return create(kind,...)
+                end
+                local a=login()
+                local ui=a.UI
+                local launch=ui.chronicleButton
+                eq(launch:GetText(),lang=="plPL" and "Otwórz Kronikę" or "Open Chronicle")
+                assert(launch.caption:GetUnboundedStringWidth() <= launch.caption.width)
+                local r=bounds(launch,ui.frame)
+                assert(r.x+r.w==bounds(ui.globalSearch,ui.frame).x+ui.globalSearch.width)
+                launch.scripts.OnClick(launch)
+                local host=ui.chronicle
+                host.viewTabs.character.scripts.OnClick()
+                host.collections.sets.scripts.OnClick()
+                local album=host.album
+                local browser=album.gear
+                local list=browser.list
+                eq(album.category,"sets")
+                assert(list:IsVisible() and album.tabs.sets:IsVisible() and not album.list:IsVisible())
+                assert(not ui.frame:IsShown() and not host.pageBack:IsShown())
+                local last=bounds(list.rows[8],browser)
+                assert(last.y+last.h<bounds(list.prev,browser).y)
+                list.next.scripts.OnClick();eq(list.page,2)
+                list.tabs[4].scripts.OnClick();eq(list.page,1);eq(list.scope,4)
+                list.classes.captionButton.scripts.OnClick()
+                assert(list.next.enabled)
+                list.tabs[2].scripts.OnClick()
+                list.missing.captionButton.scripts.OnClick()
+                list.search:SetText("16666")
+                list.search.scripts.OnTextChanged(list.search,true)
+                local row=list.rows[1]
+                eq(row.entry.name,"The Elements");eq(row.entry.percent,37)
+                eq(row.bar.value,.37)
+                row.scripts.OnClick(row)
+                local page=browser.page
+                assert(page:IsVisible() and page.gearPane:IsVisible() and not list:IsShown())
+                assert(page.headerFilter.check:GetChecked() and album.tabs.sets:IsVisible())
+                assert(bounds(page.headerFilter,page).x+page.headerFilter.width<bounds(page.back,page).x)
+                page.gearPane.slots[3].scripts.OnClick(page.gearPane.slots[3])
+                assert(page.copyText:find("General Drakkisath",1,true))
+                page.actions[2].action()
+                assert(page.refreshBossJournal and page:IsVisible() and album.tabs.sets:IsVisible())
+                page.back.scripts.OnClick()
+                eq(page.actions[1].rewardItem,16666)
+                page.back.scripts.OnClick()
+                assert(page.gearPane:IsVisible())
+                page.back.scripts.OnClick()
+                assert(list:IsVisible() and not page:IsVisible())
+                eq(list.scope,2);eq(list.search:GetText(),"16666")
+                assert(list.classes:GetChecked() and list.missing:GetChecked())
+                album.tabs.bosses.scripts.OnClick()
+                assert(not browser:IsVisible() and album.panel.page:IsVisible())
+                album.tabs.sets.scripts.OnClick()
+                assert(list:IsVisible() and not album.panel.page:IsVisible())
+                CreateFrame,C_TransmogCollection=create,api
+            end)
+        end
     end)
 
     test("Chronicle gives five tabs distinct icons and marks each new feature once across characters", function()

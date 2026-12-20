@@ -59,6 +59,11 @@ function Skin.SetIcon(texture, key, selected)
         texture:SetVertexColor(unpack(selected and palette.gold or palette.muted))
         return
     end
+    if key == "sets" then
+        texture:SetTexture(Skin.CollectionIcon("sets"))
+        texture:SetTexCoord(.07, .93, .07, .93)
+        return
+    end
     if key == "raids" then
         texture:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_8")
         texture:SetTexCoord(0, 1, 0, 1)
@@ -114,6 +119,7 @@ end
 local collectionIcons = {
     rares = "Ability_Hunter_SniperShot",
     flights = "Ability_Mount_Wyvern_01",
+    sets = "INV_Chest_Chain_03",
     exploration = "INV_Misc_Map_01",
     books = "INV_Misc_Book_09", companions = "INV_Box_PetCarrier_01", mounts = "Ability_Mount_RidingHorse",
     toys = "INV_Misc_Toy_02", recipes = "INV_Misc_Food_15", tabards = "INV_Shirt_GuildTabard_01", keys = "INV_Misc_Key_14",
@@ -240,6 +246,22 @@ function Skin.PlayerPortrait(parent, x, y, size)
     parent:HookScript("OnShow", refresh)
     refresh()
     return face
+end
+
+-- A consistent chevron independent of the width and weight of the localized font.
+function Skin.RightArrow(parent, inset)
+    local arrow = CreateFrame("Frame", nil, parent)
+    arrow:SetSize(9, 14)
+    arrow:SetPoint("RIGHT", -inset, 0)
+    arrow:EnableMouse(false)
+    for i = 0, 6 do
+        for _, edge in ipairs({"TOPLEFT", "BOTTOMLEFT"}) do
+            local line = square(arrow, "OVERLAY", palette.gold)
+            line:SetSize(3, 1)
+            line:SetPoint(edge, i, edge == "TOPLEFT" and -i or i)
+        end
+    end
+    return arrow
 end
 
 function Skin.DownArrow(parent, up)

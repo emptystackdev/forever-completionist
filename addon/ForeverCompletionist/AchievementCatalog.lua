@@ -86,6 +86,9 @@ KH.AchievementCatalog = {
     {"collection", "tabards", 3, 5, "INV_Shirt_08", true},
     {"collection", "tabards", 5, 10, "INV_Shirt_01"},
     {"collection", "tabards", 0, 25, "INV_Shirt_GuildTabard_01", true},
+    {"collection", "sets", 1, 10, "INV_Chest_Chain_03", true},
+    {"collection", "sets", 3, 15, "INV_Shoulder_09", true},
+    {"collection", "sets", 5, 25, "INV_Helmet_06", true},
 
     {"collection", "collections", 1, 10, "INV_Box_02", true},
     {"collection", "collections", 3, 15, "INV_Misc_Bag_10", true},

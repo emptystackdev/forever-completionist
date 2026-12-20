@@ -165,7 +165,15 @@ function Awards.Collection(view, rows, done, total, silent)
         end
     end
     local list = {}
-    if view == "flights" then
+    if view == "sets" then
+        local confirmed = 0
+        for _, row in ipairs(rows or {}) do
+            if row.status == "owned" then confirmed = confirmed + 1 end
+            list[#list + 1] = entry(row.name, row.unknown == 0 and row.done or nil, row.total, view, row)
+        end
+        -- A different set may still be loading. Credit confirmed milestones quietly.
+        if not done and confirmed > 0 then done, silent = confirmed, true end
+    elseif view == "flights" then
         local west, east = {}, {}
         for _, row in ipairs(rows or {}) do
             local group = row.continent == 1414 and west or east

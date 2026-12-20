@@ -1,5 +1,23 @@
 # Forever Completionist
 
+## 0.35.0
+
+### English
+
+- Click **Open Chronicle → Progress → Gear sets** to browse armor, item sources and boss cards without leaving the Chronicle. The list remembers your filters and page.
+- **Gear sets** also appears in Collections. Browse 118 variants across both factions, filter by source, search for a boss or piece and try on a full outfit with `/fc sets`. The wardrobe supplies earlier unlocks. Only confirmed missing pieces appear under **Only missing**.
+- Open a piece to see dungeon drops, upgrade quests, raid tokens or a PvP vendor. Jump to the boss journal from a named encounter.
+- Earn 50 points across three new achievements for completing 1, 3 and 5 sets for your class or armor type. The original collection milestone keeps its existing requirements.
+- **What’s new** appears once per account for returning players. It waits until combat ends. Reopen it with `/fc news`.
+
+### Polski
+
+- Wybierz **Otwórz Kronikę → Postęp → Zestawy**, aby przeglądać zbroje, źródła przedmiotów i karty bossów bez wychodzenia z Kroniki. Lista zapamiętuje filtry i stronę.
+- **Zestawy** znajdziesz też w Kolekcjach. Katalog obejmuje 118 wariantów dla obu frakcji. Wpisz `/fc zestawy`, aby przymierzyć zbroję, wyszukać część lub bossa i wybrać źródło. Uwzględniamy wcześniejsze odblokowania z garderoby. Filtr brakujących pomija niepotwierdzone wyglądy.
+- Karta części pokazuje łupy z dungeonów, zadania ulepszające, żetony rajdowe i sprzedawców PvP. Kliknij nazwę bossa, aby otworzyć jego kartę.
+- Za 1, 3 i 5 zestawów swojej klasy lub typu pancerza możesz zdobyć łącznie 50 punktów w trzech nowych osiągnięciach. Wymagania dotychczasowego osiągnięcia za kolekcje pozostają bez zmian.
+- **Co nowego** pojawia się po aktualizacji raz na konto i czeka na koniec walki. Wpisz `/fc nowosci` lub `/fc news`, aby wrócić do opisu.
+
 ## 0.34.1
 
 ### English
