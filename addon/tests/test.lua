@@ -5903,13 +5903,23 @@ test("Achievement toasts breathe twice, fade over seven seconds and reset for qu
     local name=f.name.text
     eq(f.alpha,0);eq(f.rimLight.alpha,0);eq(f.iconLight.alpha,0)
     eq(f.glow:IsShown(),false);eq(f.iconLight.blendMode,"ADD")
+    assert(f.rule:IsShown() and not f.bar:IsShown() and f.iconRim:IsShown())
+    assert(f.iconRim.texture:find("UI-Achievement-IconFrame",1,true))
+    eq(f.iconLight.texture,f.iconRim.texture)
+    assert(f.spark.texture:find("Media\\Medals.tga",1,true))
+    eq(f.sweep.texture,f.spark.texture)
+    eq(f.width,416);eq(f.name.justifyH,"CENTER");eq(f.spark.alpha,0)
     a.Preview()
     step(.125);eq(f.alpha,.5)
+    assert(f.sweep:IsShown())
+    local startX=bounds(f.sweep,f).x
     step(1.125)
     local peak,icon=f.rimLight.alpha,f.iconLight.alpha
+    assert(f.spark.alpha>0 and f.spark.alpha<.7 and f.sweep.alpha>0 and bounds(f.sweep,f).x>startX)
     assert(peak>.5 and peak<.6 and icon>.3 and icon<.4)
     eq(f.alpha,1)
     step(1.25);assert(f.rimLight.alpha<.001 and f.iconLight.alpha<.001)
+    assert(not f.sweep:IsShown())
     step(1.25)
     assert(f.rimLight.alpha>0 and f.rimLight.alpha<peak)
     assert(f.iconLight.alpha>0 and f.iconLight.alpha<icon)
@@ -5918,6 +5928,9 @@ test("Achievement toasts breathe twice, fade over seven seconds and reset for qu
     step(.375);eq(f.alpha,.5);eq(f.name.text,name)
     step(.375)
     assert(f:IsShown() and f.name.text~=name and f.glow:IsShown())
+    assert(not f.rule:IsShown())
+    assert(f.bar:IsShown() and f.iconRim:IsShown() and not f.sweep:IsShown())
+    eq(f.width,368);eq(f.name.justifyH,"LEFT");eq(f.spark.alpha,0)
     eq(f.alpha,1);eq(f.rimLight.alpha,0);eq(f.iconLight.alpha,0)
     step(4);assert(not f:IsShown() and not f.scripts.OnUpdate)
     a.Achievement("Another medal",123,5)
@@ -8869,6 +8882,7 @@ do
             a.AchievementPanel.Render(medals)
             local step=medals.detail.lines[1]
             eq(step.step.view,"profession")
+            eq(step.icon.texture,a.RecipeBook.Icon(step.step.item))
             click(step)
             assert(list:IsVisible() and not medals:IsVisible() and album.tabs.professions:IsVisible())
             eq(p.profession,step.step.item)
@@ -9128,6 +9142,298 @@ do
         end)
     end)
 
+    test("Chronicle cards reset native frames, parchment, icons and meters between achievement filters",function()
+        for _,lang in ipairs({"plPL","enUS"}) do
+            statsSession(lang,function(login)
+                local a=login()
+                local _,model,ids=medalModel()
+                model.Quests(medalSummary())
+                ids.quests_10=time()
+                a.Achievements.Read=model.Read
+                local points=model.Read().points
+                a.AchievementPanel.Open()
+                local p=a.UI.chronicle.achievements
+                local function click(button) button.scripts.OnClick(button) end
+                local function verify(card)
+                    local row=card.row
+                    local earned=row.earned~=nil
+                    assert(card.iconRim.texture:find("UI-Achievement-IconFrame",1,true))
+                    assert(card.band.texture:find("Parchment-Horizontal",1,true))
+                    eq(card.band:IsShown(),earned)
+                    eq(card.icon.desaturated,not earned)
+                    eq(card.icon.alpha,row.hidden and .45 or earned and 1 or .84)
+                    eq(card.bar:IsShown(),not row.hidden and (earned or row.done~=nil))
+                    if earned then
+                        eq(card.bar.value,1)
+                        assert(card.bar.barColor[2]>card.bar.barColor[1])
+                    elseif card.bar:IsShown() and row.ratio<1 then
+                        assert(card.bar.barColor[2]<card.bar.barColor[1])
+                    end
+                    eq(card.score.justifyH,"RIGHT")
+                    eq(card.score.text,a.Locale.Text("aw.points",row.points))
+                    local title,score=bounds(card.title,card),bounds(card.score,card)
+                    local bar,progress=bounds(card.bar,card),bounds(card.progress,card)
+                    local description=bounds(card.description,card)
+                    assert(card.description:GetStringHeight()<=description.h,card.description.text)
+                    assert(title.x+title.w<score.x and score.x+score.w<bounds(card.arrow,card).x)
+                    assert(description.x+description.w<=score.x+score.w)
+                    assert(description.y+description.h<progress.y and bar.x+bar.w<progress.x)
+                    assert(card.score:GetUnboundedStringWidth()<=card.score.width)
+                    assert(card.title:GetUnboundedStringWidth()<=card.title.width)
+                end
+                for _,c in ipairs(p.overview.cards) do if c:IsVisible() then verify(c) end end
+                click(p.nav.quest)
+                local reused=p.list.cards[1]
+                eq(reused.row.earned,time())
+                verify(reused)
+                eq(p.list.cards[2].row.earned,0)
+                eq(p.list.cards[2].progress.text,a.Locale.Text("aw.earned"))
+                click(reused)
+                verify(p.detail.medal)
+                assert(not p.detail.medal.arrow:IsShown())
+                click(p.detail.back)
+                click(p.list.filters.missing)
+                verify(reused)
+                assert(reused.bar:IsVisible() and reused.arrow:IsShown())
+                click(p.nav.hidden)
+                verify(reused)
+                assert(not reused.arrow:IsShown() and not reused.enabled)
+                eq(reused.progress.text,"?")
+                local visited=0
+                for _,tab in pairs(p.nav) do
+                    click(tab)
+                    if p.list:IsVisible() then
+                        repeat
+                            for _,c in ipairs(p.list.cards) do
+                                if c:IsVisible() then verify(c);visited=visited+1 end
+                            end
+                            if not p.next:IsShown() or not p.next.enabled then break end
+                            click(p.next)
+                        until false
+                    end
+                end
+                eq(visited,93)
+                eq(model.Read().points,points)
+            end)
+        end
+    end)
+
+    test("Achievement header separates points and medals and caps milestones at the character limit",function()
+        for _,lang in ipairs({"plPL","enUS"}) do
+            statsSession(lang,function(login)
+                local a=login()
+                local _,model=medalModel()
+                local book=model.Read()
+                a.Achievements.Read=function() return book end
+                a.AchievementPanel.Open()
+                local p=a.UI.chronicle.achievements
+                local hero=p.score.parent
+                local function verify(points,maximum,earned,total,target)
+                    book.points,book.maximum,book.earned,book.total=points,maximum,earned,total
+                    a.AchievementPanel.Render(p)
+                    eq(p.score.text,tostring(points))
+                    eq(p.maximum.text,"/ "..maximum)
+                    eq(p.count.text,a.Locale.Text("aw.counter",earned,total))
+                    eq(p.percent.text,math.floor(100*earned/total).."%")
+                    assert(math.abs(p.bar.value-earned/total)<1e-8)
+                    local hint=target and a.Locale.Text("aw.milestone",target-points,target)
+                        or a.Locale.Text("aw.all_points")
+                    eq(p.milestone.text,hint)
+                    eq(p.milestone.textColor[2]>p.milestone.textColor[1],target==nil)
+                    for _,label in ipairs({p.scoreCaption,p.score,p.maximum,p.milestone,p.count,p.percent}) do
+                        local box=bounds(label,hero)
+                        assert(label:GetUnboundedStringWidth()<=box.w,label.text)
+                        assert(box.y>=0 and box.y+box.h<=hero.height and box.x+box.w<=hero.width)
+                    end
+                    local caption,score,limit=bounds(p.scoreCaption,hero),bounds(p.score,hero),bounds(p.maximum,hero)
+                    local milestone,divider=bounds(p.milestone,hero),bounds(p.separator,hero)
+                    local count,percent,bar=bounds(p.count,hero),bounds(p.percent,hero),bounds(p.bar,hero)
+                    assert(caption.y+caption.h<score.y and score.y+score.h<milestone.y)
+                    assert(score.x+score.w<limit.x and limit.x+limit.w<divider.x)
+                    assert(milestone.x+milestone.w<divider.x and divider.x+divider.w<count.x)
+                    assert(count.x+count.w<percent.x and math.max(count.y+count.h,percent.y+percent.h)<bar.y)
+                end
+                verify(0,1975,0,92,50)
+                verify(105,1975,11,92,150)
+                eq(p.milestone.text,lang=="plPL" and "Jeszcze 45 pkt do 150" or "45 points to reach 150")
+                p.nav.quest.scripts.OnClick(p.nav.quest)
+                p.list.filters.missing.scripts.OnClick(p.list.filters.missing)
+                eq(p.score.text,"105");eq(p.percent.text,"11%")
+                verify(150,1975,14,92,200)
+                verify(1950,1975,91,92,1975)
+                verify(1975,1975,92,92,nil)
+                verify(1975,2000,92,93,2000)
+                verify(2000,2000,93,93,nil)
+            end)
+        end
+    end)
+
+    test("Achievement sidebar keeps its totals across filters and shows selection independently of completion",function()
+        for _,lang in ipairs({"plPL","enUS"}) do
+            statsSession(lang,function(login)
+                local a=login()
+                local _,model,ids=medalModel()
+                model.Quests(medalSummary())
+                a.Achievements.Read=model.Read
+                a.AchievementPanel.Open()
+                local p=a.UI.chronicle.achievements
+                local function click(button) button.scripts.OnClick(button) end
+                local function verify(selected)
+                    local book=model.Read()
+                    local icons,seen={},0
+                    for key,tab in pairs(p.nav) do
+                        seen=seen+1
+                        local texture=tab.icon.texture
+                        assert(texture:find("Interface\\Icons\\",1,true) and not icons[texture])
+                        icons[texture]=true
+                        eq(tab.active:IsShown(),key==selected)
+                        eq(tab.accent:IsShown(),key==selected)
+                        eq(tab.enabled,key~=selected or p.selected~=nil)
+                        local icon,name=bounds(tab.icon,tab),bounds(tab.name,tab)
+                        assert(icon.x+icon.w<name.x and tab.name:GetUnboundedStringWidth()<=name.w,tab.name.text)
+                        if key=="overview" then
+                            assert(not tab.bar and not tab.count and not tab.check)
+                        else
+                            local group=book.categories[key]
+                            local done=group.done==group.total
+                            eq(tab.check:IsShown(),done)
+                            eq(tab.bar.value,group.done/group.total)
+                            eq(tab.bar.barColor[2]>tab.bar.barColor[1],done)
+                            eq(tab.count.text,a.Locale.Text("chronicle.fraction",group.done,group.total))
+                            local bar,count,check=bounds(tab.bar,tab),bounds(tab.count,tab),bounds(tab.check,tab)
+                            assert(name.x+name.w<check.x and check.x+check.w<=tab.width)
+                            assert(name.y+name.h<count.y and check.y+check.h<count.y)
+                            assert(bar.x+bar.w<count.x and count.x+count.w<=tab.width)
+                            assert(count.y+count.h<=tab.height and tab.count:GetUnboundedStringWidth()<=count.w)
+                        end
+                    end
+                    eq(seen,9)
+                end
+                verify("overview")
+                click(p.nav.quest);verify("quest")
+                click(p.list.filters.missing);verify("quest")
+                click(p.list.cards[1]);verify("quest")
+                click(p.nav.quest);assert(not p.selected)
+                local last
+                for _,row in ipairs(model.Read().rows) do
+                    if row.category=="collection" then ids[row.id]=0;last=row.id end
+                end
+                click(p.nav.collection);verify("collection")
+                assert(p.nav.collection.check:IsShown())
+                click(p.nav.hidden);verify("hidden")
+                assert(not p.list.cards[1].enabled)
+                ids[last]=nil
+                a.AchievementPanel.Render(p)
+                verify("hidden")
+                assert(not p.nav.collection.check:IsShown())
+            end)
+        end
+    end)
+
+    test("Achievement details reuse zone art, rank only unfinished goals and keep the nearest highlight on page one",function()
+        for _,lang in ipairs({"plPL","enUS"}) do
+            statsSession(lang,function(login)
+                local a=login()
+                local _,model,ids=medalModel()
+                local s=medalSummary()
+                for i=1,5 do
+                    table.insert(s.zones,{category="world",zoneID=900+i,zoneName="Area "..i,done=i,total=10})
+                end
+                model.Quests(s)
+                a.Achievements.Read=model.Read
+                a.AchievementPanel.Open()
+                local p=a.UI.chronicle.achievements
+                local lines=p.detail.lines
+                local function show(id)
+                    p.selected,p.criteriaPage=id,1
+                    a.AchievementPanel.Render(p)
+                end
+                local iconForMap=a.Explorer.IconForMap
+                a.Explorer.IconForMap=function() return 388800 end
+                show("world_10")
+                a.Explorer.IconForMap=iconForMap
+                local first=lines[1]
+                eq(first.label.text,"Durotar");eq(first.icon.texture,388800)
+                eq(first.value.text,"54 / 55")
+                assert(first.closest:IsVisible() and first.band:IsVisible() and first.arrow:IsVisible())
+                eq(first.closest.text,a.Locale.Text("aw.closest"))
+                assert(first.bar:IsVisible() and not first.check:IsVisible())
+                eq(first.bar.value,54/55)
+                for i=2,6 do assert(not lines[i].closest:IsShown()) end
+                local name,tag,value=bounds(first.label,first),bounds(first.closest,first),bounds(first.value,first)
+                local bar,arrow=bounds(first.bar,first),bounds(first.arrow,first)
+                assert(name.x+name.w<tag.x and tag.x+tag.w<value.x and value.x+value.w<arrow.x)
+                assert(name.y+name.h<bar.y and bar.y+bar.h<first.height and bar.x+bar.w<arrow.x)
+                p.next.scripts.OnClick(p.next)
+                eq(p.criteriaPage,2)
+                assert(not first.closest:IsShown() and not first.band:IsShown() and not lines[3]:IsShown())
+                eq(lines[2].label.text,"Elwynn")
+                assert(lines[2].check:IsShown() and lines[2].bar.barColor[2]>lines[2].bar.barColor[1])
+                ids.world_10=0
+                show("world_10");assert(not first.closest:IsShown())
+                show("quests_2000")
+                assert(not first.closest:IsShown() and not first.arrow:IsShown() and not first.bar:IsShown())
+                assert(p.detail.medal.bar:IsVisible())
+            end)
+        end
+    end)
+
+    test("Achievement details clear recycled portraits, distinguish unknown data and show progress of prerequisite medals",function()
+        statsSession("enUS",function(login)
+            local a=login()
+            local source,model=medalModel()
+            local s=medalSummary()
+            table.insert(s.zones,{category="dungeons",zoneID=16919,zoneName="Hall of Thanes",done=3,total=4})
+            model.Quests(s)
+            model.Collection("keys",{{name="Workshop Key",icon=55511,status="owned"},
+                {name="Crescent Key",icon=55512,status="missing"}},5,10,true)
+            model.Collection("sets",{{name="Unknown set",done=1,total=8,unknown=7}},0,1,true)
+            source.Reputations.List=function()
+                return {{name="Orgrimmar",guide={group="cities"},rank=7},
+                    {name="Thunder Bluff",guide={group="cities"},rank=8}},{}
+            end
+            model.Reputations(true)
+            local points=model.Read().points
+            a.Achievements.Read=model.Read
+            a.AchievementPanel.Open()
+            local p=a.UI.chronicle.achievements
+            local one,two=p.detail.lines[1],p.detail.lines[2]
+            local function show(id)
+                p.selected,p.criteriaPage=id,1
+                a.AchievementPanel.Render(p)
+                eq(p.selected,id)
+            end
+            local portrait=SetPortraitTextureFromCreatureDisplayID
+            SetPortraitTextureFromCreatureDisplayID=function(texture,id) texture:SetTexture(id) end
+            show("dungeons_10")
+            eq(one.icon.portraitDisplay,a.DungeonRunStages[16919].portrait.display)
+            eq(one.bar.value,.75)
+            show("keys_all")
+            eq(one.icon.texture,55512);eq(one.icon.portraitDisplay,nil);eq(one.icon.uv[1],.07)
+            assert(one.arrow:IsShown() and not one.bar:IsShown() and not one.closest:IsShown())
+            assert(not one.check:IsShown() and two.check:IsShown() and not two.bar:IsShown())
+            show("dungeons_10")
+            eq(one.icon.texture,a.DungeonRunStages[16919].portrait.display)
+            SetPortraitTextureFromCreatureDisplayID=portrait
+            show("sets_1")
+            eq(one.value.text,"—");assert(not one.bar:IsShown() and not one.check:IsShown())
+            show("collections_all")
+            eq(one.icon.texture,a.Skin.CollectionIcon("keys"))
+            eq(one.bar.value,.5)
+            assert(one.closest:IsShown() and not one.arrow:IsShown())
+            show("cities_all")
+            eq(one.value.text,"Revered");eq(two.value.text,"Exalted")
+            assert(not one.bar:IsShown() and not one.closest:IsShown() and two.check:IsShown())
+            show("keymaster_all")
+            local book=model.Read()
+            eq(one.icon.texture,book.byID.keys_all.icon);eq(one.bar.value,.5)
+            eq(two.icon.texture,book.byID.dungeons_10.icon);eq(two.bar.value,.1)
+            assert(one.closest:IsShown() and not one.arrow:IsShown())
+            eq(book.byID.keymaster_all.done,0);eq(book.byID.keymaster_all.details[1].total,1)
+            eq(book.points,points)
+        end)
+    end)
+
     test("Achievement tabs, filter, criteria, shortcut, return path and preview work in PL and EN",function()
         for _,lang in ipairs({"plPL","enUS"}) do
             statsSession(lang,function(login)
@@ -9327,15 +9633,15 @@ do
         end)
     end)
 
-    test("Release notes are shown once per account after an update, can be reopened and link to sets",function()
+    test("Release notes are shown once per account after an update, can be reopened and link to achievements",function()
         for _,language in ipairs({"plPL","enUS"}) do
             session(language,function(login,state,prefs)
-                prefs.lastNews="0.34.1"
+                prefs.lastNews="0.35.0"
                 local a,send=login()
                 local f=a.UI.news
                 assert(f and f:IsShown())
-                eq(prefs.lastNews,"0.35.0")
-                assert(f.TitleText.text:find("0.35.0",1,true))
+                eq(prefs.lastNews,"0.36.0")
+                assert(f.TitleText.text:find("0.36.0",1,true))
                 f.dismiss.scripts.OnClick()
                 send("PLAYER_ENTERING_WORLD");drain();assert(not f:IsShown())
                 state.guid="Player-11-002"
@@ -9345,8 +9651,8 @@ do
                 local manual=alt.UI.news
                 assert(manual:IsShown())
                 manual.open.scripts.OnClick()
-                assert(not manual:IsShown());eq(alt.UI.chronicle.album.category,"sets")
-                assert(alt.UI.chronicle.album.gear.list:IsVisible())
+                assert(not manual:IsShown());eq(alt.settings.chronicleView,"achievements")
+                assert(alt.UI.chronicle.achievements.overview:IsVisible())
             end)
         end
     end)
@@ -9364,7 +9670,7 @@ do
             a.WhatsNew.Schedule();inCombat=true;drain()
             eq(prefs.lastNews,"0.34.1");assert(not a.UI.news:IsShown())
             inCombat=false;send("PLAYER_REGEN_ENABLED");drain()
-            assert(a.UI.news:IsShown());eq(prefs.lastNews,"0.35.0")
+            assert(a.UI.news:IsShown());eq(prefs.lastNews,"0.36.0")
         end)
     end)
 
@@ -9415,7 +9721,7 @@ do
             assert(not a.UI.news:IsShown() and prefs.lastNews==nil)
             a.UI.questCard:Hide();drain()
             assert(a.UI.news:IsShown())
-            eq(prefs.lastNews,"0.35.0")
+            eq(prefs.lastNews,"0.36.0")
             assert(not login().UI.news)
         end)
     end)

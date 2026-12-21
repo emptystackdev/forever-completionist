@@ -4,7 +4,7 @@ local News = {}
 KH.WhatsNew = News
 
 -- Bump only when the release has new player-facing notes. Hotfixes can reuse them.
-local edition = "0.35.0"
+local edition = "0.36.0"
 local pending, scheduled
 
 function News.Start(prefs, returning)
@@ -35,10 +35,13 @@ local function create()
     frame.TitleText:SetText(L("news.title") .. "  ·  " .. edition)
     table.insert(UISpecialFrames,"ForeverCompletionistWhatsNew")
     local y = 81
-    for _, section in ipairs({{"gear","sets"},{"sources","dungeon"},{"medals","medal"}}) do
+    for _, section in ipairs({
+        {"medals","INV_Misc_Book_09"},
+        {"closest","INV_Misc_Map_01"},
+        {"banner","INV_Boots_01"},
+    }) do
         local icon = Skin.FramedIcon(frame,25,-y,43)
-        icon:SetTexture(section[2] == "medal" and "Interface\\Icons\\INV_Helmet_06"
-            or section[2] == "dungeon" and "Interface\\Icons\\INV_Misc_Head_Dragon_01" or Skin.CollectionIcon("sets"))
+        icon:SetTexture("Interface\\Icons\\" .. section[2])
         icon:SetTexCoord(.07,.93,.07,.93)
         caption(frame,L("news." .. section[1]),"GameFontNormal",83,-y,384)
         local text = caption(frame,L("news." .. section[1] .. "Body"),"GameFontHighlightSmall",83,-y-21,384)
@@ -58,10 +61,7 @@ local function create()
         b:SetScript("OnClick",function() frame:Hide(); if run then run() end end)
         return b
     end
-    frame.open = button("news.open",24,274,function()
-        UI.OpenChronicle()
-        UI.chronicle.album.selectCategory("sets")
-    end)
+    frame.open = button("news.open",24,274,KH.AchievementPanel.Open)
     frame.dismiss = button("news.close",308,162)
     frame:SetSize(494,y+93)
     return frame

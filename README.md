@@ -4,23 +4,25 @@
 
 At **54/55 quests in Durotar**, open the **Chronicle** to find the quest you missed, see where it starts and check your next step. Track rare kills, unexplored places and missing collectibles, then compare progress across your alts.
 
-**Forever Completionist adds its own achievements to WoW: Forever.** Type `/fc ach` to see the medals within reach. Pick one to see exactly what’s left.
+**Forever Completionist adds its own achievements to WoW: Forever.** Type `/fc ach` to see the medals within reach, your progress in each category and how many points you need for the next milestone.
 
 ![Achievements in the Chronicle showing Well Travelled at 9 of 10 zones, World Explorer at 433 of 549 places and The Librarian at 14 of 20 books](docs/images/achievements.png)
 
-This shaman has finished **9 of 10 zones** for **Well Travelled**. Durotar is at 54/55 and Desolace is at 53/54. Select either zone, find the last quest and turn it in to earn **15 points**.
+This shaman has finished **9 of 10 zones** for **Well Travelled**. Open the medal and look for **Closest**. Durotar leads at 54/55, with Desolace just behind at 53/54. Select either zone, find the last quest and turn it in to earn **15 points**.
 
-![Well Travelled showing one quest left in Durotar and one in Desolace](docs/images/achievement-requirements.png)
+![Well Travelled with Durotar marked Closest at 54 of 55 quests and Desolace at 53 of 54](docs/images/achievement-requirements.png)
 
 The full catalog has **93 achievements across eight categories**, including three secrets, worth up to **2,000 points**. Your goals reflect the professions you know. The addon credits confirmed past progress when you first log in and celebrates new achievements as you earn them.
 
-![Well Travelled achievement banner awarding 15 points](docs/images/achievement-banner.png)
+![Well Travelled unlock banner with a glint below the medal name and 15 points awarded](docs/images/achievement-banner.png)
 
 *Interface previews use sample progress. Try the banner with `/fc preview ach` outside combat with alerts enabled.*
 
 ## Start exploring
 
 Install **Questie** and **QuestieDB** for WoW: Forever. Left-click the minimap book or type `/fc chronicle` to open the Chronicle. Right-click it or use `/fc` for the compact window. The interface and dungeon guides are available in English and Polish. The original `/aqc` command still works.
+
+Returning players see **What’s new** once per account after this update. Reopen it with `/fc news`.
 
 - **Finish a zone.** Use `/fc here` to see quests that count toward 100%, undiscovered places and rare kills. Each has its own checklist.
 - **Complete a collection.** Find missing pets, mounts, books, toys and tabards. Open their cards to check sources and map locations where available.
@@ -126,7 +128,7 @@ Open **What’s left?** with **`/fc here`**. In the example below, the player ha
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.35.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.36.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Use `/fc language` to choose **English** or **Polski** for all characters. If an earlier version switched to Polish unexpectedly, select **English** once to restore it.
 
@@ -228,9 +230,7 @@ A faction-specific pet quest is assigned to its documented faction. Pets with a 
 
 Choose **Open Chronicle → Progress → Gear sets** to browse the catalog and its boss cards alongside the category menu. For the compact list, use **Collections → Gear sets** or type `/fc sets`. Try on a full outfit, drag the model to rotate it, then select a piece to see its sources. Follow a boss link into the journal, look up a quest step or mark a PvP vendor on the map.
 
-The catalog has 118 variants across both factions, including dungeon sets, Tier 0.5 upgrades, Tier 1 and PvP armor. The default list and the three new achievements use your class and armor type. **All classes** expands the list for your faction without changing achievement progress. The wardrobe supplies the counts. A question mark means the game has not confirmed that appearance. **Only missing** skips unconfirmed pieces.
-
-Returning players see **What’s new** once per account after this update. Reopen it with `/fc news`.
+The catalog has 118 variants across both factions, including dungeon sets, Tier 0.5 upgrades, Tier 1 and PvP armor. The default list and the three gear set achievements use your class and armor type. **All classes** expands the list for your faction without changing achievement progress. The wardrobe supplies the counts. A question mark means the game has not confirmed that appearance. **Only missing** skips unconfirmed pieces.
 
 ## Flight paths
 

@@ -2,9 +2,11 @@
 
 Brakuje Ci jednego questa do 100% strefy? Otwórz Kronikę, znajdź brakujące zadanie i sprawdź, gdzie je zacząć. Porównuj postępy swoich postaci, uzupełniaj kolekcje i zdobywaj osiągnięcia.
 
-Wersja 0.35.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja 0.36.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
 
 Wpisz `/fc kronika`, żeby otworzyć Kronikę. Zakładka **Osiągnięcia** ma też własny skrót `/fc ach`. Poza walką możesz również użyć `/fc osiagniecia`.
+
+Przy wyniku sprawdzisz, ilu punktów brakuje do kolejnego progu. Pasek obok pokazuje odsetek zdobytych odznak. W menu po lewej sprawdzisz postęp każdej kategorii. Jeśli odznaka ma kilka warunków z mierzalnym postępem, szukaj etykiety **Najbliżej**. Przy odznace **Bywalec gościńców** wskazuje strefę z najwyższym odsetkiem ukończonych zadań spośród tych, które pozostały do zrobienia.
 
 Katalog zawiera **93 osiągnięcia za łącznie 2000 punktów** w ośmiu kategoriach. Limit postaci zależy od znanych profesji. Odznaki za porzuconą profesję zostają w zapisie. Wrócą do wyniku, gdy postać znów spełni warunki dostępu. Na początku zobaczysz odznaki, do których niewiele brakuje, i ostatnio zdobyte. Otwórz odznakę, żeby sprawdzić warunki. Kliknij nieukończoną strefę, aby przejść do listy brakujących questów.
 
@@ -89,6 +91,8 @@ The additional profession catalog uses **SkillUp Forever 1.23.3** recipe and tra
 ## Install and open
 
 Open **Chronicle → Achievements** or type `/fc ach` outside combat. The catalog contains **93 achievements worth 2,000 points** across eight categories. Your maximum depends on your current professions. Earned medals stay saved when you switch professions and count again when eligible. The overview highlights medals within reach and recent unlocks. Open a medal to check its requirements. Select an unfinished zone to see the quests you still need.
+
+The header shows your next point milestone and the percentage of available medals earned. Each category has its own progress bar. When a medal has several requirements and partial progress is available, **Closest** highlights the unfinished one with the highest percentage. Medals that require other achievements show progress toward each of them.
 
 The addon credits confirmed earlier progress quietly. Only newly witnessed unlocks get a date. Collection goals exclude shop offers and follow your faction. Rare hunting counts kills recorded for this character by Forever Completionist or the journal. Type `/fc preview ach` with alerts enabled to try the banner without earning points.
 
