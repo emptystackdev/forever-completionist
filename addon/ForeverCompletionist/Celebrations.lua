@@ -16,7 +16,10 @@ local function makeToast()
     frame:SetFrameStrata("HIGH")
     frame:EnableMouse(false)
     Skin.AchievementFrame(frame)
-    frame.icon = Skin.FramedIcon(frame, 12, -10, 68)
+    frame.icon, frame.iconRim = Skin.FramedIcon(frame, 12, -10, 68)
+    frame.rule = Skin.Divider(frame, 105, -63, 280)
+    frame.spark = Skin.MedalGlint(frame, 1, -6, 42, 26)
+    frame.sweep = Skin.MedalGlint(frame, 74, -40, 78, 47)
     frame.iconLight = Skin.IconRim(frame, 12, -10, 68)
     frame.iconLight:SetBlendMode("ADD")
     frame.iconLight:SetVertexColor(1, .80, .45)
@@ -42,6 +45,21 @@ local function makeToast()
     return frame
 end
 
+-- The alert queue reuses a single frame, including after a cancelled preview.
+local function setStyle(f, medal)
+    f:SetWidth(medal and 416 or 368)
+    f.rule:SetShown(medal)
+    f.spark:SetAlpha(0)
+    f.sweep:Hide()
+    f.bar:SetShown(not medal)
+    for _, field in ipairs({f.title, f.name}) do
+        field:ClearAllPoints()
+        field:SetPoint("TOPLEFT", medal and 94 or 86, field == f.title and -17 or -35)
+        field:SetWidth(medal and 302 or 260)
+        field:SetJustifyH(medal and "CENTER" or "LEFT")
+    end
+end
+
 local function animateToast(f, dt)
     local t = f.elapsed + dt
     f.elapsed = t
@@ -61,6 +79,17 @@ local function animateToast(f, dt)
         end
         f.rimLight:SetAlpha(.57 * light)
         f.iconLight:SetAlpha(.35 * light)
+        f.spark:SetAlpha(.64 * light)
+        -- A single glint travels along the lower rule, clear of the lettering.
+        if t < 1.8 then
+            local progress = t / 1.8
+            f.sweep:ClearAllPoints()
+            f.sweep:SetPoint("TOPLEFT", 74 + 266 * progress, -40)
+            f.sweep:SetAlpha(.58 * math.sin(math.pi * progress) ^ 2)
+            f.sweep:Show()
+        elseif f.sweep:IsShown() then
+            f.sweep:Hide()
+        end
     elseif f.glow:IsShown() then
         if t < .75 then f.glow:SetAlpha(1 - t / .75) else f.glow:Hide() end
     end
@@ -72,9 +101,10 @@ function Alerts.Play()
     local f = Alerts.frame or makeToast()
     Alerts.frame = f
     local item = table.remove(queue, 1)
+    setStyle(f, item.medal == true)
     f.title:SetText(item.title)
     f.name:SetText(item.name)
-    for size = 18, 12, -1 do
+    for size = item.medal and 19 or 18, 12, -1 do
         f.name:SetFont(Skin.FontPath(item.name), size, "")
         if f.name:GetUnboundedStringWidth() <= f.name:GetWidth() then break end
     end

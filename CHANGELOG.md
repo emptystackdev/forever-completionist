@@ -1,5 +1,23 @@
 # Forever Completionist
 
+## 0.36.0
+
+### English
+
+- Open **Chronicle → Achievements** with `/fc ach`. Each category now has an icon, a progress bar and a count of earned medals. A green check marks a complete category.
+- See how many points you need to reach the next milestone. The bar beside your score shows the percentage of available achievements you’ve earned.
+- Open **Well Travelled** to see a progress bar for each zone. **Closest** highlights the unfinished requirement with the highest percentage when partial progress is available. Select a zone to find its missing quests.
+- Achievements that require other medals now show your progress toward each one. The requirements and point values stay the same. You keep all previous unlocks.
+- Earned medals stand out in color. The wider unlock banner puts the medal name and points in the center. Try it with `/fc preview ach` outside combat with alerts enabled.
+
+### Polski
+
+- Wpisz `/fc ach`, żeby otworzyć **Kronikę → Osiągnięcia**. Każda kategoria ma teraz ikonę, pasek postępu i licznik zdobytych odznak. Zielony znaczek wskazuje ukończone kategorie.
+- Przy wyniku zobaczysz, ilu punktów brakuje do kolejnego progu. Pasek obok pokazuje odsetek zdobytych osiągnięć dostępnych dla tej postaci.
+- Otwórz odznakę **Bywalec gościńców**, żeby zobaczyć postęp w każdej strefie. Gdy znamy częściowy postęp, etykieta **Najbliżej** wyróżnia nieukończony warunek z najwyższym wynikiem procentowym. Kliknij strefę, aby znaleźć brakujące zadania.
+- Jeśli osiągnięcie wymaga innych odznak, zobaczysz postęp każdej z nich. Wszystkie zdobyte odznaki, wymagania i punktacja pozostają bez zmian.
+- Zdobyte odznaki wyróżniają się kolorem. Szerszy baner pokazuje nazwę osiągnięcia i punkty na środku. Przy włączonych powiadomieniach możesz go wypróbować poza walką poleceniem `/fc preview ach`.
+
 ## 0.35.0
 
 ### English

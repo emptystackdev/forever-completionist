@@ -100,7 +100,9 @@ local function evaluate(silent)
         if combos[key] then
             local list = {}
             for _, id in ipairs(combos[key]) do
-                list[#list + 1] = entry(L("aw." .. id), earned[id] and 1 or 0, 1)
+                local step = entry(L("aw." .. id), earned[id] and 1 or 0, 1)
+                step.achievement = id
+                list[#list + 1] = step
             end
             zoneSet(key, list)
         end
@@ -144,7 +146,9 @@ local function collectionTotals()
             local src = sources[key]
             local label = key == "companions" and "pets.tab" or key == "books" and "books.title"
                 or key == "recipes" and "recipes.cooking" or key == "exploration" and "explore.title" or key .. ".tab"
-            detail[#detail + 1] = entry(L(label), src and src.done, src and src.total)
+            local step = entry(L(label), src and src.done, src and src.total)
+            step.collection = key
+            detail[#detail + 1] = step
             if src and src.total and src.done == src.total then completed = completed + 1 end
         end
     end

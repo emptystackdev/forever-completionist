@@ -4,8 +4,19 @@ local Panel = {}
 KH.AchievementPanel = Panel
 
 local GOLD, LIGHT, MUTED = "GameFontNormal", "GameFontHighlightSmall", "GameFontDisableSmall"
-local groups = {"overview", "quest", "world", "instance", "collection", "rare", "rep", "special", "hidden"}
+local groups = {
+    {"overview", "INV_Misc_Book_09"},
+    {"quest", "INV_Misc_Note_01"},
+    {"world", "INV_Misc_Map_01"},
+    {"instance", "INV_Misc_Head_Dragon_01"},
+    {"collection", "INV_Box_04"},
+    {"rare", "Ability_Hunter_SniperShot"},
+    {"rep", "INV_Banner_02"},
+    {"special", "Ability_DualWield"},
+    {"hidden", "INV_Misc_QuestionMark"},
+}
 local LIST, DETAILS = 5, 6
+local POINT_STEP = 50
 local function title(key) return L("aw." .. key) end
 local function fraction(a, b) return a and b and L("chronicle.fraction", a, b) or "—" end
 
@@ -42,18 +53,26 @@ local function showCard(card, row, detail)
     card.row = row
     card:SetShown(row ~= nil)
     if not row then return end
+    -- Zero is a confirmed unlock from before tracking began, without a date.
+    local earned = row.earned ~= nil
+    card.band:SetShown(earned)
     card.icon:SetTexture(row.icon)
-    card.band:SetShown(row.earned ~= nil)
-    card.score:SetText(L("aw.points", row.points))
+    card.icon:SetDesaturated(not earned)
+    card.icon:SetAlpha(row.hidden and .45 or earned and 1 or .84)
+    fit(card.score, L("aw.points", row.points), 13)
     card.progress:SetText(badge(row))
-    fit(card.title, row.name, 16)
-    fit(card.description, row.description, 12)
-    if row.earned then
-        card.progress:SetTextColor(.53, .88, .53)
-    else
-        Skin.Label(card.progress, MUTED)
+    fit(card.title, row.name, 17)
+    card.description:SetText(row.description)
+    local font = Skin.FontPath(row.description)
+    card.description:SetFont(font, 12, "")
+    if card.description:GetUnboundedStringWidth() > card.description:GetWidth() then
+        card.description:SetFont(font, 11, "")
     end
-    card.bar:SetShown(not row.hidden and (row.done ~= nil or row.earned ~= nil))
+    Skin.Label(card.title, row.hidden and MUTED or earned and GOLD or LIGHT)
+    Skin.Label(card.description, row.hidden and MUTED or LIGHT)
+    Skin.Label(card.progress, MUTED)
+    if earned then card.progress:SetTextColor(.53, .88, .53) end
+    card.bar:SetShown(not row.hidden and (earned or row.done ~= nil))
     Skin.SetMeterProgress(card.bar, 100 * row.ratio)
     card.arrow:SetShown(not detail and not row.hidden)
     card:SetEnabled(not detail and not row.hidden)
@@ -84,40 +103,95 @@ local function pager(p, key, count, size)
     return (p[key] - 1) * size
 end
 
-local function details(p, row)
+local function requirementIcon(texture, step, fallback)
+    local view, item = step.view, step.item
+    if view == "world" or view == "dungeons" then
+        return UI.SetZoneArt(texture, item, view == "dungeons")
+    elseif view == "rares" and item and item.id then
+        return UI.SetZoneArt(texture, item.id, item.dungeon)
+    end
+    -- A row may show a dungeon portrait on one page and an item on the next.
+    texture.portraitDisplay = nil
+    texture:SetTexCoord(.07, .93, .07, .93)
+    local icon = step.icon
+    if view == "profession" then icon = KH.RecipeBook.Icon(item)
+    elseif view or step.collection then icon = Skin.CollectionIcon(view or step.collection, item) end
+    texture:SetTexture(icon or fallback)
+end
+
+local function requirementProgress(step)
+    if step.done and step.total and step.total > 0 then return step.done / step.total end
+end
+
+local function byProgress(a, b)
+    local av, bv = requirementProgress(a) or -1, requirementProgress(b) or -1
+    -- Unfinished goals first. For equal ratios prefer fewer remaining steps.
+    if av == 1 and bv ~= 1 then return false end
+    if bv == 1 and av ~= 1 then return true end
+    if av ~= bv then return av > bv end
+    if av > 0 and av < 1 and a.total ~= b.total then return a.total < b.total end
+    return a.name < b.name
+end
+
+local function showRequirement(line, step, row, first)
+    line.step = step
+    line:SetShown(step ~= nil)
+    if not step then return end
+    line:SetEnabled(step.view ~= nil)
+    line.arrow:SetShown(step.view ~= nil)
+    requirementIcon(line.icon, step, row.icon)
+
+    -- A rank is an ordinal label, not a fraction of the reputation needed.
+    local rank = row.category == "rep" and row.details and KH.Reputations.ranks[step.done]
+    local progress = requirementProgress(step)
+    local complete = progress == 1
+    local measured = progress ~= nil and step.total > 1 and not rank and row.details ~= nil and #row.details > 0
+    local closest = first and not row.earned and measured and progress > 0 and not complete
+    line.band:SetShown(closest)
+    line.closest:SetShown(closest)
+    line.check:SetShown(complete)
+    line.bar:SetShown(measured)
+    if measured then
+        line.bar:SetValue(progress)
+        Skin.Progress(line.bar, complete)
+    end
+
+    local y = measured and -3 or -11
+    line.label:SetPoint("TOPLEFT", 44, y)
+    line.label:SetWidth(closest and 344 or complete and 415 or 438)
+    line.value:SetPoint("TOPLEFT", 492, y)
+    line.check:SetPoint("TOPLEFT", 467, y - 1)
+    local name = step.name
+    if step.missing and step.missing ~= "" then name = name .. "   ·   " .. step.missing end
+    fit(line.label, name, 13)
+    fit(line.value, rank or fraction(step.done, step.total), 12)
+    Skin.Label(line.label, closest and GOLD or LIGHT)
+    Skin.Label(line.value, closest and GOLD or MUTED)
+    if complete then line.value:SetTextColor(.53, .88, .53) end
+end
+
+local function details(p, row, byID)
     local list = {}
     local d = p.detail
     showCard(d.medal, row, true)
     d.hint:SetText(hint(row))
-    for _, step in ipairs(row.details or {}) do list[#list + 1] = step end
+    for _, step in ipairs(row.details or {}) do
+        local child = step.achievement and byID[step.achievement]
+        if child then
+            -- Display the underlying goal without changing the saved 0/1 prerequisite.
+            local done, total = child.done, child.total
+            if child.earned and (not done or done ~= total) then done, total = 1, 1 end
+            step = {name = child.name, icon = child.icon, done = done, total = total}
+        end
+        list[#list + 1] = step
+    end
     if #list == 0 then
         list[1] = {name = row.description, done = row.done, total = row.total}
     end
-    table.sort(list, function(a, b)
-        local ac = a.done and a.done == a.total or false
-        local bc = b.done and b.done == b.total or false
-        if ac ~= bc then return not ac end
-        local av = a.done and a.done / a.total or -1
-        local bv = b.done and b.done / b.total or -1
-        if av ~= bv then return av > bv end
-        return a.name < b.name
-    end)
+    table.sort(list, byProgress)
     local offset = pager(p, "criteriaPage", #list, DETAILS)
     for i, line in ipairs(d.lines) do
-        local item = list[offset + i]
-        line.step = item
-        line:SetShown(item ~= nil)
-        if item then
-            line:SetEnabled(item.view ~= nil)
-            line.arrow:SetShown(item.view ~= nil)
-            local complete = item.done and item.done == item.total
-            Skin.SetIcon(line.icon, complete and "done" or "active")
-            local name = item.name
-            if item.missing and item.missing ~= "" then name = name .. "   ·   " .. item.missing end
-            fit(line.label, name, 13)
-            local rank = row.category == "rep" and row.details and KH.Reputations.ranks[item.done]
-            line.value:SetText(rank or fraction(item.done, item.total))
-        end
+        showRequirement(line, list[offset + i], row, #list > 1 and offset + i == 1)
     end
 end
 
@@ -146,25 +220,60 @@ local function overview(p, rows)
     pager(p, "page", 0, LIST)
 end
 
+local function showCategory(tab, group, selected, inDetail)
+    tab.active:SetShown(selected)
+    tab.accent:SetShown(selected)
+    tab:SetEnabled(not selected or inDetail)
+    Skin.Label(tab.name, selected and GOLD or LIGHT)
+    if not tab.bar then return end -- Overview already has the total in the header.
+
+    local available = group ~= nil and group.total > 0
+    local complete = available and group.done == group.total
+    tab.check:SetShown(complete)
+    tab.bar:SetShown(available)
+    tab.count:SetShown(available)
+    if not available then return end
+    tab.bar:SetValue(group.done / group.total)
+    Skin.Progress(tab.bar, complete)
+    fit(tab.count, fraction(group.done, group.total), 11)
+    Skin.Label(tab.count, selected and LIGHT or MUTED)
+    if complete then tab.count:SetTextColor(.53, .88, .53) end
+end
+
+local function showSummary(p, book)
+    -- The available points depend on this character's professions.
+    p.score:SetText(tostring(book.points))
+    p.score:SetWidth(math.ceil(p.score:GetUnboundedStringWidth()) + 2)
+    p.maximum:SetText("/ " .. book.maximum)
+    local goal = math.min(book.maximum, (math.floor(book.points / POINT_STEP) + 1) * POINT_STEP)
+    if book.points < goal then
+        Skin.Label(p.milestone, MUTED)
+        fit(p.milestone, L("aw.milestone", goal - book.points, goal), 12)
+    else
+        p.milestone:SetTextColor(.53, .88, .53)
+        fit(p.milestone, title("all_points"), 12)
+    end
+
+    -- Medals have different point values. The meter counts medals, not points.
+    local percent = book.earned * 100 / book.total
+    fit(p.count, L("aw.counter", book.earned, book.total), 16)
+    p.percent:SetText(math.floor(percent) .. "%")
+    Skin.SetMeterProgress(p.bar, percent)
+end
+
 function Panel.Render(p)
     if not p or not p:IsVisible() then return end
     local book = KH.Achievements.Read()
-    p.score:SetText(fraction(book.points, book.maximum))
-    p.count:SetText(L("aw.counter", book.earned, book.total))
-    p.percent:SetText(math.floor(book.earned * 100 / book.total) .. "%")
-    Skin.SetMeterProgress(p.bar, book.earned * 100 / book.total)
-    for key, tab in pairs(p.nav) do
-        local group = book.categories[key]
-        tab.active:SetShown(p.group == key)
-        tab:SetEnabled(p.group ~= key or p.selected ~= nil)
-        if group then tab.count:SetText(fraction(group.done, group.total)) end
-    end
+    showSummary(p, book)
     local item = book.byID[p.selected]
     if not item then p.selected = nil end
+    for key, tab in pairs(p.nav) do
+        showCategory(tab, book.categories[key], p.group == key, item ~= nil)
+    end
     p.detail:SetShown(item ~= nil)
     p.overview:SetShown(not item and p.group == "overview")
     p.list:SetShown(not item and p.group ~= "overview")
-    if item then details(p, item); return end
+    if item then details(p, item, book.byID); return end
     if p.group == "overview" then overview(p, book.rows); return end
     local shown = {}
     for _, row in ipairs(book.rows) do
@@ -207,25 +316,55 @@ function Panel.Create(frame, text, button)
     end
     local hero = page(p, 20, -64, 864, 76, true)
     Skin.Band(hero, "Parchment-Horizontal", .30)
-    Skin.Badge(hero, 8, -6, 62)
-    label(hero, MUTED, 80, -12, 222, 12):SetText(title("score"))
-    p.score = label(hero, GOLD, 80, -32, 222, 24)
-    p.count = label(hero, LIGHT, 300, -13, 377, 15)
-    p.percent = label(hero, GOLD, 700, -13, 139, 15, "RIGHT")
-    p.bar = Skin.ChronicleMeter(hero, 300, -44, 538, 12)
+    Skin.Badge(hero, 8, -7, 62)
+    p.scoreCaption = label(hero, LIGHT, 80, -6, 214, 13)
+    p.scoreCaption:SetText(title("score"))
+    p.score = label(hero, GOLD, 80, -21, 100, 28)
+    p.score:SetHeight(31)
+    p.score:SetJustifyV("MIDDLE")
+    p.maximum = label(hero, MUTED, 0, 0, 96, 16)
+    p.maximum:ClearAllPoints()
+    p.maximum:SetPoint("BOTTOMLEFT", p.score, "BOTTOMRIGHT", 5, 3)
+    p.milestone = label(hero, MUTED, 80, -55, 214, 12)
+
+    p.separator = Skin.Divider(hero, 310, -10, 1)
+    p.separator:SetHeight(56)
+    p.count = label(hero, LIGHT, 334, -14, 390, 16)
+    p.percent = label(hero, GOLD, 737, -11, 103, 20, "RIGHT")
+    p.bar = Skin.ChronicleMeter(hero, 335, -44, 504, 13)
     local side = page(p, 20, -152, 206, 528, true)
     label(side, GOLD, 14, -14, 177, 17):SetText(title("title"))
-    for i, key in ipairs(groups) do
+    for i, spec in ipairs(groups) do
+        local key, icon = unpack(spec)
         local tab = button(side, "", 9, -46 - (i - 1) * 43, 188, function()
             p.group, p.page, p.filter, p.selected = key, 1, "all", nil
             Panel.Render(p)
         end, "action")
         tab:SetHeight(38)
         Skin.CardAction(tab)
-        tab.active = Skin.Band(tab, "Parchment-Horizontal", .55)
-        tab.name = label(tab, LIGHT, 10, -11, 117, 13)
+        tab.active = Skin.Band(tab, "Parchment-Horizontal", .48)
+        tab.accent = Skin.Selected(tab)
+        tab.accent:ClearAllPoints()
+        tab.accent:SetPoint("LEFT", 0, 0)
+        tab.accent:SetSize(2, 34)
+        tab.icon = Skin.FramedIcon(tab, 3, -2, 34)
+        tab.icon:SetTexture("Interface\\Icons\\" .. icon)
+        local summary = key == "overview"
+        tab.name = label(tab, LIGHT, 41, summary and -10 or -3, summary and 140 or 121, 13)
+        tab.name:SetHeight(17)
+        tab.name:SetJustifyV("MIDDLE")
         fit(tab.name, title(key), 13)
-        tab.count = label(tab, GOLD, 130, -12, 49, 11, "RIGHT")
+        if not summary then
+            tab.check = tab:CreateTexture(nil, "ARTWORK")
+            tab.check:SetPoint("TOPLEFT", 166, -4)
+            tab.check:SetSize(15, 15)
+            Skin.SetIcon(tab.check, "done")
+            tab.bar = Skin.SmallMeter(tab, 42, -26, 85, 4)
+            tab.bar:EnableMouse(false)
+            tab.count = label(tab, MUTED, 132, -21, 49, 11, "RIGHT")
+            tab.count:SetHeight(14)
+            tab.count:SetJustifyV("MIDDLE")
+        end
         p.nav[key] = tab
     end
     Skin.Divider(side, 13, -441, 180)
@@ -249,14 +388,16 @@ function Panel.Create(frame, text, button)
         b:SetHeight(78)
         Skin.CardAction(b)
         b.band = Skin.Band(b, "Parchment-Horizontal", .29)
-        b.icon = Skin.FramedIcon(b, 5, -6, 66)
-        b.title = label(b, GOLD, 78, -8, 413, 16)
-        b.score = label(b, GOLD, 494, -10, 95, 13, "RIGHT")
-        b.description = label(b, LIGHT, 78, -31, 511, 12)
-        b.progress = label(b, MUTED, 470, -52, 119, 12, "RIGHT")
-        b.bar = Skin.ChronicleMeter(b, 79, -56, 382, 7)
-        b.arrow = label(b, GOLD, 599, -27, 16, 17, "CENTER")
-        b.arrow:SetText("›")
+        b.icon, b.iconRim = Skin.FramedIcon(b, 7, -6, 66)
+        b.title = label(b, GOLD, 80, -8, 400, 17)
+        b.score = label(b, GOLD, 490, -10, 99, 13, "RIGHT")
+        b.description = label(b, LIGHT, 80, -27, 509, 12)
+        b.description:SetHeight(26)
+        b.description:SetJustifyV("MIDDLE")
+        b.description:SetWordWrap(true)
+        b.bar = Skin.ChronicleMeter(b, 81, -58, 380, 7)
+        b.progress = label(b, MUTED, 470, -54, 119, 12, "RIGHT")
+        b.arrow = Skin.RightArrow(b, 13)
         return b
     end
     local function layer()
@@ -310,13 +451,22 @@ function Panel.Create(frame, text, button)
         end, "action")
         line:SetHeight(38)
         Skin.CardAction(line)
-        line.icon = line:CreateTexture(nil, "ARTWORK")
-        line.icon:SetSize(17, 17)
-        line.icon:SetPoint("TOPLEFT", 10, -10)
-        line.label = label(line, LIGHT, 35, -11, 458, 13)
-        line.value = label(line, MUTED, 498, -11, 94, 12, "RIGHT")
-        line.arrow = label(line, GOLD, 595, -10, 22, 14, "CENTER")
-        line.arrow:SetText("›")
+        line.band = Skin.Band(line, "Parchment-Horizontal", .43)
+        line.icon = Skin.FramedIcon(line, 3, -1, 36)
+        line.label = label(line, LIGHT, 44, -3, 438, 13)
+        line.value = label(line, MUTED, 492, -3, 100, 12, "RIGHT")
+        line.closest = label(line, GOLD, 395, -3, 87, 11, "RIGHT")
+        fit(line.closest, title("closest"), 11)
+        for _, field in ipairs({line.label, line.value, line.closest}) do
+            field:SetHeight(17)
+            field:SetJustifyV("MIDDLE")
+        end
+        line.check = line:CreateTexture(nil, "ARTWORK")
+        line.check:SetSize(15, 15)
+        Skin.SetIcon(line.check, "done")
+        line.bar = Skin.SmallMeter(line, 45, -26, 546, 4)
+        line.bar:EnableMouse(false)
+        line.arrow = Skin.RightArrow(line, 10)
         d.lines[i] = line
     end
     d.hint = paragraph(d, 18, -426, 603, 52, 12)

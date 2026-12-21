@@ -457,6 +457,15 @@ function Skin.CardPanel(panel)
     return fill, trim, Skin.Band(panel, "Parchment-Horizontal", .28, nil, .40)
 end
 
+function Skin.MedalGlint(parent, x, y, w, h)
+    local texture = parent:CreateTexture(nil, "OVERLAY")
+    texture:SetTexture("Interface\\AddOns\\" .. addonName .. "\\Media\\Medals.tga")
+    texture:SetPoint("TOPLEFT", x, y)
+    texture:SetSize(w, h)
+    texture:SetBlendMode("ADD")
+    return texture
+end
+
 function Skin.AchievementFrame(frame)
     -- Inset the bright edge so the wood corners stay visible on dark scenery.
     Skin.JournalFrame(frame)
