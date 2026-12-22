@@ -305,7 +305,7 @@ local data={
     [5]={name="Alliance only",questLevel=10,requiredRaces=1},
     [6]={name="Another zone",questLevel=10},
 }
-local reasons={AVAILABLE=0,COMPLETED=1,QUEST_LOG=2,LEVEL_TOO_LOW=26}
+local reasons={AVAILABLE=0,COMPLETED=1,QUEST_LOG=2,NO_PREQUESTSINGLE=7,LEVEL_TOO_LOW=26}
 local qdb={DoableStates=reasons,
     QueryQuestSingle=function(id,key)return data[id] and data[id][key]end,
     IsDoableVerbose=function(id)return "test reason",true,id==1 and 1 or id==2 and 2 or id==3 and 26 or 0 end,
@@ -3615,6 +3615,63 @@ test("the Alcaz tracker separates counters collected along the way from the boss
     KronikaHordySettings, KronikaAzerothPreferences = savedSettings, savedPreferences
 end)
 
+test("Remote Contact variants lead to Stealing Knowledge without inflating Azshara progress", function()
+    local area, followup, variants = 16, 3517, {91734, 91735, 91737}
+    local oldZone, oldCompleted = zoneMap[area], completedIDs
+    local adapter = KH.Adapter
+    data[followup] = {name="Stealing Knowledge", zoneOrSort=area}
+    zoneMap[area] = {[followup]=true}
+    for _, id in ipairs(variants) do
+        data[id] = {name="Remote Contact", zoneOrSort=area}
+        zoneMap[area][id] = true
+    end
+    data[91735].breadcrumbForQuestId = 0
+    local before = adapter.Scan(area)
+    eq(before.total, 1); eq(before.optional, 3); eq(#KH.QuestProgress.Missed(before), 0)
+    for _, id in ipairs(variants) do
+        eq(adapter.CardQuest(id).status, "available")
+        eq(adapter.ChainLinks(id).breadcrumb, followup)
+    end
+
+    -- The log API can see #3517 before the quest list has refreshed.
+    activeIDs[followup] = true
+    local during = adapter.Scan(area)
+    eq(during.active, 1); eq(during.done, 0)
+    eq(#KH.Core.Filter(during, "extra"), 3)
+    eq(#KH.Core.Filter(during, "remaining"), 1)
+    eq(KH.Core.Filter(during, "remaining")[1].id, followup)
+    local missed = KH.QuestProgress.Missed(during)
+    eq(#missed, 3)
+    for _, q in ipairs(missed) do
+        eq(q.completed, false); eq(q.reason, "BREADCRUMB_FOLLOWUP")
+        local _, detail, refs = adapter.CompletionCondition(q)
+        assert(detail:find("Stealing Knowledge", 1, true)); eq(refs[1], followup)
+    end
+    local overall
+    adapter.ScanOverallAsync(function(summary, err) assert(not err); overall = summary end)
+    drain()
+    eq(#KH.Core.Filter(overall, "remaining", "Remote Contact"), 0)
+    eq(#KH.Core.Filter(overall, "extra", "Remote Contact"), 3)
+
+    activeIDs[followup] = nil
+    eq(adapter.CardQuest(91735).status, "available")
+    local snapshot = adapter.Snapshot()
+    snapshot.active[followup] = true
+    eq(adapter.CardQuest(91735, snapshot).status, "excluded")
+    completedIDs = {followup, 91734}
+    local after = adapter.Scan(area)
+    eq(after.total, 1); eq(after.done, 1); eq(after.percent, 100)
+    eq(#KH.QuestProgress.Missed(after), 2)
+    eq(adapter.CardQuest(91734).status, "done")
+    activeIDs[91735] = true
+    eq(adapter.CardQuest(91735).status, "active")
+    activeIDs[91735] = nil
+    eq(data[91735].breadcrumbForQuestId, 0)
+
+    zoneMap[area], completedIDs, data[followup] = oldZone, oldCompleted, nil
+    for _, id in ipairs(variants) do data[id] = nil end
+end)
+
 test("the Alcaz breadcrumb stays outside completion and closes after its follow-up",function()
     local breadcrumb, nextQuest, briefing, area = 95283, 95284, 95285, 15
     local savedCompleted, savedZone = completedIDs, zoneMap[area]
@@ -3629,6 +3686,9 @@ test("the Alcaz breadcrumb stays outside completion and closes after its follow-
     eq(before.status, "available"); eq(before.group, "optional")
     eq(adapter.ChainLinks(breadcrumb).breadcrumb, nextQuest)
     eq(data[breadcrumb].breadcrumbForQuestId, 0)
+    activeIDs[nextQuest] = true
+    eq(adapter.CardQuest(breadcrumb).status, "available")
+    activeIDs[nextQuest] = nil
 
     completedIDs = {nextQuest, briefing}
     local after = adapter.Scan(area)
@@ -5633,6 +5693,488 @@ test("an already visible header replaces its login fallback when the player ente
     frame.scripts.OnShow(frame)
     eq(face:GetTexture(), "player3")
     SetPortraitTexture, UnitExists, UnitClass = oldPortrait, oldExists, oldClass
+end)
+
+do
+    local function trip(run, setup)
+        local level, side, areaName = UnitLevel, UnitFactionGroup, C_Map.GetAreaInfo
+        local prefs, settings = KronikaAzerothPreferences, KronikaHordySettings
+        local done, log, ready = completedIDs, activeIDs, readyIDs
+        local doable, npc, canRace, canClass = qdb.IsDoableVerbose, qdb.QueryNPCSingle,
+            modules.QuestiePlayer.HasRequiredRace, modules.QuestiePlayer.HasRequiredClass
+        local oldZone, oldMap = zoneMap[16], zoneDB.GetUiMapIdByAreaId
+        local original, player = {}, {side="Horde"}
+        local fixtures = {
+            [2721]={name="Kirith"}, [2743]={name="The Cover of Darkness",preQuestSingle={2721}},
+            [2744]={name="The Demon Hunter",zoneOrSort=4,startedBy={{7572}},finishedBy={{7783}},preQuestSingle={2743}},
+            [3568]={name="Seeping Corruption",zoneOrSort=1497,requiredRaces="Horde",startedBy={{8390}},finishedBy={{8390}}},
+            [3517]={name="Stealing Knowledge",zoneOrSort=16},
+            [3504]={name="Betrayed",zoneOrSort=16},
+            [580]={name="Whiskey Slim's Lost Grog",zoneOrSort=33},
+            [2932]={name="Grim Message",zoneOrSort=47,requiredRaces="Horde"},
+            [1449]={name="To The Hinterlands",requiredRaces="Alliance",preQuestSingle={1448}},
+            [1448]={name="In Search of The Temple",requiredRaces="Alliance"},
+            [3661]={name="Favored of Elune?",requiredRaces="Alliance"},
+            [81924]={name="Wisdom of the Guardians",requiredClasses=1024},
+        }
+        for _,id in ipairs({91734,91735,91737}) do
+            fixtures[id]={name="Remote Contact",zoneOrSort=16,requiredRaces="Horde"}
+        end
+        for id,row in pairs(fixtures) do original[id]=data[id];data[id]=row end
+        completedIDs,activeIDs,readyIDs={1},{[2]=true},{}
+        UnitLevel=function()return 58 end
+        UnitFactionGroup=function()return player.side end
+        modules.QuestiePlayer.HasRequiredRace=function(mask)
+            if type(mask)=="string" then return mask==player.side end
+            return canRace(mask)
+        end
+        modules.QuestiePlayer.HasRequiredClass=function(mask)return mask~=1024 end
+        C_Map.GetAreaInfo=function(id)
+            return ({[16]="Azshara",[47]="The Hinterlands",[1497]="Undercity"})[id] or areaName(id)
+        end
+        zoneMap[16]={[3517]=true,[91734]=true,[91735]=true,[91737]=true}
+        zoneDB.GetUiMapIdByAreaId=function(self,id)if id==16 then return 1447 end return oldMap(self,id) end
+        qdb.IsDoableVerbose=function(id,returnText,...)
+            local row=fixtures[id]
+            if not row then return doable(id,returnText,...) end
+            -- Questie Forever skips Decide() if the caller omits returnText.
+            if not returnText then return "",false,reasons.AVAILABLE end
+            if row.state then return "",false,row.state end
+            if row.preQuestSingle and not C_QuestLog.IsQuestFlaggedCompleted(row.preQuestSingle[1]) then
+                return "",false,reasons.NO_PREQUESTSINGLE
+            end
+            return "",true,reasons.AVAILABLE
+        end
+        local people={
+            [7572]={"Fallen Hero of the Horde",8,34.3,66.1},[7783]={"Loramus Thalipedes",16,60.8,66.4},
+            [8390]={"Chemist Cuely",1497,48.7,71.4},
+        }
+        qdb.QueryNPCSingle=function(id,key)
+            local p=people[id]
+            if p and key=="name" then return p[1] end
+            if p and key=="spawns" then return {[p[2]]={{p[3],p[4]}}} end
+        end
+        local cleanup = setup and setup()
+        local addon,send=freshSession({})
+        send("PLAYER_LOGIN");drain()
+        if not setup then
+            addon.Adapter.WithTravelIndex(function(index) assert(index[16] and index[47]) end)
+            drain()
+        end
+        run(addon,send,player,fixtures)
+        drain()
+        if cleanup then cleanup() end
+        for id in pairs(fixtures) do data[id]=original[id] end
+        zoneMap[16],zoneDB.GetUiMapIdByAreaId=oldZone,oldMap
+        qdb.IsDoableVerbose,qdb.QueryNPCSingle=doable,npc
+        modules.QuestiePlayer.HasRequiredRace,modules.QuestiePlayer.HasRequiredClass=canRace,canClass
+        completedIDs,activeIDs,readyIDs=done,log,ready
+        UnitLevel,UnitFactionGroup,C_Map.GetAreaInfo=level,side,areaName
+        KronikaAzerothPreferences,KronikaHordySettings=prefs,settings
+    end
+
+    test("Before you go checks both factions, class, ambiguous links and unknown eligibility without changing zone totals",function()
+        trip(function(a,send,player,quests)
+            local plan=a.QuestProgress.Preparation
+            eq(plan(17).count,0);eq(plan(978),nil)
+            local h=plan(47)
+            eq(h.count,2);eq(h.available[1].quest.id,580);eq(h.available[2].quest.id,2932)
+            eq(a.Adapter.Scan(16).total,1)
+            local az=plan(16)
+            eq(#az.available,1);eq(az.available[1].quest.id,3568);eq(#az.optional,3)
+            activeIDs[91735]=true
+            eq(#plan(16).optional,0);eq(plan(16).log[1].quest.id,91735)
+            activeIDs[3517]=true
+            eq(plan(16).log[1].quest.id,91735)
+            activeIDs[91735]=nil
+            eq(#plan(16).optional,0)
+            activeIDs[3517]=nil;completedIDs={1,91735}
+            eq(#plan(16).optional,0);eq(#plan(16).log,0)
+            completedIDs={1,3517}
+            eq(#plan(16).optional,0);eq(a.Adapter.Scan(16).total,1)
+            player.side="Alliance"
+            local alliance=plan(47)
+            eq(alliance.count,3);eq(alliance.blocked[1].steps[1].id,1448)
+            eq(#plan(16).available,0)
+            completedIDs={1,1448}
+            eq(#plan(47).available,3)
+            quests[580].state=999
+            eq(plan(47).unknown[1].quest.id,580)
+            quests[2744].preQuestSingle={2743,2721}
+            eq(#plan(16).blocked[1].steps,0)
+            quests[2744].preQuestSingle={2743};quests[2743].preQuestSingle={2744}
+            eq(#plan(16).blocked[1].steps,1)
+        end)
+    end)
+
+    test("Quest cards and Before you go follow Jediga's actual delivery before sending players for Andron's payment",function()
+        local function setup()
+            local oldNPC,doable,original=qdb.QueryNPCSingle,qdb.IsDoableVerbose,{}
+            local nodes={
+                [8587]={"Jediga",16,22.6,51.4},
+                [6522]={"Andron Gant",1497,54.8,76.3},
+            }
+            qdb.QueryNPCSingle=function(id,key)
+                local n=nodes[id]
+                if not n then return oldNPC(id,key) end
+                if key=="name" then return n[1] end
+                if key=="spawns" then return {[n[2]]={{n[3],n[4]}}} end
+            end
+            data[3517].startedBy,data[3517].finishedBy={{8587}},{{8587}}
+            local required={[3542]=3517,[3564]=3542}
+            for id,pre in pairs(required) do
+                original[id]=data[id]
+                zoneMap[16][id]=true
+                data[id]={name=id==3542 and "Delivery to Andron Gant" or "Andron's Payment to Jediga",
+                    zoneOrSort=16,preQuestSingle={pre},startedBy={{id==3542 and 8587 or 6522}},
+                    finishedBy={{id==3542 and 6522 or 8587}}}
+            end
+            qdb.IsDoableVerbose=function(id,returnText,...)
+                if required[id] and returnText and not C_QuestLog.IsQuestFlaggedCompleted(required[id]) then
+                    return "Questie client language",true,reasons.NO_PREQUESTSINGLE
+                end
+                return doable(id,returnText,...)
+            end
+            return function()
+                for id in pairs(required) do data[id]=original[id] end
+                qdb.QueryNPCSingle,qdb.IsDoableVerbose=oldNPC,doable
+            end
+        end
+        trip(function(a)
+            local ui,adapter,L=a.UI,a.Adapter,a.Locale.Text
+            adapter.WithTravelIndex(function(index)assert(index[16])end);drain()
+            local function paymentRow()
+                local plan=a.QuestProgress.Preparation(16)
+                for _,group in ipairs({"available","blocked","log","unknown","optional"}) do
+                    for _,row in ipairs(plan[group]) do
+                        if row.quest.id==3564 then return group,row end
+                    end
+                end
+            end
+            for _,code in ipairs({"enUS","plPL"}) do
+                a.Locale.Set(code)
+                completedIDs,activeIDs,readyIDs={1},{[3517]=true},{}
+                local host
+                if code=="plPL" then ui.OpenChronicle();host=ui.chronicle end
+                local payment=adapter.CardQuest(3564)
+                eq(payment.status,"blocked");eq(paymentRow(),nil)
+                ui.QuestDetails(payment,nil,nil,host)
+                local card=host and host.page or ui.questCard
+                local function has(text)return card.copyText:find(text,1,true)~=nil end
+                local function refresh()card.refreshQuestStep(adapter.Snapshot())end
+                assert(has(L("next.jediga_tablets")) and has("Remote Contact") and has(L("chain.after_unlock")))
+                assert(not has("Questie client language") and not has(L("quest.start")))
+                assert(has("1. Stealing Knowledge") and has("2. Delivery to Andron Gant"))
+                for _,button in ipairs(card.actions) do
+                    assert(not button:IsShown() or not button.mapIcon:IsShown())
+                end
+                card.actions[1].action();eq(card.quest.id,3517);assert(has(L("quest.jediga_tablets")))
+                card.previous();eq(card.quest.id,3564)
+                readyIDs[3517]=true;refresh()
+                assert(has(L("next.turn_in_previous","Stealing Knowledge",adapter.QuestFinish(adapter.CardQuest(3517))[1])))
+                activeIDs[3517],readyIDs[3517],completedIDs=nil,nil,{1,3517};refresh()
+                assert(has("1. Delivery to Andron Gant") and has("Jediga — Azshara"))
+                eq(paymentRow(),nil)
+                activeIDs[3542]=true;refresh()
+                assert(has("Andron Gant — Undercity 54.8, 76.3"))
+                readyIDs[3542]=true;refresh()
+                local group,row=paymentRow()
+                eq(group,"blocked");eq(row.steps[1].id,3542)
+                assert(has(L("next.turn_in_previous","Delivery to Andron Gant",adapter.QuestFinish(row.steps[1])[1])))
+                card.actions[1].action();eq(card.quest.id,3542)
+                assert(has(L("quest.jediga_delivery","Andron's Payment to Jediga")))
+                card.previous()
+                activeIDs[3542],readyIDs[3542],completedIDs=nil,nil,{1,3517,3542};refresh()
+                eq(paymentRow(),"available");eq(card.quest.status,"available")
+                assert(has(L("quest.start")) and has("Andron Gant — Undercity") and not has(L("chain.unlock_order")))
+                assert(not has(L("quest.jediga_contact","Delivery to Andron Gant")))
+                activeIDs[3564],readyIDs[3564]=true,true;refresh()
+                eq(paymentRow(),"log");eq(card.quest.status,"ready")
+                assert(has(L("next.turn_in",adapter.QuestFinish(card.quest)[1])) and not has("Remote Contact"))
+                activeIDs[3564],readyIDs[3564],completedIDs=nil,nil,{1,3517,3542,3564};refresh()
+                eq(card.quest.status,"done");eq(paymentRow(),nil)
+                card:Hide()
+            end
+        end,setup)
+    end)
+
+    test("Quest cards never pick an arbitrary prerequisite from alternatives, groups or cycles",function()
+        trip(function(a,send,player,quests)
+            local function check()
+                local q=a.Adapter.CardQuest(2744)
+                eq(q.status,"blocked")
+                local hint,path=a.NextStep.Quest(q,a.Adapter.Details(q))
+                eq(hint,nil);eq(path,nil)
+            end
+            quests[2744].preQuestSingle={2743,2721};check()
+            quests[2744].preQuestSingle={2743};quests[2744].preQuestGroup={2721};check()
+            quests[2744].preQuestGroup=nil;quests[2743].preQuestSingle={2744};check()
+        end)
+    end)
+
+    test("Before you go follows Kirith to The Demon Hunter, preserves the pinned zone and refreshes the standalone card",function()
+        trip(function(a,send)
+            local ui,L=a.UI,a.Locale.Text
+            a.Locale.Set("enUS")
+            activeIDs[2721],activeIDs[3517]=true,true
+            a.settings.zoneID=14
+            ui.frame:Hide()
+            SlashCmdList.FOREVERCOMPLETIONIST("prep azshara")
+            local card=ui.questCard
+            local function has(text)return card.copyText:find(text,1,true)~=nil end
+            assert(has("Chemist Cuely") and has("Undercity") and has(L("prep.vials")))
+            assert(has("Swamp of Sorrows 34.3, 66.1") and has("Loramus Thalipedes") and has("Azshara 60.8, 66.4"))
+            assert(has("Kirith") and has("The Cover of Darkness") and not has("Remote Contact"))
+            assert(has(L("prep.scope","Azshara",2)) and not has("Betrayed"))
+            card.actions[2].action();eq(card.quest.id,2721)
+            card.previous()
+            local refresh=card.refreshQuestStep
+            send("QUEST_LOG_UPDATE");drain();eq(card.refreshQuestStep,refresh)
+            activeIDs[2721]=nil;completedIDs={1,2721}
+            send("QUEST_LOG_UPDATE");drain()
+            assert(not has("Kirith") and has("The Cover of Darkness"))
+            card.actions[2].action();eq(card.quest.id,2743);card.previous()
+            completedIDs={1,2721,2743}
+            send("QUEST_LOG_UPDATE");drain()
+            assert(not has(L("prep.blocked")) and has("The Demon Hunter"))
+            card.actions[2].action();eq(card.quest.id,2744);card.previous()
+            activeIDs[2744]=true;readyIDs[2744]=true
+            send("QUEST_LOG_UPDATE");drain()
+            assert(has(L("prep.log")) and has(L("status.ready")) and not has("Fallen Hero"))
+            activeIDs[2744],readyIDs[2744]=nil,nil
+            completedIDs={1,2721,2743,2744,3568}
+            send("QUEST_LOG_UPDATE");drain()
+            assert(has(L("prep.empty")) and not has("The Demon Hunter"))
+            card.navigation[2].action()
+            card.cardSearch.change("Hinterlands")
+            card.actions[1].action();assert(has("Whiskey Slim's Lost Grog"))
+            eq(a.settings.zoneID,14)
+        end)
+    end)
+
+    test("Before you go opens from the picker, zone checklist and Chronicle and returns to the right host",function()
+        trip(function(a,send,player,quests)
+            local ui,L=a.UI,a.Locale.Text
+            a.Locale.Set("plPL")
+            ui.OpenZones();ui.picker.prep.scripts.OnClick()
+            local card=ui.questCard
+            eq(card.TitleText.text,L("prep.title"));assert(not ui.picker:IsShown())
+            card.previous();assert(ui.picker:IsShown() and not card:IsShown())
+            ui.picker:Hide()
+            quests[580].name="Repeated title"
+            quests[580].preQuestSingle={2932}
+            quests[2932].name="Repeated title"
+            SlashCmdList.FOREVERCOMPLETIONIST("wyprawa hinterlands")
+            assert(card.copyText:find(L("prep.port"),1,true) and card.copyText:find("Repeated title #2932",1,true))
+            ui.OpenZoneChecklist(a.Adapter.Scan(16))
+            for _,b in ipairs(card.actions) do if b:IsShown() and b.caption.text==L("prep.title") then b.action();break end end
+            eq(card.TitleText.text,L("prep.title"));card.previous();eq(card.TitleText.text,"Azshara")
+            ui.OpenChronicle()
+            local host=ui.chronicle
+            ui.OpenChronicleZone(host,16)
+            local page=host.page
+            page.navigation[4].action();eq(page.TitleText.text,L("prep.title"))
+            page.actions[1].action();eq(page.quest.id,3568)
+            host.pageBack.action();eq(page.TitleText.text,L("prep.title"))
+            host.pageBack.action();eq(page.TitleText.text,"Azshara")
+            assert(not card:IsShown())
+        end)
+    end)
+
+    local function routeFixtures()
+        local oldMap, oldObject, oldItem = zoneMap[33], qdb.QueryObjectSingle, qdb.QueryItemSingle
+        local oldParent, oldFriendly, oldNPC = zoneDB.GetParentZoneId, qdb.IsFriendlyToPlayer, qdb.QueryNPCSingle
+        zoneMap[33]={}
+        zoneDB.GetParentZoneId=function(_,id) if id==363 then return 14 end end
+        local function row(id,fields)
+            fields.name="Travel test "..id
+            fields.zoneOrSort=33 -- All filed elsewhere, including the round trips.
+            fields.startedBy=fields.startedBy or {{7572}}
+            fields.finishedBy=fields.finishedBy or {{7572}}
+            data[id]=fields
+            zoneMap[33][id]=true
+        end
+        qdb.QueryObjectSingle=function(id,key)
+            if key=="name" then return "Cache "..id end
+            if key=="spawns" then return {[id]={{41,52}}} end
+        end
+        qdb.QueryItemSingle=function(id,key)
+            if key=="name" then return "Loot "..id end
+            if key=="vendors" and id==103 then return {7572} end
+            if key=="objectDrops" then return id==102 and {14,17} or {14} end
+        end
+        qdb.QueryNPCSingle=function(id,key)
+            if id==999 and key=="friendlyToFaction" then return "A" end
+            if id==999 and key=="spawns" then return {[14]={{10,20}}} end
+            return oldNPC(id,key)
+        end
+        qdb.IsFriendlyToPlayer=function(f)return f~="A" end
+        row(65001,{finishedBy={nil,{363}},objectives={nil,{{14}}}})
+        row(65002,{objectives={nil,{{14}}}})
+        row(65003,{triggerEnd={"Signal here",{[14]={{4,5}}}}})
+        row(65004,{objectives={nil,nil,{{101}}}})
+        row(65005,{extraObjectives={{nil,1,"Inspect",0,{{"object",14}}}}})
+        row(65006,{startedBy={{999,7572}},finishedBy={nil,{14}}})
+        row(65007,{startedBy={nil,nil,{101}},finishedBy={{8390}}})
+        row(65008,{startedBy={nil,{363}},finishedBy={nil,{14}}})
+        row(65009,{objectives={nil,nil,{{102},{103},{104}}},sourceItemId=104})
+        row(65010,{objectivesText={"Go to Durotar."}})
+        row(65011,{startedBy={},finishedBy={nil,{14}}})
+        row(65012,{startedBy={{7572},{14}},finishedBy={nil,{14}}})
+        row(65013,{triggerEnd={"Bad pin",{[14]={{0,0}}}}})
+        row(65014,{extraObjectives={{{[14]={{12,41}}},1,"Follow the trail"}}})
+        for id=65015,65054 do row(id,{finishedBy={nil,{17}}}) end
+        return function()
+            for id in pairs(zoneMap[33]) do data[id]=nil end
+            zoneMap[33],qdb.QueryObjectSingle,qdb.QueryItemSingle=oldMap,oldObject,oldItem
+            zoneDB.GetParentZoneId,qdb.IsFriendlyToPlayer,qdb.QueryNPCSingle=oldParent,oldFriendly,oldNPC
+        end
+    end
+
+    test("Before you go indexes real endpoints, targets, triggered objectives and zone-specific drops across world zones",function()
+        trip(function(a)
+            local progress,adapter=a.QuestProgress,a.Adapter
+            assert(progress.HasDestination(14) and progress.HasDestination(17) and progress.HasDestination(16591))
+            assert(not progress.HasDestination(978) and not progress.HasDestination(-82))
+            local callbacks=0
+            for i=1,2 do adapter.WithTravelIndex(function(idx)
+                callbacks=callbacks+1
+                assert(idx[14] and idx[17] and idx[1497])
+            end) end
+            eq(callbacks,0);drain();eq(callbacks,2)
+            local r=adapter.TravelRoutes(14)
+            eq(r[65001].kind,"finish");eq(r[65002].kind,2);eq(r[65003].target,"Signal here")
+            eq(r[65004].kind,3);eq(r[65005].target,14);eq(r[65006].start.id,7572)
+            eq(adapter.TravelRoutes(1497)[65007].start.area,14)
+            for id=65008,65013 do eq(r[id],nil) end
+            eq(r[65014].target,"Follow the trail")
+            eq(progress.Preparation(14).count,7)
+            eq(progress.Preparation(17).count,40)
+            activeIDs[65003]=true;completedIDs={1,65002}
+            local plan=progress.Preparation(14)
+            eq(plan.count,6);eq(plan.log[1].quest.id,65003)
+            eq(adapter.TravelRoutes(14),r)
+        end,routeFixtures)
+    end)
+
+    test("Before you go checks the holiday calendar for the Barrens and keeps accepted quests and permanent Special quests",function()
+        local events = {}
+        local function setup()
+            local oldMap,oldEvent,oldNPC=zoneMap[33],modules.QuestieEvent,qdb.QueryNPCSingle
+            zoneMap[33],modules.QuestieEvent={},events
+            local original={}
+            local function route(id,name,sort,npc)
+                original[id]=data[id]
+                data[id]={name=name,zoneOrSort=sort,startedBy={{npc}},finishedBy={{npc}},
+                    triggerEnd={"Visit Ratchet",{[17]={{63,38}}}}}
+                zoneMap[33][id]=true
+            end
+            route(910,"Down at the Docks",-284,14444)
+            route(911,"Gateway to the Frontier",-284,14444)
+            route(3444,"The Stone Circle",440,7771)
+            route(7926,"The Darkmoon Faire",1637,14843)
+            route(9388,"Flickering Flames in Kalimdor",-369,16817)
+            route(65055,"Permanent Special",-284,7572)
+            route(65056,"Holiday filed by zone",33,7572)
+            qdb.QueryNPCSingle=function(id,key)
+                if key=="name" and id==14444 then return "Orcish Orphan" end
+                if key=="spawns" then return {[id==7771 and 440 or 1637]={{70.9,25.6}}} end
+                return oldNPC(id,key)
+            end
+            return function()
+                for id in pairs(zoneMap[33]) do data[id]=original[id] end
+                zoneMap[33],modules.QuestieEvent,qdb.QueryNPCSingle=oldMap,oldEvent,oldNPC
+            end
+        end
+        trip(function(a)
+            local adapter,plan=a.Adapter,a.QuestProgress.Preparation
+            adapter.WithTravelIndex(function(index)assert(index[17][910] and index[17][9388])end)
+            drain()
+            -- The calendar has yet to initialize and Questie reports everything available.
+            eq(adapter.CardQuest(910).status,"available")
+            eq(plan(17).count,3)
+            events.IsEventQuest=function(id)return id==65056 end
+            events.IsEventActiveForQuest=function()error("calendar unavailable")end
+            local off=plan(17)
+            eq(off.count,2);eq(off.available[1].quest.id,3444);eq(off.available[2].quest.id,65055)
+            local live={}
+            events.IsEventActiveForQuest=function(id)return live[id]==true end
+            eq(plan(17).signature,off.signature)
+            live[910],live[911]=true,true
+            local week=plan(17)
+            eq(week.count,4);assert(week.signature~=off.signature)
+            local row=week.available[1]
+            eq(row.quest.id,910)
+            local start,finish=adapter.TravelDirections(row.quest,17,row.route)
+            assert(start:find("Orcish Orphan Whistle",1,true) and not start:find("70.9",1,true))
+            eq(finish,"NPC · "..start)
+            local details=adapter.Details(row.quest)
+            eq(#details.waypoints.start,0);eq(#details.waypoints.finish,0)
+            live={[7926]=true}
+            eq(plan(17).available[2].quest.id,7926)
+            live={[9388]=true}
+            activeIDs[910],readyIDs[910]=true,true
+            local summer=plan(17)
+            eq(summer.count,4);eq(summer.log[1].quest.id,910);eq(summer.log[1].quest.status,"ready")
+            eq(summer.available[2].quest.id,9388)
+            eq(adapter.CardQuest(911).status,"available")
+        end,setup)
+    end)
+
+    test("Before you go searches and pages any destination without a stale loading callback replacing another card",function()
+        trip(function(a)
+            a.Locale.Set("enUS")
+            local slash=SlashCmdList.FOREVERCOMPLETIONIST
+            slash("prep Durotar")
+            local card=a.UI.questCard
+            assert(card.copyText:find(a.Locale.Text("prep.loading"),1,true))
+            slash("prep");drain()
+            assert(card.cardSearch:IsShown() and card.pageAfter:IsShown())
+            card.cardSearch.change("not a zone")
+            assert(card.copyText:find(a.Locale.Text("search.no_matches"),1,true))
+            card.cardSearch.change("barrens")
+            card.actions[1].action()
+            eq(card.pageNumber.text,"1 / 5")
+            card.paging(1);eq(card.pageNumber.text,"2 / 5")
+            card.actions[1].action();eq(card.quest.id,65023)
+            card.previous();eq(card.pageNumber.text,"2 / 5")
+            card.previous();eq(card.cardSearch:GetText(),"barrens")
+            slash("prep 14");assert(card.copyText:find("Loot 101",1,true))
+            assert(card.copyText:find("Follow the trail",1,true))
+            slash("prep The Barrens");eq(card.pageNumber.text,"1 / 5")
+            slash("wyprawa durotar");assert(card.copyText:find("Durotar",1,true))
+            slash("prep nonsense");eq(card.cardSearch:GetText(),"nonsense")
+        end,routeFixtures)
+    end)
+end
+
+test("skipped Remote Contact cards link to Stealing Knowledge instead of sending the player back to Jes'rimon", function()
+    local oldFaction = UnitFactionGroup
+    UnitFactionGroup = function() return "Horde" end
+    local oldLevel, prefs, settings = UnitLevel, KronikaAzerothPreferences, KronikaHordySettings
+    UnitLevel = function() return 58 end
+    local addon, send = freshSession({})
+    send("PLAYER_LOGIN"); drain()
+    local ui, adapter, L = addon.UI, addon.Adapter, addon.Locale.Text
+    data[91735] = {name="Remote Contact", zoneOrSort=16, startedBy={{8659}}, finishedBy={{8587}}}
+    data[3517] = {name="Stealing Knowledge", zoneOrSort=16}
+    activeIDs[3517] = true
+    for _, code in ipairs({"plPL", "enUS"}) do
+        addon.Locale.Set(code)
+        local host
+        if code == "enUS" then ui.OpenChronicle(); host = ui.chronicle end
+        ui.QuestDetails(adapter.CardQuest(91735), nil, nil, host)
+        local card = host and host.page or ui.questCard
+        local function has(text) return card.copyText:find(text, 1, true) ~= nil end
+        assert(has(L("quest.skipped")) and has(L("quest.remote_contact_skipped")))
+        assert(not has(L("quest.start")) and not has(L("quest.finish")))
+        card.actions[1].action()
+        assert(has("Stealing Knowledge") and has(L("status.active")))
+        card:Hide()
+    end
+    activeIDs[3517], data[3517], data[91735] = nil, nil, nil
+    UnitFactionGroup = oldFaction
+    UnitLevel, KronikaAzerothPreferences, KronikaHordySettings = oldLevel, prefs, settings
 end)
 
 test("Grim Message separates skull drops, assembly, either village and the turn-in in both quest views", function()
@@ -9633,15 +10175,15 @@ do
         end)
     end)
 
-    test("Release notes are shown once per account after an update, can be reopened and link to achievements",function()
+    test("Release notes appear once per account and link to Before you go",function()
         for _,language in ipairs({"plPL","enUS"}) do
             session(language,function(login,state,prefs)
-                prefs.lastNews="0.35.0"
+                prefs.lastNews="0.36.0"
                 local a,send=login()
                 local f=a.UI.news
                 assert(f and f:IsShown())
-                eq(prefs.lastNews,"0.36.0")
-                assert(f.TitleText.text:find("0.36.0",1,true))
+                eq(prefs.lastNews,"0.37.0")
+                assert(f.TitleText.text:find("0.37.0",1,true))
                 f.dismiss.scripts.OnClick()
                 send("PLAYER_ENTERING_WORLD");drain();assert(not f:IsShown())
                 state.guid="Player-11-002"
@@ -9651,8 +10193,9 @@ do
                 local manual=alt.UI.news
                 assert(manual:IsShown())
                 manual.open.scripts.OnClick()
-                assert(not manual:IsShown());eq(alt.settings.chronicleView,"achievements")
-                assert(alt.UI.chronicle.achievements.overview:IsVisible())
+                assert(not manual:IsShown())
+                eq(alt.UI.questCard.TitleText.text,alt.Locale.Text("prep.title"))
+                assert(alt.UI.questCard.cardSearch:IsVisible())
             end)
         end
     end)
@@ -9670,7 +10213,7 @@ do
             a.WhatsNew.Schedule();inCombat=true;drain()
             eq(prefs.lastNews,"0.34.1");assert(not a.UI.news:IsShown())
             inCombat=false;send("PLAYER_REGEN_ENABLED");drain()
-            assert(a.UI.news:IsShown());eq(prefs.lastNews,"0.36.0")
+            assert(a.UI.news:IsShown());eq(prefs.lastNews,"0.37.0")
         end)
     end)
 
@@ -9721,7 +10264,7 @@ do
             assert(not a.UI.news:IsShown() and prefs.lastNews==nil)
             a.UI.questCard:Hide();drain()
             assert(a.UI.news:IsShown())
-            eq(prefs.lastNews,"0.36.0")
+            eq(prefs.lastNews,"0.37.0")
             assert(not login().UI.news)
         end)
     end)

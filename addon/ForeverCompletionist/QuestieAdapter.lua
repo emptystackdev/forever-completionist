@@ -3,15 +3,21 @@ local L = KH.Locale.Text
 local A = {}
 KH.Adapter = A
 local db, zones, player, names, journeyPlaces, reputation, professions
-local index, reasons, questXP
+local index, reasons, questXP, questEvents
 local reverseChains, chainCallbacks
 local turnedIn = {}
 local uiMaps = {}
 -- Valik can only be accepted while Infiltration is in the quest log.
 local requiredActiveQuest = {[535] = 533}
--- The Missing Kor'kron is a breadcrumb to The Elite of the Elite.
--- Forever closes the breadcrumb after the follow-up is turned in.
-local breadcrumbFollowups = {[95283] = 95284}
+-- QuestieDB can omit these optional links. Remote Contact closes as soon
+-- as Stealing Knowledge is in the log, while the Alcaz lead closes on turn-in.
+local remoteContact = {followup = 3517, closeOnAccept = true, explanation = "quest.remote_contact_skipped"}
+local breadcrumbRules = {
+    [91734] = remoteContact, -- Andron Gant
+    [91735] = remoteContact, -- Jes'rimon
+    [91737] = remoteContact, -- Magatha Grimtotem
+    [95283] = {followup = 95284, explanation = "quest.korkron_closed"},
+}
 -- Confirmed in the Horde quest log despite the Alliance-only mask in QuestieDB.
 local outcastNecromancers = 92846
 -- QuestieDB omits the category for this item-started Shen'dralas quest.
@@ -84,8 +90,8 @@ local function query(id, field)
         if field == "finishedBy" then return valorQuestFinisher end
     end
     local value = call(db.QueryQuestSingle, id, field)
-    if field == "breadcrumbForQuestId" and (value == nil or value == 0) then
-        return breadcrumbFollowups[id] or value
+    if field == "breadcrumbForQuestId" and (value == nil or value == 0) and breadcrumbRules[id] then
+        return breadcrumbRules[id].followup
     end
     return value
 end
@@ -152,6 +158,7 @@ function A.Ready()
         reputation = call(QuestieLoader.ImportModule, QuestieLoader, "QuestieReputation")
         professions = call(QuestieLoader.ImportModule, QuestieLoader, "QuestieProfessions")
         questXP = call(QuestieLoader.ImportModule, QuestieLoader, "QuestXP")
+        questEvents = call(QuestieLoader.ImportModule, QuestieLoader, "QuestieEvent")
         -- Questie debounces skill events before updating its cached professions.
         if professions and type(professions.Update) == "function" and KH.QueueRefresh then
             call(hooksecurefunc, professions, "Update", KH.QueueRefresh)
@@ -434,14 +441,16 @@ function A.ReadQuest(id, snapshot)
     -- Never mark an unaccepted quest ready, even if IsComplete returns true.
     local objectivesComplete = active and call(C_QuestLog.IsComplete, id)
     local readyForTurnIn = objectivesComplete == true or objectivesComplete == 1
-    local ok, detail, _, state = pcall(db.IsDoableVerbose, id, false, true, false)
+    -- Questie Forever only records the first unmet condition when returnText
+    -- is true. Otherwise even a missing prerequisite falls through to AVAILABLE.
+    -- Use its reason code and our own translations for the selected language.
+    local ok, _, _, state = pcall(db.IsDoableVerbose, id, true, true, false)
     local reason = ok and reasons[state] or "UNKNOWN"
     if completed == false and not active and reason == "PROFESSION_MISSING" then return nil, reason end
-    local explanation = ok and detail or nil
+    local explanation
     if (id == outcastNecromancers and reason == "WRONG_RACE")
         or (valorQuestStarters[id] and (reason == "WRONG_RACE" or reason == "WRONG_CLASS")) then
         reason = "UNKNOWN"
-        explanation = nil
     end
     local parentID = requiredActiveQuest[id]
     if completed == false and not active and parentID and not snapshot.active[parentID]
@@ -451,10 +460,12 @@ function A.ReadQuest(id, snapshot)
         explanation = L("quest.valik_closed")
     end
     local breadcrumb = query(id, "breadcrumbForQuestId")
-    if completed == false and not active and breadcrumb and breadcrumb == breadcrumbFollowups[id]
-        and (snapshot.completed[breadcrumb] or call(C_QuestLog.IsQuestFlaggedCompleted, breadcrumb) == true) then
+    local rule = breadcrumbRules[id]
+    if rule and breadcrumb == rule.followup and completed == false and not active
+        and (snapshot.completed[breadcrumb] or call(C_QuestLog.IsQuestFlaggedCompleted, breadcrumb) == true
+            or (rule.closeOnAccept and (snapshot.active[breadcrumb] or call(C_QuestLog.IsOnQuest, breadcrumb) == true))) then
         reason = "BREADCRUMB_FOLLOWUP"
-        explanation = L("quest.korkron_closed")
+        explanation = L(rule.explanation)
     end
     local scheduled = call(db.IsDailyQuest, id) == true or call(db.IsWeeklyQuest, id) == true
         or call(db.IsMonthlyQuest, id) == true
@@ -695,8 +706,15 @@ local function locations(spawns, preferredArea, points, title)
     return #places > 0 and " — " .. table.concat(places, " / ") or ""
 end
 
+-- Questie lists the orphanage for the summoned companions. A fixed pin
+-- there would be misleading both on pickup and on the way back.
+local orphanWhistles = {[14444] = "Orcish Orphan Whistle", [14305] = "Human Orphan Whistle"}
+
 local function entity(read, id, area, fallback, points)
     local name = call(read, id, "name") or fallback or ("ID " .. id)
+    if read == db.QueryNPCSingle and orphanWhistles[id] then
+        return L("quest.orphan_whistle", name, orphanWhistles[id])
+    end
     if points and read == db.QueryNPCSingle then
         local routes = call(read, id, "waypoints") or {}
         -- Sample the recorded patrol across its length so map pins are useful
@@ -942,6 +960,220 @@ function A.QuestFinish(q)
     return endpoints(query(q.id, "finishedBy"), q.zoneOrSort)
 end
 
+-- IsDoableVerbose only checks the calendar for blacklisted quests. The
+-- Forever DB can report AVAILABLE before the event calendar has loaded.
+local holidaySorts = {
+    [-22] = true, [-364] = true, [-366] = true, [-369] = true, -- Seasonal, Darkmoon, Lunar, Midsummer
+    [-378] = true, [-402] = true, [-404] = true, -- Children's Week, Harvest Festival, Winter Veil
+}
+-- The two Darkmoon announcements are filed under their capital cities.
+local holidayIntroductions = {[7905] = true, [7926] = true, [172] = true, [1468] = true}
+
+function A.InactiveTravelEvent(q)
+    local holiday = holidaySorts[q.zoneOrSort] or holidayIntroductions[q.id]
+        or call(questEvents and questEvents.IsEventQuest, q.id)
+    if not holiday and q.zoneOrSort == -284 then
+        -- "Special" also includes permanent quests, such as library books.
+        local start = query(q.id, "startedBy")
+        holiday = start and start[1] and orphanWhistles[start[1][1]]
+    end
+    return holiday and call(questEvents and questEvents.IsEventActiveForQuest, q.id) ~= true
+end
+
+-- Use the same world categories as the Chronicle. Seed them with the zone
+-- stories as well, so a zone without native quests still has a destination.
+local travelZones, travelIndex, travelPending
+function A.TravelZones()
+    if travelZones then return travelZones end
+    local map = A.Index()
+    if not map then return {} end
+    local candidates, known = {}, {}
+    for id in pairs(map) do if id > 0 then candidates[id] = true end end
+    for id in pairs(KH.ZoneLore or {}) do candidates[id] = true end
+    travelZones = {}
+    local categories = call(zones.GetRelevantZones, candidates) or {}
+    for category, entries in pairs(categories) do
+        for id, name in pairs(entries) do
+            known[id] = true
+            if category >= 1 and category <= 8 and id > 0 and not A.IsDungeon(id) then
+                travelZones[id] = name
+            end
+        end
+    end
+    for id in pairs(KH.ZoneLore or {}) do
+        if not known[id] and not A.IsDungeon(id) then travelZones[id] = A.ZoneName(id) end
+    end
+    for id in pairs(travelZones) do
+        local parent = call(zones.GetParentZoneId, zones, id)
+        if parent and parent ~= id and travelZones[parent] then travelZones[id] = nil end
+    end
+    return travelZones
+end
+
+local function travelArea(id)
+    if type(id) == "number" and id > 0 then return call(zones.GetParentZoneId, zones, id) or id end
+end
+
+-- Record actual spawns, including dungeon starts. A quest category by itself
+-- says nothing about where the player needs to travel.
+local function travelSpawns(spawns, visit)
+    if type(spawns) ~= "table" then return end
+    for id, points in pairs(spawns) do
+        local area = travelArea(id)
+        if area and type(points) == "table" then
+            for _, point in ipairs(points) do
+                if type(point) == "table" and validCoordinates(point[1], point[2]) then
+                    visit(area)
+                    break
+                end
+            end
+        end
+    end
+end
+
+local function travelEntity(kind, id, visit, friendly)
+    local read = kind == 1 and db.QueryNPCSingle or db.QueryObjectSingle
+    if friendly and kind == 1 and db.IsFriendlyToPlayer
+        and call(db.IsFriendlyToPlayer, call(read, id, "friendlyToFaction")) == false then return end
+    travelSpawns(call(read, id, "spawns"), visit)
+end
+
+-- Common drops and purchasable supplies are not reliable travel directions.
+-- Only use drops tied to a single area, even if several mobs drop the item.
+local function travelItem(id)
+    if not db.QueryItemSingle or not id then return end
+    if next(call(db.QueryItemSingle, id, "vendors") or {}) then return end
+    local area, ambiguous
+    local function collect(zone)
+        if area and zone ~= area then ambiguous = true end
+        area = zone
+    end
+    for kind, field in ipairs({"npcDrops", "objectDrops"}) do
+        local sources = call(db.QueryItemSingle, id, field) or {}
+        if #sources > 20 then return end
+        for _, source in ipairs(sources) do
+            travelEntity(kind, source, collect)
+            if ambiguous then return end
+        end
+    end
+    return area
+end
+
+local function travelEndpoints(id, field, visit)
+    local data = query(id, field) or {}
+    for kind = 1, 2 do
+        for _, entry in ipairs(data[kind] or {}) do
+            travelEntity(kind, entry, function(area) visit(area, kind, entry) end, true)
+        end
+    end
+    if field == "startedBy" then
+        for _, item in ipairs(data[3] or {}) do
+            local area = travelItem(item)
+            if area then visit(area, 3, item) end
+        end
+    end
+end
+
+local function indexTravelQuest(result, id)
+    if unavailableQuests[id] then return end
+    local starts, first = {}
+    travelEndpoints(id, "startedBy", function(area, kind, entry)
+        starts[area] = true
+        if not first or area < first.area then first = {area = area, kind = kind, id = entry} end
+    end)
+    if not first then return end
+    local function add(area, kind, target)
+        if result[area] and not starts[area] and not result[area][id] then
+            result[area][id] = {start = first, kind = kind, target = target}
+        end
+    end
+    -- Prefer a turn-in over an objective, and keep only one row per quest.
+    travelEndpoints(id, "finishedBy", function(area, kind, entry)
+        add(area, "finish", {kind = kind, id = entry})
+    end)
+    local trigger = query(id, "triggerEnd")
+    if type(trigger) == "table" then travelSpawns(trigger[2], function(area) add(area, "trigger", trigger[1]) end) end
+    for _, extra in ipairs(query(id, "extraObjectives") or {}) do
+        travelSpawns(extra[1], function(area) add(area, "trigger", extra[3]) end)
+        for _, ref in ipairs(extra[5] or {}) do
+            local kind = ref[1] == "monster" and 1 or ref[1] == "object" and 2
+            if kind then travelEntity(kind, ref[2], function(area) add(area, kind, ref[2]) end) end
+        end
+    end
+    local objectives = query(id, "objectives") or {}
+    for kind = 1, 3 do
+        for _, obj in ipairs(objectives[kind] or {}) do
+            local target = obj[1]
+            if kind < 3 then
+                travelEntity(kind, target, function(area) add(area, kind, target) end)
+            elseif target ~= query(id, "sourceItemId") then
+                add(travelItem(target), kind, target)
+            end
+        end
+    end
+end
+
+-- Build once, only when requested. Re-evaluate the log and eligibility on
+-- every visit. Never cache a character's availability in this location index.
+function A.WithTravelIndex(callback)
+    if travelIndex then callback(travelIndex); return end
+    if travelPending then travelPending[#travelPending + 1] = callback; return end
+    local map, err = A.Index()
+    if not map then callback(nil, err); return end
+    travelPending = {callback}
+    local result, seen, ids, cursor = {}, {}, {}, 1
+    for area in pairs(A.TravelZones()) do result[area] = {} end
+    for _, group in pairs(map) do
+        for id in pairs(group) do
+            if not seen[id] then seen[id] = true; ids[#ids + 1] = id end
+        end
+    end
+    local function step()
+        if InCombatLockdown() then C_Timer.After(.5, step); return end
+        local last = math.min(cursor + 39, #ids)
+        local ok, message = pcall(function()
+            for i = cursor, last do indexTravelQuest(result, ids[i]) end
+        end)
+        if not ok then
+            KH.lastError = tostring(message)
+            local callbacks = travelPending
+            travelPending = nil
+            for _, notify in ipairs(callbacks) do notify(nil, L("loading.questie_error")) end
+            return
+        end
+        cursor = last + 1
+        if cursor <= #ids then C_Timer.After(.01, step); return end
+        local callbacks = travelPending
+        travelIndex, travelPending = result, nil
+        for _, notify in ipairs(callbacks) do notify(result) end
+    end
+    step()
+end
+
+function A.TravelRoutes(area)
+    return travelIndex and travelIndex[area]
+end
+
+function A.TravelDirections(q, area, route)
+    local function point(entry, preferred)
+        local read = ({db.QueryNPCSingle, db.QueryObjectSingle, db.QueryItemSingle})[entry.kind]
+        if entry.kind == 3 then
+            return (call(read, entry.id, "name") or L("quest.item")) .. " — " .. A.ZoneName(preferred)
+        end
+        return entity(read, entry.id, preferred)
+    end
+    if not route then return A.QuestStart(q, false)[1], A.QuestFinish(q)[1] end
+    local start = point(route.start, route.start.area)
+    if route.kind == "finish" then return start, point(route.target, area) end
+    local target
+    if route.kind == "trigger" then target = type(route.target) == "string" and route.target or nil
+    else
+        local read = ({db.QueryNPCSingle, db.QueryObjectSingle, db.QueryItemSingle})[route.kind]
+        target = call(read, route.target, "name")
+    end
+    return start, A.QuestFinish(q)[1], target
+end
+
 function A.LiveObjectives(q)
     local result = {}
     if not q.active then return result end
@@ -997,7 +1229,7 @@ function A.CompletionCondition(q)
         references = {query(q.id, "nextQuestInChain")}
     elseif reason == "BREADCRUMB_FOLLOWUP" then
         references = {q.breadcrumb}
-        extra = breadcrumbFollowups[q.id] and q.explanation or nil
+        extra = breadcrumbRules[q.id] and q.explanation or nil
     elseif reason == "DISABLED_BY" then
         references = {query(q.id, "disabledByQuest")}
     end

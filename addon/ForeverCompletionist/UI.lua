@@ -635,7 +635,12 @@ function UI.RenderOverview()
         or L("overview.world_scope"))
 end
 
+local function skippedBreadcrumb(q)
+    return q.status == "excluded" and q.reason == "BREADCRUMB_FOLLOWUP" and q.breadcrumb and q.breadcrumb > 0
+end
+
 local function questStatus(q, showProgress)
+    if skippedBreadcrumb(q) then return L("quest.skipped"), q.status end
     if q.firstTurnIn and q.progressStatus == "done" and (q.status == "done" or showProgress) then
         return L("mode.done_once"), "done"
     end
@@ -659,8 +664,10 @@ local function questRow(parent, y)
             (questStatus(q, not self.showZone and UI.filter == "done"))}
         local reason = KH.Locale.Reason(q.reason)
         if reason and q.status ~= "done" and q.status ~= "active" and q.status ~= "ready" then table.insert(lines, reason) end
-        local start = KH.Adapter.QuestStart(q)
-        if start[1] then table.insert(lines, L("quest.pickup_prefix") .. start[1]) end
+        if not skippedBreadcrumb(q) then
+            local start = KH.Adapter.QuestStart(q)
+            if start[1] then table.insert(lines, L("quest.pickup_prefix") .. start[1]) end
+        end
         table.insert(lines, L("quest.click_tooltip"))
         UI.ShowTooltip(self, q.name, lines)
     end)
@@ -1187,6 +1194,7 @@ end
 
 function UI.HasVisibleWindow()
     return (UI.frame and UI.frame:IsShown()) or UI.ChronicleVisible()
+        or (UI.questCard and UI.questCard:IsShown() and UI.questCard.refreshQuestStep ~= nil)
 end
 
 function UI.ShowCompact(view)
@@ -1345,7 +1353,7 @@ function UI.OpenZones()
         Skin.JournalFrame(f, true)
         UI.picker = f
         table.insert(UISpecialFrames, "ForeverCompletionistZonePicker")
-        f:SetSize(380, 514); f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:SetClampedToScreen(true)
+        f:SetSize(380, 540); f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:SetClampedToScreen(true)
         f.TitleText:SetText(L("zone.choose"))
         local width = f:GetWidth() - 2 * INSET
         f.follow = button(f, L("zone.follow_current"), INSET, -88, width, function()
@@ -1393,6 +1401,11 @@ function UI.OpenZones()
         end, "primary", 18)
         f.count = label(f, "GameFontHighlightSmall", INSET + 40, -454, width - 80)
         f.count:SetJustifyH("CENTER")
+        f.prep = button(f, L("prep.title"), INSET, -482, width, function()
+            f:Hide()
+            UI.OpenPreparation(nil, function() UI.questCard:Hide(); UI.OpenZones() end)
+        end, "primary", 13)
+        rowIcon(f.prep, "pin", 15, 12)
     end
     local f = UI.picker
     f.list = list
@@ -1546,6 +1559,7 @@ local function createQuestCard(host, embedded)
     f.textWidth = f.pageWidth - 2 * CARD_PAGE_MARGIN
     f:SetScript("OnHide", function(self)
         local afterDismiss = self.afterDismiss
+        self.travelRequest = nil
         self.afterDismiss = nil
         if afterDismiss then afterDismiss() end
     end)
@@ -2428,6 +2442,7 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
     f.copy:SetText(presentation and presentation.copyLabel or L("copy.button"))
     f.afterDismiss = nil
     f.chainRequest = nil
+    f.travelRequest = nil
     f.dungeonRun = nil
     local showBack = previous ~= nil and (not host or embedded)
     if showBack then f.back:SetText(L("panel.back")) end
@@ -2829,6 +2844,135 @@ local function questAction(q, previous, title, status, height, host, backLabel)
     }
 end
 
+function UI.ChooseDestination(previous, host, search, page)
+    if InCombatLockdown() then print(L("quest.open_after_combat")); return end
+    search = search or ""
+    local list = KH.QuestProgress.Destinations(search)
+    local pages = math.max(1, math.ceil(#list / ROWS))
+    page = math.max(1, math.min(page or 1, pages))
+    local function reopen() UI.ChooseDestination(previous, host, search, page) end
+    local actions = {}
+    local current = KH.Adapter.CurrentZone()
+    for i = (page - 1) * ROWS + 1, math.min(#list, page * ROWS) do
+        local destination = list[i]
+        actions[#actions + 1] = {
+            label = destination.name, visual = {icon = destination.id == current and "pin" or "zone"},
+            run = function() UI.OpenPreparation(destination.id, reopen, host, {picker = reopen}) end,
+        }
+    end
+    showCard(L("prep.title"), L("prep.choose"), {{
+        body = #list == 0 and L("search.no_matches") or nil, actions = actions,
+    }}, previous, {
+        index = page, total = pages,
+        change = function(delta) UI.ChooseDestination(previous, host, search, page + delta) end,
+    }, nil, nil, nil, {host = host, search = {
+        label = L("zone.search"), text = search,
+        change = function(text) UI.ChooseDestination(previous, host, text, 1) end,
+    }})
+end
+
+function UI.OpenPreparation(area, previous, host, options)
+    if InCombatLockdown() then print(L("quest.open_after_combat")); return end
+    local adapter, progress = KH.Adapter, KH.QuestProgress
+    local ready, err = adapter.Ready()
+    if not ready then print(err); return end
+    if not area or area == "" then return UI.ChooseDestination(previous, host) end
+    if type(area) == "string" then
+        local matches = progress.Destinations(area)
+        local match = #matches == 1 and matches[1]
+        for _, zone in ipairs(matches) do if zone.name:lower() == area:lower() then match = zone end end
+        if not match then return UI.ChooseDestination(previous, host, area) end
+        area = match.id
+    end
+    if not progress.HasDestination(area) then return UI.ChooseDestination(previous, host) end
+    options = options or {}
+    local name = adapter.TravelZones()[area]
+    if not adapter.TravelRoutes(area) then
+        local waiting = showCard(L("prep.title"), name, {{body = L("prep.loading")}},
+            previous, nil, nil, nil, nil, {host = host})
+        local request = {}
+        waiting.travelRequest = request
+        adapter.WithTravelIndex(function(index, message)
+            if request ~= waiting.travelRequest or not waiting:IsShown() or (host and not host:IsShown()) then return end
+            if not index then
+                showCard(L("prep.title"), name, {{body = message}}, previous, nil, nil, nil, nil, {host = host})
+                return
+            end
+            UI.OpenPreparation(area, previous, host, options)
+        end)
+        return
+    end
+    local sections = {}
+    local picker = options.picker or function() UI.ChooseDestination(previous, host) end
+    local tabs = {{label = name, icon = "pin", selected = true}, {label = L("prep.change"), icon = "search", run = picker}}
+    local plan = options.plan or progress.Preparation(area)
+    local perPage = 8
+    local pages = math.max(1, math.ceil(plan.count / perPage))
+    local page = math.max(1, math.min(options.page or 1, pages))
+    local function reopen() UI.OpenPreparation(area, previous, host, {picker = picker, page = page}) end
+    local function condition(q)
+        local label, extra = adapter.CompletionCondition(q)
+        return extra and (label .. " · " .. extra) or label
+    end
+    local function action(row)
+        local q, step = row.quest, row.steps[1]
+        local start, finish, objective = adapter.TravelDirections(q, area, row.route)
+        if start then start = start:gsub("^NPC · ", "") end
+        if finish then finish = finish:gsub("^NPC · ", "") end
+        local lines = {}
+        if q.status == "ready" then
+            lines[1] = finish or L("quest.no_finish")
+        else
+            local route = start or L("quest.no_start")
+            if finish and finish ~= start then route = route .. "\n›  " .. finish end
+            lines[1] = route
+            if row.objective then lines[#lines + 1] = L("prep." .. row.objective)
+            elseif objective and objective ~= "" then lines[#lines + 1] = L("prep.objective", objective) end
+        end
+        if step then
+            -- Cortello's Riddle and Heroes of Old reuse titles across stages.
+            local counts = {[q.name] = 1}
+            for _, link in ipairs(row.steps) do counts[link.name] = (counts[link.name] or 0) + 1 end
+            local function title(link)
+                return counts[link.name] > 1 and (link.name .. " #" .. link.id) or link.name
+            end
+            local path = {KH.NextStep.RequiredQuest(step, title(step)) or L("prep.first", title(step), condition(step))}
+            for i = 2, #row.steps do path[#path + 1] = title(row.steps[i]) end
+            lines[1] = L("prep.later", lines[1])
+            table.insert(lines, 1, table.concat(path, "  ›  "))
+        elseif q.status ~= "available" then
+            lines[#lines + 1] = condition(q)
+        end
+        local item = questAction(step or q, reopen, nil, nil, nil, host, L("prep.title"))
+        item.label = q.name
+        item.visual = {icon = q.status == "unknown" and "quests" or q.status, detail = table.concat(lines, "\n")}
+        return item
+    end
+    local offset = 0
+    for _, key in ipairs({"available", "log", "blocked", "optional", "unknown"}) do
+        local rows = plan[key]
+        local actions = {}
+        for i = math.max(1, (page - 1) * perPage + 1 - offset), math.min(#rows, page * perPage - offset) do
+            actions[#actions + 1] = action(rows[i])
+        end
+        if #actions > 0 then addSection(sections, L("prep." .. key) .. "  ·  " .. #rows, nil, actions) end
+        offset = offset + #rows
+    end
+    if plan.count == 0 then addSection(sections, name, L("prep.empty")) end
+    local card = showCard(L("prep.title"), L("prep.scope", name, plan.count), sections, previous, {
+        index = page, total = pages, change = function(delta)
+            UI.OpenPreparation(area, previous, host, {picker = picker, page = page + delta})
+        end,
+    }, nil, nil, tabs, {host = host})
+    card.refreshQuestStep = function(current)
+        local updated = progress.Preparation(area, current)
+        if updated.signature == plan.signature then return end
+        local scroll = card.scroll:GetVerticalScroll()
+        UI.OpenPreparation(area, previous, host, {picker = picker, page = page, plan = updated})
+        card.scroll:SetVerticalScroll(math.min(scroll, card.scroll:GetVerticalScrollRange()))
+    end
+end
+
 function UI.OpenChronicleZone(host, area, filter, page)
     if InCombatLockdown() then return end
     local summary = UI.summary
@@ -2856,6 +3000,10 @@ function UI.OpenChronicleZone(host, area, filter, page)
         actions[#actions + 1] = action
     end
     local sections = {{body = #actions == 0 and L("quest.empty_category") or nil, actions = actions}}
+    if KH.QuestProgress.HasDestination(area) then
+        tabs[#tabs + 1] = {label = L("prep.title"), icon = "pin",
+            run = function() UI.OpenPreparation(area, reopen, host) end}
+    end
     showCard(summary.zoneName, L("chronicle.zone_quests"), sections,
         function() KH.Chronicle.ShowDashboard(host) end, {
             index = page, total = pages,
@@ -3096,11 +3244,27 @@ function UI.QuestDetails(q, previous, context, host, backLabel)
             addSection(sections, L("quest.context"), note)
         end
     end
-    if q.status ~= "ready" then addQuestContext() end
+    local skipped = skippedBreadcrumb(q)
+    local nextStep, unlock = KH.NextStep.Quest(q, detail)
+    local hint = KH.NextStep.JedigaHint(q)
+    if unlock then
+        local actions = {}
+        for i, step in ipairs(unlock) do
+            actions[i] = questAction(step, back, i .. ". " .. step.name, nil, nil, host)
+        end
+        addSection(sections, L("chain.unlock_order"), hint, actions)
+    elseif hint then
+        addSection(sections, L("quest.jediga_title"), hint)
+    end
+    if skipped then
+        addSection(sections, L("quest.conditions"), detail.requirements)
+        addRelations(detail.followups)
+    end
+    if q.status ~= "ready" and not unlock then addQuestContext() end
     local start = table.concat(detail.start, "\n")
     local finish = table.concat(detail.finish, "\n")
     local sameEndpoint = start ~= "" and start == finish
-    local canTake = q.status ~= "ready" and q.status ~= "done" and q.status ~= "active"
+    local canTake = not skipped and q.status ~= "ready" and q.status ~= "done" and q.status ~= "active"
     local function turnIn()
         local heading = sameEndpoint and canTake and L("quest.start_and_finish") or L("quest.finish")
         local points = sameEndpoint and #detail.waypoints.finish == 0 and detail.waypoints.start or detail.waypoints.finish
@@ -3141,9 +3305,20 @@ function UI.QuestDetails(q, previous, context, host, backLabel)
         actions = actions or {}
         table.insert(actions, 1, trail[1])
     end
-    addSection(sections, stepsTitle, #steps > 0 and steps or L("quest.no_objective"), actions)
+    if unlock then
+        -- Show the destination as a preview. The actionable links above
+        -- take the player to the current step and its own waypoints.
+        local later = {}
+        if start ~= "" then later[#later + 1] = start end
+        if finish ~= "" and not sameEndpoint then later[#later + 1] = "›  " .. finish end
+        addSection(sections, L("chain.after_unlock"), later)
+        addSection(sections, L("quest.objective"), steps)
+        addQuestContext()
+    elseif not skipped then
+        addSection(sections, stepsTitle, #steps > 0 and steps or L("quest.no_objective"), actions)
+    end
     local guidedStart = lore and lore.pickupGuide
-    if guidedStart and canTake then
+    if guidedStart and canTake and not unlock then
         local points = detail.waypoints.start
         local controls = {}
         if lore.searchAreas and TomTom and type(TomTom.AddWaypoint) == "function" then
@@ -3155,8 +3330,8 @@ function UI.QuestDetails(q, previous, context, host, backLabel)
         end
         addSection(sections, L(lore.searchAreas and "quest.search_areas" or "quest.unlock_steps"), nil, controls)
     end
-    if q.status == "ready" then addQuestContext() else turnIn() end
-    if not sameEndpoint and not guidedStart and (not lore or not lore.maulItem or canTake) then
+    if q.status == "ready" then addQuestContext() elseif not skipped and not unlock then turnIn() end
+    if not skipped and not unlock and not sameEndpoint and not guidedStart and (not lore or not lore.maulItem or canTake) then
         addLocation(sections, L("quest.start"), start ~= "" and start or L("quest.no_start"),
             detail.waypoints.start, host)
     end
@@ -3174,10 +3349,12 @@ function UI.QuestDetails(q, previous, context, host, backLabel)
         navigation[#navigation + 1] = {label = L("lore.story_prefix") .. storyTitle(story), run = function() UI.OpenStory(story, back, host, L("chronicle.back_quest")) end}
     end
     addSection(sections, L("chain.navigation"), nil, navigation)
-    addSection(sections, L("quest.conditions"), detail.requirements)
-    addRelations(detail.prerequisites)
-    addRelations(detail.followups)
-    if q.status == "blocked" or q.status == "excluded" then
+    if not unlock then
+        if not skipped then addSection(sections, L("quest.conditions"), detail.requirements) end
+        addRelations(detail.prerequisites)
+    end
+    if not skipped then addRelations(detail.followups) end
+    if not skipped and (q.status == "blocked" or q.status == "excluded") then
         local _, extra, references = adapter.CompletionCondition(q)
         local actions = {}
         for _, id in ipairs(references or {}) do
@@ -3195,13 +3372,14 @@ function UI.QuestDetails(q, previous, context, host, backLabel)
     if translation then addSection(sections, L("quest.translation_source"), translation.source) end
     if note and not entry and not chapter then addSection(sections, L("quest.note_source"), L("quest.forever_source")) end
     local subtitle = table.concat(meta, "  ·  ")
-    local presentation = {host = host, backLabel = backLabel, nextStep = KH.NextStep.Quest(q, detail)}
+    local presentation = {host = host, backLabel = backLabel, nextStep = nextStep}
     local card, pageTop = showCard(q.name, subtitle, sections, previous, nil, q, nil, nil, presentation)
     card.refreshQuestStep = function(snapshot, bagsOnly)
         -- Avoid rebuilding the quest snapshot for unrelated loot.
         if bagsOnly and KH.NextStep.Quest(q, detail) == presentation.nextStep then return end
         local current = adapter.CardQuest(q.id, snapshot)
-        if current and (current.status ~= q.status or KH.NextStep.Quest(current, detail) ~= presentation.nextStep) then
+        if current and (current.status ~= q.status or current.reason ~= q.reason
+            or KH.NextStep.Quest(current, detail, snapshot) ~= presentation.nextStep) then
             local scroll = card.scroll:GetVerticalScroll()
             UI.QuestDetails(current, previous, context, host, backLabel)
             card.scroll:SetVerticalScroll(math.min(scroll, card.scroll:GetVerticalScrollRange()))
@@ -4854,6 +5032,10 @@ function UI.OpenZoneChecklist(summary, selected)
         addSection(sections, group.title, #actions == 0 and L("explore.local_done")
             or group.unknown > 0 and L("explore.unknown") or nil, actions)
     else
+        if KH.QuestProgress.HasDestination(area) then
+            main[#main + 1] = {label = L("prep.title"), visual = {icon = "pin"},
+                run = function() UI.OpenPreparation(area, back) end}
+        end
         addSection(sections, L("explore.progress"), nil, main)
         addSection(sections, L("explore.local"), #localRows == 0 and L("explore.no_sources") or L("explore.scope"), localRows)
     end
