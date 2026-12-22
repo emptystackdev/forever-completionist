@@ -2,7 +2,11 @@
 
 Brakuje Ci jednego questa do 100% strefy? Otwórz Kronikę, znajdź brakujące zadanie i sprawdź, gdzie je zacząć. Porównuj postępy swoich postaci, uzupełniaj kolekcje i zdobywaj osiągnięcia.
 
-Wersja 0.36.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja 0.37.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+
+W oknie wyboru strefy kliknij **Przed wyprawą** lub wpisz `/fc wyprawa`. Wyszukaj dowolną krainę po nazwie lub ID. Możesz też wpisać na przykład `/fc wyprawa felwood`. Plan pokazuje zadania, które zaczynają się poza wybraną strefą i prowadzą do niej po przedmiot, do celu lub do miejsca oddania. Jeśli kolejność jest jednoznaczna, wiersz prowadzi do pierwszego brakującego etapu. Kartę tego etapu otworzysz też bezpośrednio z listy wymagań na karcie zadania. Zmiana celu podróży zachowuje przypiętą strefę.
+
+Lista zależy od danych o lokalizacjach w Questie oraz od stanu postaci. Brak podpowiedzi nie oznacza ukończenia strefy. Zadania w planie nie zwiększają liczby zadań wymaganych do 100%.
 
 Wpisz `/fc kronika`, żeby otworzyć Kronikę. Zakładka **Osiągnięcia** ma też własny skrót `/fc ach`. Poza walką możesz również użyć `/fc osiagniecia`.
 
@@ -132,6 +136,10 @@ Use **`/fc rep`** or choose **Reputations** in **Chronicle → Progress**. Each 
 Select **What’s left? → Zone quests** to see the quests still needed in the selected zone and their requirements. Quest availability and locations come from Questie.
 
 Use **`/fc here`** for the selected zone’s checklist and **`/fc explore`** to find missing places. Click a collection name to switch collections. Your character remembers the last one opened. Use **`/fc preview`** outside combat to test completion alerts. The alert and sound switches are in Settings.
+
+Select **Before you go** in the zone picker or type **`/fc prep`**. Search all world zones by name or area ID, or use a shortcut such as **`/fc prep western plaguelands`**. The plan uses known pickups, objectives, item drops and turn-ins to find quests that begin outside your destination. When a chain has a clear order, click the row to open the first unfinished step. You can also select that step on the quest card. Switching destinations keeps your pinned zone and leaves zone progress unchanged.
+
+Results depend on Questie’s location data and your character’s progress. An empty plan means no matching quests were found for this character. Check the zone’s own quest list for completion.
 
 Choose **Open Chronicle → Progress → Gear sets** or open the compact list with `/fc sets`. Drag to rotate the outfit preview. Select a piece to check its boss, quest or PvP vendor. The wardrobe tracks unlocked appearances. Unverified pieces show a question mark and stay out of **Only missing**. Your class and armor type determine which sets count toward the three achievements. **All classes** expands browsing within your faction.
 

@@ -3,7 +3,48 @@ local L = KH.Locale.Text
 local NextStep = {}
 KH.NextStep = NextStep
 
-function NextStep.Quest(q, detail)
+-- The same contacts can offer an optional introduction and, much later,
+-- a return trip. Only the matching tablet delivery unlocks the latter.
+local payments = {[3518] = 3562, [3541] = 3563, [3542] = 3564, [3561] = 3565}
+local deliveries = {}
+for delivery, payment in pairs(payments) do deliveries[payment] = delivery end
+
+function NextStep.JedigaHint(q)
+    if q.status == "done" or q.status == "excluded" then return end
+    if q.breadcrumb == 3517 then return L("quest.jediga_intro") end
+    if q.id == 3517 then return L("quest.jediga_tablets") end
+    if payments[q.id] then
+        local title = KH.Adapter.QuestTitle(payments[q.id])
+        if title then return L("quest.jediga_delivery", title) end
+    elseif deliveries[q.id] and q.status == "blocked" and q.reason == "NO_PREQUESTSINGLE" then
+        local title = KH.Adapter.QuestTitle(deliveries[q.id])
+        if title then
+            return L(q.id == 3565 and "quest.jediga_payment" or "quest.jediga_contact", title)
+        end
+    end
+end
+
+function NextStep.RequiredQuest(step, title)
+    local name = title or step.name
+    if step.status == "active" then
+        if step.id == 3517 then return L("next.jediga_tablets") end
+        if payments[step.id] then
+            local where = KH.Adapter.QuestFinish(step)[1]
+            if where then return L("next.jediga_delivery", name, where) end
+        end
+        return L("next.in_log", name)
+    end
+    if step.status == "available" or step.status == "ready" then
+        local ready = step.status == "ready"
+        local where = ready and KH.Adapter.QuestFinish(step) or KH.Adapter.QuestStart(step, false)
+        if #where == 1 then
+            return L(ready and "next.turn_in_previous" or "next.pick_up_previous", name, where[1])
+        end
+        return L(ready and "next.turn_in_named" or "next.pick_up_named", name)
+    end
+end
+
+function NextStep.Quest(q, detail, snapshot)
     if q.firstTurnIn and q.progressStatus == "done" and q.status == "available" then return end
     if q.status == "ready" and detail.finish[1] then return L("next.turn_in", detail.finish[1]) end
     if q.status == "available" then
@@ -43,7 +84,15 @@ function NextStep.Quest(q, detail)
         if #objectives == 0 then return detail.goals[1] end
     elseif q.status == "blocked" then
         if q.reason == "LEVEL_TOO_LOW" and q.requiredLevel then return L("next.level", q.requiredLevel) end
-        if (q.reason == "NO_PREQUESTSINGLE" or q.reason == "NO_PREQUESTGROUP") and detail.prerequisites[1] then
+        if q.reason == "NO_PREQUESTSINGLE" then
+            local path = KH.QuestProgress.PrerequisiteSteps(q, function(id)
+                snapshot = snapshot or KH.Adapter.Snapshot()
+                return KH.Adapter.CardQuest(id, snapshot)
+            end)
+            local first = path[1]
+            local hint = first and NextStep.RequiredQuest(first)
+            if hint then return hint, path end
+        elseif q.reason == "NO_PREQUESTGROUP" and detail.prerequisites[1] then
             local required = detail.prerequisites[1].ids
             -- Only suggest a specific quest when there is a single prerequisite.
             if #detail.prerequisites == 1 and #required == 1 then

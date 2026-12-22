@@ -4008,13 +4008,13 @@ KH.QuestLore = {
         description = "Jediga ufa Xylemowi najmniej ze wszystkich odbiorców. Mimo to jemu przeznacza ostatnią tablicę i ostrzega, by przy oddaniu nie lekceważyć niebezpiecznego maga.",
     },
     [3562] = { -- Magatha's Payment to Jediga
-        description = "Magatha jest zadowolona z odzyskanej tablicy. Kartką dla Jedigi potwierdza, że zapłata będzie czekała po jej powrocie do Thunder Bluff.",
+        description = "W liście do Jedigi Magatha potwierdza, że zapłata za tablicę będzie czekała w Thunder Bluff.",
     },
     [3563] = { -- Jes'rimon's Payment to Jediga
-        description = "Jes’rimon uznał umowę za korzystną i chce, by Jediga wróciła po zapłatę. List zamyka jego część interesów prowadzonych ze stolicy.",
+        description = "Jes’rimon chce, by Jediga wróciła do Orgrimmaru po zapłatę. Jego list zamyka tę część interesów.",
     },
     [3564] = { -- Andron's Payment to Jediga
-        description = "Andron odebrał tablicę i wydaje ci wiadomość dla Jedigi. Stan Forsakena utrudnia wydobycie z niego czegoś więcej o planach dotyczących znaleziska.",
+        description = "W zamian za tablicę Markri Andron przekaże ci wiadomość dla Jedigi. O swoich planach wobec znaleziska mówi niewiele.",
     },
     [3565] = { -- Xylem's Payment to Jediga
         description = "Xylem niemal zapomniał, że za tablicę trzeba się rozliczyć. Odprawia cię z notatką, która ma uregulować jego część umowy z Jedigą.",

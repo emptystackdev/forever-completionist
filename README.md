@@ -25,11 +25,18 @@ Install **Questie** and **QuestieDB** for WoW: Forever. Left-click the minimap b
 Returning players see **What’s new** once per account after this update. Reopen it with `/fc news`.
 
 - **Finish a zone.** Use `/fc here` to see quests that count toward 100%, undiscovered places and rare kills. Each has its own checklist.
+- **Before you go.** Type `/fc prep` and search for any world zone, or go straight to a destination with `/fc prep westfall`. Find quests that start elsewhere, check their pickup points and open the first unfinished step of a chain.
 - **Complete a collection.** Find missing pets, mounts, books, toys and tabards. Open their cards to check sources and map locations where available.
 - **Prepare for a run.** Check dungeon quests, keys, raid access and supplies for your spec before leaving town.
 - **Choose an alt.** Try `/fc alts` to see who is closest to finishing another zone. Open `/fc stats` to revisit quest turn-ins, XP and money.
 
 **What counts for achievements?** Collection goals follow your faction and exclude shop offers. Rare kills need confirmation for this character from Forever Completionist or Forever Dungeon Journal. Sightings and manual marks don’t award points.
+
+## Plan a trip
+
+Heading to a new zone? Open **Zone**, click the zone name and choose **Before you go** below the list. You can also open the plan from **What’s left?** or the zone’s quest list in the Chronicle. Your pinned zone stays put while you browse.
+
+The plan uses Questie’s location data to find quests that begin elsewhere, including round trips. Check what you can pick up now, what’s already in your log and what still needs an earlier quest. When the order is clear, click a row to jump to the first unfinished step.
 
 ## Profession recipes
 
@@ -128,7 +135,7 @@ Open **What’s left?** with **`/fc here`**. In the example below, the player ha
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.36.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.37.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Use `/fc language` to choose **English** or **Polski** for all characters. If an earlier version switched to Polish unexpectedly, select **English** once to restore it.
 
@@ -165,6 +172,8 @@ The **Progress** tab marks the next 5% milestone. In **Collections**, click the 
 *The Character sheet screenshot is from the game. Other images show the addon interface with sample data.*
 
 ## Next step
+
+If a quest is locked behind earlier steps, open its card to see which quest to pick up, finish or turn in first. Select a numbered step to open its own directions. Later destinations are labelled separately.
 
 If you’ve finished one objective, the **Next step** on the quest card highlights the first one still open. When you’re ready to turn in, it shows the destination if known. Recipe cards can suggest a vendor or trainer in your zone.
 

@@ -299,6 +299,8 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
             KH.UI.SetScale(n)
         else print(L("command.scale_help")) end
     elseif command == "strefa" or command == "zone" then KH.UI.OpenZones()
+    elseif command == "prep" or command == "wyprawa" then
+        KH.UI.OpenPreparation(value:match("^%s*(.-)%s*$"))
     elseif command == "chronicle" or command == "kronika" then KH.UI.OpenChronicle()
     elseif command == "alts" or command == "characters" or command == "postacie" then characters.Open()
     elseif command == "ach" or command == "achievements" or command == "osiagniecia" then KH.AchievementPanel.Open()

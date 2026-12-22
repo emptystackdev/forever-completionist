@@ -1,5 +1,31 @@
 # Forever Completionist
 
+## 0.37.0
+
+### English
+
+- **Before you go** finds quests you can pick up elsewhere before travelling to a zone. Open the zone picker and select **Before you go**, or type `/fc prep westfall`. Search any world zone by name or area ID.
+- Check which quests send you there for an objective, a drop or a turn-in. The plan includes round trips and separates available pickups, quests in your log, unmet requirements and optional leads.
+- **Resume a quest chain.** When the order is clear, the quest card shows which step to pick up, finish or turn in first. Select a step to open its card and waypoints. The plan updates as your quest log changes.
+- You can also open the plan from **What’s left?** or a zone’s quest list in the Chronicle. Planning a trip leaves your pinned zone and completion totals unchanged.
+
+**Quest fixes**
+
+- Fixed a Questie availability check that could show locked quests as available. The plan only suggests holiday quests during confirmed events and keeps accepted quests visible. Children’s Week cards now identify the whistle that summons your orphan.
+- Jediga’s delivery cards tell you when to collect each payment. Once you start **Stealing Knowledge**, unused **Remote Contact** introductions appear under **Outside 100%**. Accepted and completed variants keep their actual status.
+
+### Polski
+
+- **Przed wyprawą** znajdziesz zadania, które warto wziąć w innych miejscach przed podróżą do wybranej krainy. W oknie wyboru strefy kliknij **Przed wyprawą** lub wpisz `/fc wyprawa westfall`. Wyszukaj dowolną krainę po nazwie lub ID.
+- Sprawdź, które zadania prowadzą do tej strefy po przedmiot, do celu lub do miejsca oddania. Plan uwzględnia też powroty do zleceniodawcy. Osobno zobaczysz zadania do wzięcia, wpisy w dzienniku, brakujące wymagania i opcjonalne skierowania.
+- **Wróć do przerwanego wątku.** Gdy kolejność jest jednoznaczna, karta wskazuje, które zadanie najpierw wziąć, dokończyć lub oddać. Kliknij etap, żeby otworzyć jego kartę i sprawdzić dostępne punkty na mapie. Plan odświeża się po zmianach w dzienniku.
+- Plan otworzysz też przyciskiem **Co zostało?** oraz z listy zadań strefy w Kronice. Wybór celu podróży zachowuje przypiętą strefę i nie zmienia postępu do 100%.
+
+**Poprawki zadań**
+
+- Poprawiliśmy odczyt danych z Questie, przez który zablokowane zadania mogły wyglądać na dostępne. Plan proponuje zadania świąteczne po potwierdzeniu aktywności wydarzenia. Przyjęte zadania pozostają widoczne. Podczas Tygodnia Dziecka karta podpowiada, którym gwizdkiem przywołać sierotę.
+- Przy dostawach Jedigi zobaczysz, kiedy odebrać zapłatę. Po rozpoczęciu **Stealing Knowledge** pominięte skierowania **Remote Contact** znajdziesz w zakładce **Poza 100%**. Przyjęte i ukończone warianty zachowują swój rzeczywisty stan.
+
 ## 0.36.0
 
 ### English

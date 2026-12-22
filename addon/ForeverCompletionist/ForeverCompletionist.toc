@@ -3,7 +3,7 @@
 ## Notes: Znajdz brakujace questy do 100% strefy, uzupelniaj kolekcje i zdobywaj osiagniecia w WoW: Forever. Wymaga Questie i QuestieDB.
 ## Notes-enUS: Find the last quest for 100% in a zone, track rare kills and collectibles, and earn custom achievements in WoW: Forever. Requires Questie and QuestieDB.
 ## Author: emptystackdev
-## Version: 0.36.0
+## Version: 0.37.0
 ## OptionalDeps: Questie, QuestieDB, TomTom, ForeverRosettaStone, ForeverDungeonJournal, RareScanner
 ## SavedVariables: KronikaAzerothPreferences
 ## SavedVariablesPerCharacter: KronikaHordySettings
