@@ -1,5 +1,21 @@
 # Forever Completionist
 
+## 0.38.0
+
+### English
+
+- **Keep your next step in view.** Short directions stay above the scrolling quest details in the compact window and the Chronicle. Longer instructions scroll with the rest of the card so you can read them in full.
+- **Choose a waypoint.** Icons and labels distinguish the entrance, objective, pickup and turn-in before you click **Map**. A shared pickup and turn-in has its own label.
+- **Getting there.** 105 quests now have directions to hard-to-find places. Mark the gate and portal separately at Blackmaw Hold, find the cellar stairs in Sunnyglade or check which tower to climb at Northwatch. 102 quests include new map points.
+- **Find your place in a long chain.** Open **Full quest chain** to bring a quest from your log into view. Blue marks an active quest and green marks one ready to turn in. Use **In log** to cycle through active branches and **Selected step** to return to the quest you opened.
+
+### Polski
+
+- **Następny krok** zostaje nad przewijanym opisem zadania w małym oknie i w Kronice. Dłuższe wskazówki przewiniesz razem z resztą karty, żeby przeczytać je w całości.
+- **Wybierz punkt na mapie.** Ikony i podpisy odróżniają wejście, cel, początek i miejsce oddania zadania. Jeśli zadanie bierzesz i oddajesz w tym samym miejscu, zobaczysz wspólny podpis.
+- **Jak dotrzeć.** 105 zadań zyskało wskazówki dojścia, w tym 102 z nowymi punktami na mapie. W Blackmaw Hold osobno zaznaczysz bramę i portal, w Sunnyglade znajdziesz schody do piwnicy, a w Northwatch sprawdzisz, na którą wieżę wejść.
+- **Odszukaj aktywny etap.** Otwórz **Pełny łańcuch**, żeby zobaczyć zadanie z dziennika. Niebieski pasek oznacza zadanie w toku, zielony oznacza gotowe do oddania. Przy kilku aktywnych zadaniach klikaj **W dzienniku**, a do punktu wyjścia wrócisz przyciskiem **Wybrany etap**.
+
 ## 0.37.0
 
 ### English

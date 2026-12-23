@@ -2,7 +2,11 @@
 
 Brakuje Ci jednego questa do 100% strefy? Otwórz Kronikę, znajdź brakujące zadanie i sprawdź, gdzie je zacząć. Porównuj postępy swoich postaci, uzupełniaj kolekcje i zdobywaj osiągnięcia.
 
-Wersja 0.37.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja 0.38.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+
+**Jak dotrzeć** podpowiada drogę w 105 zadaniach. W 102 z nich możesz zaznaczyć nowe punkty na mapie. W **The Twin Bears** (#92066) wybierz najpierw bramę w Azsharze, potem portal w tunelu. W **Deviate Hides** (#1486) karta wskaże górną grotę przy odbiorze i oddaniu zadania, a główne wejście podczas polowania. Po oddaniu zadania wskazówki znikną.
+
+Na karcie zadania w małym oknie i w Kronice krótka wskazówka **Następny krok** zostaje u góry przy przewijaniu. Ikony i podpisy przy przyciskach mapy odróżniają wejście, cel i miejsce oddania. Otwórz **Pełny łańcuch**, aby zobaczyć zadanie z dziennika. Przy kilku aktywnych zadaniach klikaj **W dzienniku**, żeby przejść do kolejnych. Przycisk **Wybrany etap** prowadzi do wiersza zadania, od którego zaczynasz.
 
 W oknie wyboru strefy kliknij **Przed wyprawą** lub wpisz `/fc wyprawa`. Wyszukaj dowolną krainę po nazwie lub ID. Możesz też wpisać na przykład `/fc wyprawa felwood`. Plan pokazuje zadania, które zaczynają się poza wybraną strefą i prowadzą do niej po przedmiot, do celu lub do miejsca oddania. Jeśli kolejność jest jednoznaczna, wiersz prowadzi do pierwszego brakującego etapu. Kartę tego etapu otworzysz też bezpośrednio z listy wymagań na karcie zadania. Zmiana celu podróży zachowuje przypiętą strefę.
 
@@ -93,6 +97,10 @@ Open a Cooking recipe to see the cooked item’s icon and use effect above the i
 The additional profession catalog uses **SkillUp Forever 1.23.3** recipe and trainer data under GPL-3.0-or-later. Regenerate it with `python addon/build_professions.py <SkillUpForever-directory>`. The generated cooking catalog draws on the recipe and trainer data in **SkillUp Forever 1.21.1** by cjber and contributors, including CMaNGOS data. The catalog can be regenerated with `python addon/build_cookbook.py <SkillUpForever-directory>`. Its license is included in `Licenses/Cooking-GPL.txt`. Source locations are queried in the installed Questie at runtime. [SkillUp Forever source](https://github.com/cjber/skillup-forever)
 
 ## Install and open
+
+**Getting there** adds directions for 105 quests, including 102 with map points. On **The Twin Bears** (#92066), mark the gate in Azshara first and the portal inside the tunnel second. On **Deviate Hides** (#1486), the card points to the upper cave for pickup and turn-in, and to the main entrance while hunting. Directions disappear after completion.
+
+On a quest card, short directions stay at the top while you scroll. Each map button identifies its destination, including entrances, objectives and turn-ins. Open **Full quest chain** to find a quest from your log. If several branches are active, click **In log** to cycle through them. Use **Selected step** to return to the original row.
 
 Open **Chronicle → Achievements** or type `/fc ach` outside combat. The catalog contains **93 achievements worth 2,000 points** across eight categories. Your maximum depends on your current professions. Earned medals stay saved when you switch professions and count again when eligible. The overview highlights medals within reach and recent unlocks. Open a medal to check its requirements. Select an unfinished zone to see the quests you still need.
 

@@ -17,6 +17,120 @@ local function maulTrophy(mob, item)
         tip = "Porozmawiaj z Griniblixem na trybunach nad areną. Zachowaj trofeum do Maul or Nothing!"}
 end
 
+-- Directions supplement Questie objectives. Coordinates always use the outdoor
+-- zone or city map, even when the quest belongs to an instance or class.
+-- Each point is {pin role, landmark name, x, y}. An empty list means text only.
+KH.QuestRoutes = {}
+local function route(key, area, points, quests, turnIns)
+    local path = {hint = "route." .. key, area = area, points = points}
+    for _, id in ipairs(quests) do
+        KH.QuestRoutes[id] = {available = path, active = path}
+    end
+    for _, id in ipairs(turnIns == true and quests or turnIns or {}) do
+        KH.QuestRoutes[id].ready = path
+    end
+    return path
+end
+
+route("sunnyglade", 16591, {
+    {"entrance", "Sunnyglade", 49.7, 46.2},
+}, {94727, 95417, 95601, 95602, 95427}, true)
+route("klunk", 16591, {
+    {"entrance", "Klunk", 76.0, 26.0},
+}, {95425})
+route("shroud", 16591, {
+    {"entrance", "Twilight’s Shroud", 27.7, 36.8},
+}, {96015})
+route("familiars", 14, {
+    {"entrance", "Burning Blade Coven", 45.0, 56.0},
+}, {792, 1485})
+route("yarrog", 14, {
+    {"entrance", "Burning Blade Coven", 45.0, 56.0},
+}, {794})
+route("skull_rock", 14, {}, {827})
+route("northwatch", 17, {
+    {"landmark", "Whessan", 60.0, 55.0},
+    {"landmark", "Captain Fairmount", 62.0, 55.0},
+    {"landmark", "Smythe", 63.0, 57.0},
+}, {891})
+route("perrine", 85, {
+    {"landmark", "Nightmare Vale", 51.7, 67.5},
+}, {370})
+route("vachon", 85, {
+    {"landmark", "Captain Vachon", 78.8, 56.1},
+}, {371})
+route("melrache", 85, {
+    {"landmark", "Captain Melrache", 79.4, 25.3},
+}, {372})
+route("fargodeep", 12, {
+    {"entrance", "Fargodeep Mine", 39.0, 82.0},
+}, {47, 60, 62})
+route("goldtooth", 12, {
+    {"entrance", "Fargodeep Mine", 39.0, 82.0},
+}, {87})
+route("neals", 12, {
+    {"landmark", "Northshire Abbey", 49.5, 41.5},
+}, {3905}, true)
+route("jasperlode", 12, {
+    {"entrance", "Jasperlode Mine", 61.8, 53.9},
+}, {76})
+route("jasperlode_work", 12, {
+    {"entrance", "Jasperlode Mine", 61.8, 53.9},
+}, {91723, 91732})
+route("kirith", 4, {}, {2721}, true)
+route("cornelius", 1, {}, {98319}, true)
+route("mazthoril", 618, {
+    {"landmark", "Mazthoril", 52.8, 55.8},
+}, {6501}, true)
+
+-- Instance approaches. Only list quests that require this trip.
+route("blackmaw", 16, {
+    {"entrance", "Blackmaw Hold", 38.5, 33.3},
+    {"portal", "Blackmaw Hold", 35.0, 23.4},
+}, {92065, 92066, 92069, 92343, 92344, 97173, 97198})
+route("kroldok", 16591, {
+    {"portal", "Krol'dok Stronghold", 37.5, 37.9},
+}, {94968, 94972, 94975, 94982, 94983, 94984, 96771})
+route("shapers", 490, {
+    {"approach", "Marshal’s Refuge", 49.8, 7.1},
+    {"portal", "Shaper’s Terrace", 48.2, 5.7},
+}, {95790, 95924, 95925, 95926, 95928, 97049})
+route("alcaz", 15, {
+    {"landmark", "Alcaz Prison", 74.6, 14.6},
+}, {95262, 95309, 95454, 96332, 96334, 96381, 96335, 96772}, {95262, 95309, 95454, 96335})
+route("drowned", 33, {
+    {"landmark", "Sunken Hollow", 21.4, 27.9},
+}, {95775, 95776, 95787, 95788, 95789, 95791, 96774, 97130})
+route("lordaeron", 85, {
+    {"portal", "Ruins of Lordaeron", 63.3, 67.5},
+}, {92421, 92422, 95195, 95216, 95250})
+route("wetlands", 11, {
+    {"approach", "Thelgen Rock", 53.9, 65.4},
+    {"portal", "Excavation Site", 48.1, 56.5},
+}, {95697, 98815, 95646, 95772}, {95772})
+route("dalaran", 130, {
+    {"entrance", "City of Dalaran", 69.3, 45.6},
+}, {96986, 92456, 92457, 96988, 92489, 96987})
+route("thanes", 1537, {
+    {"entrance", "The High Seat", 46.3, 52.3},
+    {"approach", "Old Ironforge", 38.1, 52.9},
+    {"portal", "Hall of Thanes", 28.4, 47.8},
+}, {96395, 96394, 96393, 96403}, {96395})
+local mouth = route("wailing", 17, {
+    {"entrance", "Wailing Caverns", 46.0, 36.0},
+}, {914, 962, 1491})
+route("magglish", 17, {
+    {"entrance", "Wailing Caverns", 46.0, 36.0},
+}, {959})
+-- Nalpak and Ebru give and receive these quests above the main cave.
+route("wailing_eye", 17, {
+    {"entrance", "Nalpak · Ebru", 46.0, 35.7},
+}, {1486, 1487}, true)
+for _, id in ipairs({1486, 1487}) do KH.QuestRoutes[id].active = mouth end
+route("temple", 8, {
+    {"entrance", "Sunken Temple", 69.6, 53.4},
+}, {1475, 1445, 4143, 4146, 3446, 3447, 9053, 8418, 8413, 8422, 8425, 1446, 8232, 8253, 8257, 8236, 3528, 3373}, {3446, 3447, 3373})
+
 KH.QuestLore = {
     -- The Nesingwary expedition. The three hunters run parallel trials.
     [583] = {
