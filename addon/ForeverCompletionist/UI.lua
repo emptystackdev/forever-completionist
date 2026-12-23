@@ -1934,9 +1934,10 @@ function UI.RenderCompactRaids(snapshot)
 end
 
 local function cardSection(card, index, section, y)
+    local pinned = index == "pinnedStep"
     local block = card.sections[index]
     if not block then
-        local frame = CreateFrame("Frame", nil, card.content)
+        local frame = CreateFrame("Frame", nil, pinned and card or card.content)
         block = {
             frame = frame,
             accent = Skin.SectionAccent(frame),
@@ -1951,7 +1952,7 @@ local function cardSection(card, index, section, y)
 
     local frame, visual = block.frame, section.visual
     frame:ClearAllPoints()
-    frame:SetPoint("TOPLEFT", CARD_PAGE_MARGIN, -y)
+    frame:SetPoint("TOPLEFT", CARD_PAGE_MARGIN + (pinned and card.inset or 0), -y)
     frame:SetWidth(card.textWidth)
     frame:Show()
     local x, top, hasPortrait = 0, 0, false
@@ -2026,7 +2027,8 @@ local function cardSection(card, index, section, y)
     block.body:ClearAllPoints()
     block.body:SetPoint("TOPLEFT", x, -top)
     block.body:SetWidth(width)
-    block.body:SetFont(Skin.FontPath(section.body), section.reading and 16 or visual and not visual.itemIcon and 12 or 14, "")
+    block.body:SetFont(Skin.FontPath(section.body), section.currentStep and 15 or section.reading and 16
+        or visual and not visual.itemIcon and 12 or 14, "")
     block.body:SetSpacing(section.reading and 6 or 3)
     block.body:SetText(section.body or "")
     block.body:SetShown(section.body ~= nil)
@@ -2040,6 +2042,7 @@ end
 
 local function cardActionLayout(control, action)
     local visual = action.visual
+    if control.pinRole then control.pinRole:Hide() end
     if control.gearItem ~= action.gearItem then UI.HideGearHover(control) end
     control.gearItem = action.gearItem
     if action.gearItem and not control.arrow then control.arrow = Skin.RightArrow(control, 15) end
@@ -2114,6 +2117,24 @@ local function cardActionLayout(control, action)
     end
     control.focusLine:SetShown(visual.color ~= nil)
     if visual.color then control.focusLine:SetColorTexture(unpack(visual.color)) end
+    if visual.pin then
+        -- Keep the role, destination and Map button in distinct columns.
+        -- Long NPC names wrap without moving the icon or the hit target.
+        control.visualIcon:SetVertexColor(unpack(visual.color))
+        control.pinRole = control.pinRole or label(control, "GameFontNormalSmall", 0, 0, 88, true)
+        local role = control.pinRole
+        role:ClearAllPoints()
+        role:SetPoint("LEFT", inset, 0)
+        role:SetFont(Skin.FontPath(), 12, "")
+        role:SetWordWrap(true)
+        role:SetTextColor(unpack(visual.color))
+        role:SetText(L(visual.pin))
+        role:Show()
+        control.subline:Hide()
+        control.caption:SetPoint("LEFT", inset + 96, 0)
+        control.caption:SetWidth(control:GetWidth() - inset - 96 - 96)
+        return math.max(36, math.ceil(math.max(role:GetStringHeight(), control.caption:GetStringHeight())) + 12)
+    end
     local width = control:GetWidth() - inset - (action.gearItem and 42 or visual.marker and 62 or 26)
     if visual.tally then
         local tally = control.tally
@@ -2313,6 +2334,13 @@ local function cardSearch(f, search, top)
     return top + 32
 end
 
+local questStyles = {
+    active = {icon = "active", color = {.36, .76, .94}},
+    ready = {icon = "ready", color = {.45, .86, .51}},
+    available = {icon = "available", color = {.98, .73, .32}},
+    blocked = {icon = "blocked", color = {.91, .54, .33}},
+}
+
 local function prepareCard(title, subtitle, previous, page, quest, previewData, navigation, presentation)
     local host = presentation and presentation.host
     local embedded = presentation and presentation.embedded
@@ -2431,6 +2459,21 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
         for _, tab in ipairs(f.navigation) do tab:Hide() end
     end
     pageTop = cardSearch(f, presentation and presentation.search, pageTop)
+    if f.sections.pinnedStep then f.sections.pinnedStep.frame:Hide() end
+    if quest and presentation and presentation.nextStep then
+        local section = {title = L("next.title"), body = presentation.nextStep, currentStep = true,
+            visual = questStyles[quest.status] or {icon = "pin"}}
+        presentation.stepSection = section
+        local height = cardSection(f, "pinnedStep", section, pageTop)
+        -- Leave the majority of the page scrollable, even with a long title
+        -- or a multi-line objective from the client's quest log.
+        if height + 10 <= (f:GetHeight() - pageTop - CARD_BOTTOM) / 4 then
+            pageTop = pageTop + height + 10
+            presentation.pinned = true
+        else
+            f.sections.pinnedStep.frame:Hide()
+        end
+    end
     f.scroll:ClearAllPoints()
     f.scroll:SetPoint("TOPLEFT", inset + extra, -pageTop)
     f.scroll:SetPoint("BOTTOMRIGHT", -inset - 22, CARD_BOTTOM)
@@ -2473,13 +2516,13 @@ local function drawCardContents(f, title, subtitle, sections, previewData, prese
     y = y + UI.GearPreview(f, presentation and presentation.gearPreview)
     if profile then copy[#copy + 1] = profile.heading .. "\n" .. profile.body end
     local step = presentation and presentation.nextStep
-    if step then
-        local heading = L("next.title")
-        y = y + cardSection(f, "nextStep", {title = heading, body = step, visual = {icon = "pin"}}, y) + 10
-        copy[#copy + 1] = heading .. "\n" .. step
+    if step and not presentation.pinned then
+        local section = presentation.stepSection or {title = L("next.title"), body = step, visual = {icon = "pin"}}
+        y = y + cardSection(f, "nextStep", section, y) + 10
     elseif f.sections.nextStep then
         f.sections.nextStep.frame:Hide()
     end
+    if step then copy[#copy + 1] = L("next.title") .. "\n" .. step end
     for index, section in ipairs(sections) do
         local top = y
         y = y + cardSection(f, index, section, y) + (section.visual and 4 or 0)
@@ -2521,6 +2564,7 @@ local function drawCardContents(f, title, subtitle, sections, previewData, prese
             end
             control:ClearAllPoints()
             control:SetPoint("TOPLEFT", CARD_PAGE_MARGIN, -y)
+            control.offset = math.max(0, y - 15)
             local height = cardActionLayout(control, action)
             control.action = action.run
             control.rewardItem = action.rewardItem
@@ -2844,6 +2888,20 @@ local function questAction(q, previous, title, status, height, host, backLabel)
     }
 end
 
+local function chainAction(q, previous, index, state, host, selected)
+    local action = questAction(q, previous, nil, nil, nil, host)
+    local zone = KH.Adapter.QuestZone(q)
+    local live = q.status == "active" or q.status == "ready"
+    local style = questStyles[q.status]
+    action.label = index .. ". " .. q.name
+    action.visual = {
+        icon = style and style.icon or q.status == "done" and "done" or "quests",
+        detail = state .. (zone and "  ·  " .. zone or ""),
+        color = live and style.color or selected and questStyles.available.color or nil,
+    }
+    return action
+end
+
 function UI.ChooseDestination(previous, host, search, page)
     if InCombatLockdown() then print(L("quest.open_after_combat")); return end
     search = search or ""
@@ -3012,9 +3070,18 @@ function UI.OpenChronicleZone(host, area, filter, page)
             and "aw.title" or "chronicle.back_overview")})
 end
 
-local function waypointActions(points, text, closeOnSuccess, host)
+local questPins = {
+    entrance = {pin = "pin.entrance", icon = "dungeon", color = {.86, .65, .98}},
+    approach = {pin = "pin.approach", icon = "zone", color = {.86, .65, .98}},
+    objective = {pin = "pin.objective", icon = "active", color = questStyles.active.color},
+    pickup = {pin = "pin.pickup", icon = "available", color = questStyles.available.color},
+    finish = {pin = "pin.finish", icon = "ready", color = questStyles.ready.color},
+    both = {pin = "pin.both", icon = "available", color = questStyles.available.color},
+}
+
+local function waypointActions(points, text, closeOnSuccess, host, role)
     if #points == 0 then return nil end
-    return {{label = text or L("map.waypoint"), map = true, run = function()
+    return {{label = text or L("map.waypoint"), map = true, visual = questPins[role], run = function()
         local placed, reason = KH.Compendium.OpenMap(points)
         local card = host and host.page or UI.questCard
         card.feedback:SetText(reason == "combat" and L("map.combat") or L("map.failed"))
@@ -3023,8 +3090,8 @@ local function waypointActions(points, text, closeOnSuccess, host)
     end}}
 end
 
-local function addLocation(sections, title, text, points, host)
-    local actions = waypointActions(points, text, nil, host)
+local function addLocation(sections, title, text, points, host, role)
+    local actions = waypointActions(points, text, nil, host, role)
     if actions then addSection(sections, title, nil, actions)
     else addSection(sections, title, text) end
 end
@@ -3250,7 +3317,7 @@ function UI.QuestDetails(q, previous, context, host, backLabel)
     if unlock then
         local actions = {}
         for i, step in ipairs(unlock) do
-            actions[i] = questAction(step, back, i .. ". " .. step.name, nil, nil, host)
+            actions[i] = chainAction(step, back, i, questStatus(step), host)
         end
         addSection(sections, L("chain.unlock_order"), hint, actions)
     elseif hint then
@@ -3268,7 +3335,8 @@ function UI.QuestDetails(q, previous, context, host, backLabel)
     local function turnIn()
         local heading = sameEndpoint and canTake and L("quest.start_and_finish") or L("quest.finish")
         local points = sameEndpoint and #detail.waypoints.finish == 0 and detail.waypoints.start or detail.waypoints.finish
-        addLocation(sections, heading, finish ~= "" and finish or L("quest.no_finish"), points, host)
+        addLocation(sections, heading, finish ~= "" and finish or L("quest.no_finish"), points, host,
+            sameEndpoint and canTake and "both" or "finish")
     end
     if q.status == "ready" then turnIn() end
     local steps = {}
@@ -3290,18 +3358,18 @@ function UI.QuestDetails(q, previous, context, host, backLabel)
     local map = approach and adapter.UiMap(approach.area)
     local label = lore and lore.firstStop and L(lore.firstStop.label) or map and L("map.objective")
     if lore and lore.placement then label = L(lore.placement.sources) end
-    local actions = waypointActions(detail.waypoints.objectives, label, nil, host)
+    local actions = waypointActions(detail.waypoints.objectives, label, nil, host, "objective")
     if detail.waypoints.placements then
         actions = actions or {}
         for _, point in ipairs(detail.waypoints.placements) do
-            actions[#actions + 1] = waypointActions({point}, point.title, nil, host)[1]
+            actions[#actions + 1] = waypointActions({point}, point.title, nil, host, "objective")[1]
         end
     end
     if map then
         local label = L(approach.label or "map.approach")
         local trail = waypointActions({
             {map = map, x = approach.x, y = approach.y, title = label .. " · " .. q.name},
-        }, label, nil, host)
+        }, label, nil, host, approach.entrance and "entrance" or approach.label and "objective" or "approach")
         actions = actions or {}
         table.insert(actions, 1, trail[1])
     end
@@ -3322,10 +3390,10 @@ function UI.QuestDetails(q, previous, context, host, backLabel)
         local points = detail.waypoints.start
         local controls = {}
         if lore.searchAreas and TomTom and type(TomTom.AddWaypoint) == "function" then
-            controls = waypointActions(points, L("map.mark_search_areas"), nil, host) or {}
+            controls = waypointActions(points, L("map.mark_search_areas"), nil, host, "pickup") or {}
         end
         for _, point in ipairs(points) do
-            local action = waypointActions({point}, point.title, nil, host)
+            local action = waypointActions({point}, point.title, nil, host, "pickup")
             controls[#controls + 1] = action[1]
         end
         addSection(sections, L(lore.searchAreas and "quest.search_areas" or "quest.unlock_steps"), nil, controls)
@@ -3333,7 +3401,7 @@ function UI.QuestDetails(q, previous, context, host, backLabel)
     if q.status == "ready" then addQuestContext() elseif not skipped and not unlock then turnIn() end
     if not skipped and not unlock and not sameEndpoint and not guidedStart and (not lore or not lore.maulItem or canTake) then
         addLocation(sections, L("quest.start"), start ~= "" and start or L("quest.no_start"),
-            detail.waypoints.start, host)
+            detail.waypoints.start, host, "pickup")
     end
     local loaded = KH.QuestRewards.Loaded(q.id)
     local initialText, pendingItems = KH.QuestRewards.Text(q.id, loaded)
@@ -3412,7 +3480,7 @@ function UI.RefreshQuestRewards(id, confirmed, itemID)
     if UI.ChronicleVisible() then refresh(UI.chronicle.page) end
 end
 
-function UI.OpenChain(id, previous, host)
+function UI.OpenChain(id, previous, host, returnID, snapshot)
     local adapter = KH.Adapter
     if adapter.ChainIndexPending() then
         local frame = showCard(L("chain.title"), "WoW: Forever", {{
@@ -3427,10 +3495,11 @@ function UI.OpenChain(id, previous, host)
         end)
         return
     end
-    local rows, position, limited, cycle = KH.QuestProgress.Chain(id)
+    snapshot = snapshot or adapter.Snapshot()
+    local rows, position, limited, cycle = KH.QuestProgress.Chain(id, snapshot)
     if not position then return end
     local sections, actions = {}, {}
-    local reopen = function() UI.OpenChain(id, previous, host) end
+    local live, focus = {}, nil
     local quests = {}
     for _, row in ipairs(rows) do quests[row.quest.id] = row.quest end
     local links = adapter.ChainLinks(id)
@@ -3447,23 +3516,63 @@ function UI.OpenChain(id, previous, host)
     addSection(sections, L("chain.active_prerequisite"), prerequisiteText({links.active}))
     addSection(sections, L("chain.active_or_done"), prerequisiteText({links.enabling}))
     for i, row in ipairs(rows) do
-        local chapter = i .. ". " .. row.quest.name
-        local state = adapter.CompletionCondition(row.quest)
+        local q = row.quest
+        if q.status == "active" or q.status == "ready" then
+            live[#live + 1] = i
+            if i == position then focus = i end
+        end
+        local state = adapter.CompletionCondition(q)
         if i == position then state = L("chain.current_prefix") .. state end
         if row.optional then state = L("chain.optional_prefix") .. state end
-        local start = adapter.StartZone(row.quest)
-        local height
-        if start and start ~= adapter.QuestZone(row.quest) then
-            state = state .. L("chain.starts_in") .. start
-            height = 58
-        end
-        actions[#actions + 1] = questAction(row.quest, reopen, chapter, state, height, host)
+        local start = adapter.StartZone(q)
+        if start and start ~= adapter.QuestZone(q) then state = state .. L("chain.starts_in") .. start end
+        local function reopen() UI.OpenChain(id, previous, host, q.id) end
+        actions[i] = chainAction(q, reopen, i, state, host, i == position)
     end
     if limited then addSection(sections, L("chain.scope_title"), L("chain.limit")) end
     if cycle then addSection(sections, L("chain.order_title"), L("chain.cycle")) end
     addSection(sections, L("chain.steps_title"), #rows == 1 and L("chain.no_other_steps") or nil, actions)
-    showCard(rows[position].quest.name, L("chain.position_prefix") .. position .. L("pagination.of") .. #rows,
-        sections, previous, nil, nil, nil, nil, {host = host})
+    -- Selected is the card we came from. Several branches can be in the
+    -- log at once, so let the player visit each without reordering the list.
+    focus = focus or live[1] or position
+    if returnID then
+        for i, row in ipairs(rows) do if row.quest.id == returnID then focus = i; break end end
+    end
+    local card, tabs
+    local function jump(index, opening)
+        focus = index
+        local button = card.actions[index]
+        if opening and button.offset + button:GetHeight() + 15 <= card.scroll:GetHeight() then return end
+        card.scroll:SetVerticalScroll(math.min(button.offset, card.scroll:GetVerticalScrollRange()))
+    end
+    if #live > 0 and (#live > 1 or live[1] ~= position) then
+        tabs = {
+            {label = L("chain.jump_log", #live), icon = "active", run = function()
+                for _, index in ipairs(live) do if index > focus then return jump(index) end end
+                jump(live[1])
+            end},
+            {label = L("chain.jump_selected", position), icon = "pin", run = function() jump(position) end},
+        }
+    end
+    card = showCard(rows[position].quest.name, L("chain.position_prefix") .. position .. L("pagination.of") .. #rows,
+        sections, previous, nil, nil, nil, tabs, {host = host})
+    if returnID or #live > 0 then jump(focus, true) end
+    card.refreshQuestStep = function(current)
+        current = current or adapter.Snapshot()
+        if current.signature == snapshot.signature then return end
+        -- A turn-in elsewhere must not move this list under the cursor.
+        local scroll = card.scroll:GetVerticalScroll()
+        local changed = false
+        for _, row in ipairs(rows) do
+            local key = row.quest.id
+            if snapshot.active[key] ~= current.active[key] or snapshot.completed[key] ~= current.completed[key] then
+                changed = true
+                break
+            end
+        end
+        UI.OpenChain(id, previous, host, nil, current)
+        if not changed then card.scroll:SetVerticalScroll(math.min(scroll, card.scroll:GetVerticalScrollRange())) end
+    end
 end
 
 local function conditionText(q, snapshot)

@@ -10175,15 +10175,178 @@ do
         end)
     end)
 
-    test("Release notes appear once per account and link to Before you go",function()
+    local function questCardViews(run)
+        local width,height=UIParent:GetWidth(),UIParent:GetHeight()
+        for _,language in ipairs({"plPL","enUS"}) do
+            if language=="plPL" then UIParent:SetSize(1024,680) else UIParent:SetSize(1920,1080) end
+            session(language,function(login,state)
+                if language=="enUS" then state.faction="Alliance" end
+                local a=login()
+                a.UI.news:Hide()
+                run(a,nil)
+                a.UI.OpenChronicle()
+                run(a,a.UI.chronicle)
+                a.UI.chronicle:Hide()
+            end)
+        end
+        UIParent:SetSize(width,height)
+    end
+
+    test("Short next steps stay above the scroll, long ones wrap inside it and reused cards reset",function()
+        local id,oldObjectives=701100,C_QuestLog.GetQuestObjectives
+        data[id]={name="A changing objective",zoneOrSort=17}
+        activeIDs[id]=true
+        questCardViews(function(a,host)
+            local objective="2/5"
+            C_QuestLog.GetQuestObjectives=function(key)
+                if key==id then return {{text="Done",finished=true},{text=objective}} end
+            end
+            local ui=a.UI
+            ui.QuestDetails(a.Adapter.CardQuest(id),nil,nil,host)
+            local card=host and host.page or ui.questCard
+            local pin=card.sections.pinnedStep
+            assert(pin.frame:IsShown() and pin.frame.parent==card)
+            if not host then
+                assert(card:GetWidth()*card:GetEffectiveScale()<=UIParent:GetWidth()-24)
+                assert(card:GetHeight()*card:GetEffectiveScale()<=UIParent:GetHeight()-24)
+            end
+            eq(pin.body.text,objective)
+            local h,p,s=bounds(card.meta,card),bounds(pin.frame,card),bounds(card.scroll,card)
+            assert(h.y+h.h<p.y and p.y+p.h<s.y and s.h>250)
+            card.scroll:SetVerticalScroll(19)
+            card.refreshQuestRewards(true)
+            eq(card.scroll:GetVerticalScroll(),19)
+            objective=string.rep("very long objective ",40)
+            card.refreshQuestStep(a.Adapter.Snapshot())
+            assert(not pin.frame:IsShown())
+            local step=card.sections.nextStep
+            assert(step.frame:IsShown() and step.frame.parent==card.content)
+            eq(step.body.text,objective)
+            assert(step.frame:GetHeight()>step.body:GetStringHeight())
+            objective="4/5"
+            card.refreshQuestStep(a.Adapter.Snapshot())
+            eq(pin.body.text,objective)
+            assert(pin.frame:IsShown() and not step.frame:IsShown())
+            local _,copies=card.copyText:gsub(a.Locale.Text("next.title"),"")
+            eq(copies,1)
+            ui.QuestDetails(a.Adapter.CardQuest(1),nil,nil,host)
+            assert(not pin.frame:IsShown() and not step.frame:IsShown())
+            assert(bounds(card.scroll,card).y<s.y)
+            card:Hide()
+        end)
+        data[id],activeIDs[id],C_QuestLog.GetQuestObjectives=nil,nil,oldObjectives
+    end)
+
+    test("Quest pins keep separate icons, labels, wrapping and destinations in both card hosts",function()
+        local id=5165
+        local oldNPC,oldQuest=qdb.QueryNPCSingle,data[id]
+        data[id]={name="Dousing the Flames of Protection",zoneOrSort=361,finishedBy={{701201}},
+            startedBy={{701202}},triggerEnd={"Brazier",{[17]={{41,52}}}}}
+        qdb.QueryNPCSingle=function(key,field)
+            if key==701201 or key==701202 then
+                if field=="name" then return string.rep("Very long name ",5)..key end
+                if field=="spawns" then return {[17]={{key==701201 and 35 or 66,42}}} end
+            elseif oldNPC then return oldNPC(key,field) end
+        end
+        questCardViews(function(a,host)
+            local map=a.Adapter.UiMap
+            a.Adapter.UiMap=function(area) return area==361 and 1448 or map(area) end
+            local points
+            a.Compendium.OpenMap=function(value) points=value;return true end
+            local q=a.Adapter.CardQuest(id)
+            q.status,q.active="active",true
+            a.UI.QuestDetails(q,nil,nil,host)
+            local card=host and host.page or a.UI.questCard
+            local icons={}
+            for i,role in ipairs({"entrance","objective","finish","pickup"}) do
+                local b=card.actions[i]
+                eq(b.pinRole.text,a.Locale.Text("pin."..role))
+                assert(b.pinRole:IsShown() and b.visualIcon:IsShown() and b.mapIcon:IsShown())
+                local uv=table.concat(b.visualIcon.uv,",")
+                assert(not icons[uv]);icons[uv]=true
+                local r,t,m=bounds(b.pinRole,b),bounds(b.caption,b),bounds(b.mapIcon,b)
+                assert(r.x+r.w<t.x and t.x+t.w<m.x and t.h+10<=b:GetHeight())
+                b.action()
+                eq(#points,1);eq(points[1].x,({35.3,41,35,66})[i])
+            end
+            q.status="ready"
+            a.UI.QuestDetails(q,nil,nil,host)
+            eq(card.actions[1].pinRole.text,a.Locale.Text("pin.finish"))
+            eq(card.sections.pinnedStep.body.text,a.Locale.Text("next.turn_in",a.Adapter.QuestFinish(q)[1]))
+            local separate=data[id].startedBy
+            data[id].startedBy=data[id].finishedBy
+            q.status,q.active="available",false
+            a.UI.QuestDetails(q,nil,nil,host)
+            data[id].startedBy=separate
+            local shared=card.actions[3]
+            eq(shared.pinRole.text,a.Locale.Text("pin.both"))
+            assert(shared:GetHeight()>=shared.pinRole:GetStringHeight()+12)
+            assert(not card.actions[4]:IsShown())
+            a.UI.Cards.Show("Other","",{{actions={{label="Generic",run=function()end}}}},nil,nil,nil,nil,nil,{host=host})
+            local b=card.actions[1]
+            assert(not b.pinRole:IsShown() and not b.mapIcon:IsShown() and not b.focusLine:IsShown())
+            a.Adapter.UiMap=map
+            card:Hide()
+        end)
+        qdb.QueryNPCSingle,data[id]=oldNPC,oldQuest
+    end)
+
+    test("Long chains distinguish selected and logged steps, cycle branches and refresh on turn-in",function()
+        local base,info,count=702000,C_QuestLog.GetInfo,C_QuestLog.GetNumQuestLogEntries
+        for i=1,30 do
+            data[base+i]={name="Stage "..i,zoneOrSort=17,childQuests=i==1 and {base+2,base+16}
+                or (i~=15 and i~=30) and {base+i+1} or nil}
+        end
+        questCardViews(function(a,host)
+            local entries={base+12,base+22}
+            C_QuestLog.GetNumQuestLogEntries=function() return #entries end
+            C_QuestLog.GetInfo=function(i) return {questID=entries[i]} end
+            readyIDs[base+22]=true
+            local ui,L=a.UI,a.Locale.Text
+            ui.OpenChain(base+1,nil,host)
+            local card=host and host.page or ui.questCard
+            local scroll=card.scroll
+            local function at(i)
+                eq(scroll:GetVerticalScroll(),math.min(card.actions[i].offset,scroll:GetVerticalScrollRange()))
+            end
+            assert(scroll:GetVerticalScroll()>0)
+            at(12)
+            eq(card.navigation[1].text,L("chain.jump_log",2))
+            for _,i in ipairs({1,12,22}) do assert(card.actions[i].focusLine:IsShown()) end
+            assert(not card.actions[2].focusLine:IsShown())
+            assert(card.actions[12].subline.text:find(L("status.active"),1,true))
+            assert(card.actions[22].subline.text:find(L("status.ready"),1,true))
+            card.navigation[1].action();at(22)
+            card.navigation[1].action();at(12)
+            card.navigation[2].action();at(1)
+            card.actions[18].action();eq(card.quest.id,base+18)
+            card.previous();at(18)
+            local refresh=card.refreshQuestStep
+            refresh(a.Adapter.Snapshot());eq(card.refreshQuestStep,refresh);at(18)
+            entries[3]=base+200
+            refresh(a.Adapter.Snapshot());at(18)
+            entries={base+22}
+            card.refreshQuestStep(a.Adapter.Snapshot());at(22)
+            assert(not card.actions[12].focusLine:IsShown())
+            eq(card.navigation[1].text,L("chain.jump_log",1))
+            entries={};readyIDs[base+22]=nil
+            card.refreshQuestStep(a.Adapter.Snapshot())
+            assert(not card.navigation[1]:IsShown() and not card.actions[22].focusLine:IsShown())
+            card:Hide()
+            C_QuestLog.GetInfo,C_QuestLog.GetNumQuestLogEntries=info,count
+        end)
+        for i=1,30 do data[base+i]=nil end
+    end)
+
+    test("Release notes appear once per account and focus the quest search",function()
         for _,language in ipairs({"plPL","enUS"}) do
             session(language,function(login,state,prefs)
-                prefs.lastNews="0.36.0"
+                prefs.lastNews="0.37.0"
                 local a,send=login()
                 local f=a.UI.news
                 assert(f and f:IsShown())
-                eq(prefs.lastNews,"0.37.0")
-                assert(f.TitleText.text:find("0.37.0",1,true))
+                eq(prefs.lastNews,"0.38.0")
+                assert(f.TitleText.text:find("0.38.0",1,true))
                 f.dismiss.scripts.OnClick()
                 send("PLAYER_ENTERING_WORLD");drain();assert(not f:IsShown())
                 state.guid="Player-11-002"
@@ -10192,10 +10355,11 @@ do
                 SlashCmdList.FOREVERCOMPLETIONIST("news")
                 local manual=alt.UI.news
                 assert(manual:IsShown())
+                alt.UI.QuestDetails(alt.Adapter.CardQuest(1))
                 manual.open.scripts.OnClick()
                 assert(not manual:IsShown())
-                eq(alt.UI.questCard.TitleText.text,alt.Locale.Text("prep.title"))
-                assert(alt.UI.questCard.cardSearch:IsVisible())
+                assert(not alt.UI.questCard:IsShown())
+                assert(alt.UI.globalSearch:IsVisible() and alt.UI.globalSearch.focus)
             end)
         end
     end)
@@ -10213,7 +10377,7 @@ do
             a.WhatsNew.Schedule();inCombat=true;drain()
             eq(prefs.lastNews,"0.34.1");assert(not a.UI.news:IsShown())
             inCombat=false;send("PLAYER_REGEN_ENABLED");drain()
-            assert(a.UI.news:IsShown());eq(prefs.lastNews,"0.37.0")
+            assert(a.UI.news:IsShown());eq(prefs.lastNews,"0.38.0")
         end)
     end)
 
@@ -10264,7 +10428,7 @@ do
             assert(not a.UI.news:IsShown() and prefs.lastNews==nil)
             a.UI.questCard:Hide();drain()
             assert(a.UI.news:IsShown())
-            eq(prefs.lastNews,"0.37.0")
+            eq(prefs.lastNews,"0.38.0")
             assert(not login().UI.news)
         end)
     end)

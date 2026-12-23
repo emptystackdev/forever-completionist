@@ -135,7 +135,7 @@ Open **What’s left?** with **`/fc here`**. In the example below, the player ha
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.37.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.38.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Use `/fc language` to choose **English** or **Polski** for all characters. If an earlier version switched to Polish unexpectedly, select **English** once to restore it.
 
@@ -172,6 +172,10 @@ The **Progress** tab marks the next 5% milestone. In **Collections**, click the 
 *The Character sheet screenshot is from the game. Other images show the addon interface with sample data.*
 
 ## Next step
+
+Open a quest in the compact window or the Chronicle. Short directions stay at the top while you scroll. Each map button has an icon and label so you can tell an entrance from an objective or turn-in.
+
+**Full quest chain** brings a step from your log into view. Blue marks active quests and green marks those ready to turn in. When several branches are active, click **In log** to visit each one. **Selected step** takes you back to the row for the original quest.
 
 If a quest is locked behind earlier steps, open its card to see which quest to pick up, finish or turn in first. Select a numbered step to open its own directions. Later destinations are labelled separately.
 
