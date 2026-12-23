@@ -3072,6 +3072,8 @@ end
 
 local questPins = {
     entrance = {pin = "pin.entrance", icon = "dungeon", color = {.86, .65, .98}},
+    portal = {pin = "pin.portal", icon = "raids", color = {.63, .82, 1}},
+    landmark = {pin = "pin.landmark", icon = "pin", color = {.99, .82, .46}},
     approach = {pin = "pin.approach", icon = "zone", color = {.86, .65, .98}},
     objective = {pin = "pin.objective", icon = "active", color = questStyles.active.color},
     pickup = {pin = "pin.pickup", icon = "available", color = questStyles.available.color},
@@ -3094,6 +3096,27 @@ local function addLocation(sections, title, text, points, host, role)
     local actions = waypointActions(points, text, nil, host, role)
     if actions then addSection(sections, title, nil, actions)
     else addSection(sections, title, text) end
+end
+
+local function addQuestRoute(sections, q, host)
+    local routes = KH.QuestRoutes[q.id]
+    local route = routes and routes[q.status]
+    if not route or (q.status == "available" and q.firstTurnIn and q.progressStatus == "done") then return end
+    local lines, actions = {L(route.hint)}, {}
+    if #route.points > 0 then
+        local map, zone = KH.Adapter.UiMap(route.area), KH.Adapter.ZoneName(route.area)
+        for _, point in ipairs(route.points) do
+            local role, name, x, y = unpack(point)
+            local label = ("%s · %s %.1f, %.1f"):format(name, zone, x, y)
+            if map then
+                local pin = {map = map, x = x, y = y, title = label .. " · " .. q.name}
+                actions[#actions + 1] = waypointActions({pin}, label, nil, host, role)[1]
+            else
+                lines[#lines + 1] = L(questPins[role].pin) .. " · " .. label
+            end
+        end
+    end
+    addSection(sections, L("route.title"), lines, actions)
 end
 
 -- Shared card layout and navigation for pages loaded after UI.lua.
@@ -3327,6 +3350,7 @@ function UI.QuestDetails(q, previous, context, host, backLabel)
         addSection(sections, L("quest.conditions"), detail.requirements)
         addRelations(detail.followups)
     end
+    if not skipped and not unlock then addQuestRoute(sections, q, host) end
     if q.status ~= "ready" and not unlock then addQuestContext() end
     local start = table.concat(detail.start, "\n")
     local finish = table.concat(detail.finish, "\n")

@@ -175,6 +175,8 @@ The **Progress** tab marks the next 5% milestone. In **Collections**, click the 
 
 Open a quest in the compact window or the Chronicle. Short directions stay at the top while you scroll. Each map button has an icon and label so you can tell an entrance from an objective or turn-in.
 
+**Getting there** adds directions for 105 quests, including 102 with map points. On **The Twin Bears** (#92066), mark the gate in Azshara first and the portal inside the tunnel second. On **Deviate Hides** (#1486), the card points to the upper cave for pickup and turn-in, and to the main entrance while hunting. Directions disappear after completion.
+
 **Full quest chain** brings a step from your log into view. Blue marks active quests and green marks those ready to turn in. When several branches are active, click **In log** to visit each one. **Selected step** takes you back to the row for the original quest.
 
 If a quest is locked behind earlier steps, open its card to see which quest to pick up, finish or turn in first. Select a numbered step to open its own directions. Later destinations are labelled separately.

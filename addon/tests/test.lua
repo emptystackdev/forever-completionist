@@ -10192,6 +10192,105 @@ do
         UIParent:SetSize(width,height)
     end
 
+    test("Outdoor directions cover the intended Forever quests in both languages",function()
+        session("plPL",function(login)
+            local a=login()
+            local total,pinned=0,0
+            for id,paths in pairs(a.QuestRoutes) do
+                assert(paths.available and paths.active and not paths.done)
+                assert(not (a.QuestLore[id] and a.QuestLore[id].approach))
+                total=total+1
+                if #paths.active.points>0 then pinned=pinned+1 end
+                for _,route in pairs(paths) do
+                    assert(route.area>0)
+                    for _,lang in ipairs({"plPL","enUS"}) do
+                        local strings=a.LocaleBundles[lang].strings
+                        assert(strings[route.hint] and strings[route.hint]~="")
+                        for _,point in ipairs(route.points) do
+                            local role,name,x,y=unpack(point)
+                            assert(strings["pin."..role] and name~="" and x>0 and x<100 and y>0 and y<100)
+                        end
+                    end
+                end
+            end
+            eq(total,105);eq(pinned,102)
+            assert(not a.QuestRoutes[92070] and not a.QuestRoutes[98823])
+            assert(a.QuestRoutes[96335].ready and not a.QuestRoutes[96334].ready)
+        end)
+    end)
+
+    test("Gate and portal use the surface map, keep the objective and disappear on return",function()
+        local id=92066
+        local old=data[id]
+        data[id]={name="The Twin Bears",zoneOrSort=16554,triggerEnd={"Totem",{[17]={{41,52}}}}}
+        questCardViews(function(a,host)
+            local map,open=a.Adapter.UiMap,a.Compendium.OpenMap
+            local placed
+            a.Adapter.UiMap=function(area) return area==16 and 1447 or map(area) end
+            a.Compendium.OpenMap=function(points) placed=points;return true end
+            local q=a.Adapter.CardQuest(id)
+            q.status,q.active="active",true
+            a.UI.QuestDetails(q,nil,nil,host)
+            local card=host and host.page or a.UI.questCard
+            local function has(key) return card.copyText:find(a.Locale.Text(key),1,true) end
+            assert(has("route.title") and has("route.blackmaw"))
+            for i,role in ipairs({"entrance","portal","objective"}) do
+                local b=card.actions[i]
+                eq(b.pinRole.text,a.Locale.Text("pin."..role))
+                assert(b:IsShown() and b.pinRole:IsShown())
+                b.action()
+                eq(#placed,1)
+                eq(placed[1].x,({38.5,35,41})[i])
+                eq(placed[1].y,({33.3,23.4,52})[i])
+                if i<3 then eq(placed[1].map,1447) end
+            end
+            a.Adapter.UiMap=function(area) if area~=16 then return map(area) end end
+            a.UI.QuestDetails(q,nil,nil,host)
+            assert(has("route.blackmaw") and card.copyText:find("35.0, 23.4",1,true))
+            eq(card.actions[1].pinRole.text,a.Locale.Text("pin.objective"))
+            assert(not card.actions[2]:IsShown())
+            a.Adapter.UiMap,a.Compendium.OpenMap=map,open
+            for _,status in ipairs({"ready","done","blocked","excluded"}) do
+                q.status,q.active=status,status=="ready"
+                a.UI.QuestDetails(q,nil,nil,host)
+                assert(not has("route.title"))
+            end
+            card:Hide()
+        end)
+        data[id]=old
+    end)
+
+    test("Routes distinguish quest givers above the skull, cellar turn-ins and text-only caves",function()
+        questCardViews(function(a,host)
+            local map=a.Adapter.UiMap
+            a.Adapter.UiMap=function(area) return area==16591 and 2548 or map(area) end
+            local function show(id,status,hint)
+                local q={id=id,name="Route",zoneOrSort=17,status=status,active=status~="available"}
+                a.UI.QuestDetails(q,nil,nil,host)
+                local card=host and host.page or a.UI.questCard
+                assert(card.copyText:find(a.Locale.Text("route."..hint),1,true))
+                return card
+            end
+            for _,id in ipairs({1486,1487}) do
+                show(id,"available","wailing_eye")
+                show(id,"active","wailing")
+                show(id,"ready","wailing_eye")
+            end
+            local card=show(94727,"ready","sunnyglade")
+            eq(card.actions[1].pinRole.text,a.Locale.Text("pin.entrance"))
+            show(891,"active","northwatch")
+            for i=1,3 do eq(card.actions[i].pinRole.text,a.Locale.Text("pin.landmark")) end
+            for _,status in ipairs({"active","ready"}) do
+                show(2721,status,"kirith")
+                for _,b in ipairs(card.actions) do
+                    assert(not b:IsShown() or not b.pinRole or not b.pinRole:IsShown())
+                end
+            end
+            a.Adapter.UiMap=map
+            card:Hide()
+        end)
+    end)
+
     test("Short next steps stay above the scroll, long ones wrap inside it and reused cards reset",function()
         local id,oldObjectives=701100,C_QuestLog.GetQuestObjectives
         data[id]={name="A changing objective",zoneOrSort=17}
