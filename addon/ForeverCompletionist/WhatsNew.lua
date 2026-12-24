@@ -72,7 +72,7 @@ end
 function News.Show()
     if InCombatLockdown() then pending = true; return end
     UI.news = UI.news or create()
-    UI.news:Show()
+    UI.ShowDialog(UI.news)
     pending = false
     KronikaAzerothPreferences.lastNews = edition
 end
@@ -88,6 +88,8 @@ function News.Schedule()
             or (UI.completionMode and UI.completionMode:IsShown() and UI.completionMode)
             or (UI.ChronicleVisible() and UI.chronicle)
             or (UI.settingsPanel and UI.settingsPanel:IsShown() and UI.settingsPanel)
+            or (UI.picker and UI.picker:IsShown() and UI.picker)
+            or (UI.textWindow and UI.textWindow:IsShown() and UI.textWindow)
         if blocker then
             if not blocker.newsHook then
                 blocker.newsHook = true

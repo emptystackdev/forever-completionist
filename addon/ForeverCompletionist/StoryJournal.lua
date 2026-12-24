@@ -4,9 +4,14 @@ local Journal = {}
 KH.StoryJournal = Journal
 
 -- Chapters can cover both factions and unrelated branches. Only a turn-in in
--- this chapter counts. A prologue without quests shares its first quest chapter.
+-- this chapter counts. An introduction shares the first quest chapter.
+-- A closing note without links follows the last chapter with a quest.
 local function questChapter(story, index)
     for i = index, #story.chapters do
+        local quests = story.chapters[i].quests
+        if quests and #quests > 0 then return i end
+    end
+    for i = index - 1, 1, -1 do
         local quests = story.chapters[i].quests
         if quests and #quests > 0 then return i end
     end
@@ -67,19 +72,209 @@ local function lower(text)
     return normalized:lower()
 end
 
-function Journal.List(snapshot, scope, query)
-    local result = {}
+-- Regional essays and quest chains have their own shelves. They must never
+-- overwrite a quest's authored context, story key or dungeon navigation.
+local regions = {all = {}, byQuest = {}, byArea = {}}
+local function register(catalog, story)
+    catalog.all[#catalog.all + 1] = story
+    local seen = {}
+    for _, chapter in ipairs(story.chapters) do
+        for _, id in ipairs(chapter.quests or {}) do
+            if not seen[id] then
+                local links = catalog.byQuest[id] or {}
+                catalog.byQuest[id] = links
+                links[#links + 1] = story
+                seen[id] = true
+            end
+        end
+    end
+end
+
+for area, lore in pairs(KH.ZoneLore) do
+    if not lore.noQuestPool then
+        for _, chapter in ipairs(lore.chapters) do
+            if chapter.quests and chapter.quests[1] then
+                local story = {area = area, key = -area, zones = {area}, chapters = lore.chapters, sources = lore.sources}
+                register(regions, story)
+                regions.byArea[area] = story
+                break
+            end
+        end
+    end
+end
+
+-- Split at forks and joins: sibling quests are never presented as successive
+-- chapters. Only real, directed links qualify. Ignore self-links and loops.
+local function chainBuilder(nodes)
+    local chains = {all = {}, byQuest = {}}
+    local function connect(a, b)
+        if not a or not b or a == b or a.links[b.id] then return end
+        a.links[b.id] = true
+        a.out[#a.out + 1] = b
+        b.incoming = b.incoming + 1
+    end
+    local function link(id)
+        local q = nodes[id]
+        if q then
+            connect(q, nodes[q.next])
+            for _, parent in ipairs(q.one or {}) do connect(nodes[parent], q) end
+            for _, parent in ipairs(q.group or {}) do connect(nodes[parent], q) end
+        end
+    end
+    -- Different trainers and factions can offer many IDs for the same
+    -- route. Merge only parallel paths with identical names AND areas, a
+    -- common quest at the same position, and no ID used in two chapters.
+    local variants, titles = {}, {}
+    local function addPath(path)
+        local labels, identity = {}, {}
+        for i, q in ipairs(path) do
+            labels[i] = q.name
+            identity[i] = tostring(q.area) .. ":" .. q.name
+        end
+        local signature = table.concat(identity, "\n")
+        local group = variants[signature] or {}
+        variants[signature] = group
+        local entry
+        for _, other in ipairs(group) do
+            local shared, conflict = false, false
+            for i, q in ipairs(path) do
+                local at = other.positions[q.id]
+                if at == i then shared = true elseif at then conflict = true end
+                -- Every alternative has to link to every adjacent option.
+                -- A shared title must not invent a shortcut between branches.
+                local before, after = other.story.chapters[i - 1], other.story.chapters[i + 1]
+                for _, id in ipairs(before and before.quests or {}) do
+                    if not nodes[id].links[q.id] then conflict = true end
+                end
+                for _, id in ipairs(after and after.quests or {}) do
+                    if not q.links[id] then conflict = true end
+                end
+                if conflict then break end
+            end
+            if shared and not conflict then entry = other; break end
+        end
+        if not entry then
+            local root, first = path[1], path[2]
+            local name = (#root.out > 1 and first or root).name
+            local story = {key = root.id .. ":" .. first.id, chain = true, title = name,
+                search = lower(table.concat(labels, "\n")), chapters = {}, zones = {}, sources = {"journal.source.chain"}}
+            local seen = {}
+            for i, q in ipairs(path) do
+                story.chapters[i] = {title = q.name, quests = {}}
+                if q.area and q.area ~= 0 and not seen[q.area] then
+                    story.zones[#story.zones + 1] = q.area
+                    seen[q.area] = true
+                end
+            end
+            entry = {story = story, positions = {}}
+            group[#group + 1] = entry
+            titles[name] = (titles[name] or 0) + 1
+        end
+        for i, q in ipairs(path) do
+            if not entry.positions[q.id] then
+                entry.positions[q.id] = i
+                table.insert(entry.story.chapters[i].quests, q.id)
+            end
+        end
+    end
+    local function paths(id)
+        local root = nodes[id]
+        if root and (root.incoming ~= 1 or #root.out ~= 1) then
+            for _, first in ipairs(root.out) do
+                local path, q = {root}, first
+                while q.incoming == 1 and #q.out == 1 do
+                    path[#path + 1] = q
+                    q = q.out[1]
+                end
+                if q ~= root then
+                    path[#path + 1] = q
+                    addPath(path)
+                end
+            end
+        end
+    end
+    local function finish()
+        for _, group in pairs(variants) do
+            for _, entry in ipairs(group) do
+                local story = entry.story
+                if titles[story.title] > 1 then
+                    story.title = story.title .. "  ·  #" .. story.chapters[1].quests[1] .. " › #" .. story.chapters[2].quests[1]
+                end
+                register(chains, story)
+            end
+        end
+        return chains
+    end
+    return link, paths, finish
+end
+
+-- Build once per character session, only when this shelf is actually used.
+-- Read small batches outside combat. Never persist text from Questie.
+local chains, loading
+local function indexChains(p)
+    if chains or loading then return end
+    local source = A.JournalIDs()
+    if not source then return end
+    local ids, nodes, cursor = {}, {}, 1
+    for id in pairs(source) do
+        if type(id) == "number" and id > 0 then ids[#ids + 1] = id end
+    end
+    table.sort(ids)
+    local function read(id)
+        local name, area, nextID, one, group = A.JournalQuest(id)
+        if name then
+            nodes[id] = {id = id, name = name, area = area, next = nextID, one = one, group = group,
+                incoming = 0, out = {}, links = {}}
+        end
+    end
+    local link, paths, finish = chainBuilder(nodes)
+    local phase = read
+    loading = true
+    local function step()
+        if not p:IsVisible() or p.shelf ~= "chains" then
+            loading = nil
+            return
+        end
+        if InCombatLockdown() then C_Timer.After(.5, step); return end
+        local batch = phase == read and 64 or 384
+        for i = cursor, math.min(cursor + batch - 1, #ids) do phase(ids[i]) end
+        cursor = cursor + batch
+        if cursor <= #ids then C_Timer.After(.01, step); return end
+        cursor = 1
+        if phase == read then phase = link; C_Timer.After(0, step); return end
+        if phase == link then phase = paths; C_Timer.After(0, step); return end
+        chains, loading = finish(), nil
+        Journal.Render(p)
+    end
+    C_Timer.After(0, step)
+end
+
+local function storyName(story)
+    if story.area then return A.ZoneName(story.area) end
+    if story.chain then return story.title end
+    return (KH.Locale.Content("stories", story.key, story) or story).title
+end
+
+function Journal.List(snapshot, scope, query, shelf)
+    local catalog = KH.QuestStories
+    if shelf == "regions" then catalog = regions end
+    if shelf == "chains" then catalog = chains end
+    if not catalog then return {} end
+    local result, places = {}, {}
     local term = lower((query or ""):match("^%s*(.-)%s*$"))
     local id = tonumber(term:match("^#?(%d+)$"))
-    for _, story in ipairs(id and (KH.QuestStories.byQuest[id] or {}) or KH.QuestStories.all) do
-        local progress = Journal.Progress(story, snapshot)
-        if scope == "all" or (scope == "log" and progress.active)
-            or (scope == "unlocked" and progress.count > 0) then
-            local title = (KH.Locale.Content("stories", story.key, story) or story).title
-            local names = {}
-            for _, zone in ipairs(story.zones) do names[#names + 1] = A.ZoneName(zone) end
-            local locations = table.concat(names, "  ·  ")
-            if id or lower(title):find(term, 1, true) or lower(locations):find(term, 1, true) then
+    for _, story in ipairs(id and (catalog.byQuest[id] or {}) or catalog.all) do
+        local names = {}
+        for _, zone in ipairs(story.zones) do
+            places[zone] = places[zone] or A.ZoneName(zone)
+            names[#names + 1] = places[zone]
+        end
+        local title, locations = storyName(story), table.concat(names, "  ·  ")
+        if id or term == "" or lower(title):find(term, 1, true) or lower(locations):find(term, 1, true)
+            or (story.search and story.search:find(term, 1, true)) then
+            local progress = Journal.Progress(story, snapshot)
+            if scope == "all" or (scope == "log" and progress.active)
+                or (scope == "unlocked" and progress.count > 0) then
                 result[#result + 1] = {story = story, title = title, zones = locations, progress = progress,
                     rank = progress.active and 1 or progress.count > 0 and 2 or 3}
             end
@@ -154,9 +349,12 @@ local function chapterSection(p, row, guide, index, snapshot, copy)
     local links = not prologue and candidates(chapter, snapshot, proof) or {}
     if proof then
         title, body = chapter.title, chapter.text
+        if row.story.chain then
+            body = A.JournalText(proof) or L("journal.proof") .. "  ·  #" .. proof
+        end
         copy[#copy + 1] = L("journal.chapter", index) .. "  ·  " .. title .. "\n" .. body
     elseif prologue then
-        title = L("journal.prologue", step.source)
+        title = L(index < step.source and "journal.prologue" or "journal.epilogue", step.source)
     elseif #links == 0 then
         title = L("journal.noPath")
     else
@@ -164,7 +362,7 @@ local function chapterSection(p, row, guide, index, snapshot, copy)
     end
 
     local hasProof = links[1] and links[1].q.id == proof
-    if proof and not prologue and not hasProof then
+    if proof and not prologue and not hasProof and not row.story.chain then
         body = body .. "\n\n" .. L("journal.proof") .. "  ·  #" .. proof
     end
     local first = proof and (hasProof and 1 or 0) or math.min(2, #links)
@@ -181,7 +379,10 @@ local function chapterSection(p, row, guide, index, snapshot, copy)
 end
 
 local function readStory(p, row, snapshot)
-    local guide = KH.Locale.Guide("stories", row.story.key, row.story)
+    local story, guide = row.story
+    if story.area then guide = KH.Locale.Guide("zones", story.area, KH.ZoneLore[story.area])
+    elseif story.chain then guide = story
+    else guide = KH.Locale.Guide("stories", story.key, story) end
     local sections, copy = {}, {row.title}
     for index in ipairs(guide.chapters) do
         sections[index] = chapterSection(p, row, guide, index, snapshot, copy)
@@ -193,7 +394,8 @@ local function readStory(p, row, snapshot)
             sections[#sections + 1] = {body = table.concat(Journal.Sources(row.story), "\n\n")}
         end
     end
-    local subtitle = L("journal.progress", progress.count, progress.total) .. "  ·  " .. row.zones
+    local subtitle = L("journal.progress", progress.count, progress.total)
+    if not story.area and row.zones ~= "" then subtitle = subtitle .. "  ·  " .. row.zones end
     local card = UI.Cards.Show(row.title, subtitle, sections, nil, nil, nil, nil, nil, {
         host = p.reader, embedded = true, headerProgress = 100 * progress.count / progress.total,
         copyText = progress.count > 0 and table.concat(copy, "\n\n") or "", copyLabel = L("journal.copy"),
@@ -220,7 +422,12 @@ function Journal.Render(p, snapshot)
         p.position = p.reader.page.scroll:GetVerticalScroll()
     end
     p.signature, p.loaded = snapshot.signature, snapshot.loaded
-    local list = Journal.List(snapshot, p.scope, p.query)
+    if p.shelf == "chains" then indexChains(p) end
+    local list = Journal.List(snapshot, p.scope, p.query, p.shelf)
+    for key, tab in pairs(p.shelves) do
+        tab.selected:SetShown(p.shelf == key)
+        tab:SetEnabled(p.shelf ~= key)
+    end
     local pages = math.max(1, math.ceil(#list / perPage))
     p.index = math.min(pages, math.max(1, p.index))
     local selected
@@ -261,9 +468,11 @@ function Journal.Render(p, snapshot)
     p.after:SetEnabled(p.index < pages)
     p.pageText:SetText(#list > 0 and (offset + 1) .. "–" .. math.min(offset + perPage, #list) .. " / " .. #list or "0")
     p.empty:SetShown(not selected)
-    p.reset:SetShown(not selected)
+    p.reset:SetShown(not selected and not (p.shelf == "chains" and not chains))
     p.reader:SetShown(selected ~= nil)
     if selected then readStory(p, selected, snapshot)
+    elseif p.shelf == "chains" and not chains then
+        p.empty:SetText(L(loading and "chain.loading_title" or "loading.questie"))
     else p.empty:SetText(L(p.query ~= "" and "search.no_matches" or "journal.empty")) end
     p.back:SetShown(p.previous ~= nil)
     p.back:SetText("‹  " .. (p.backLabel or L("journal.return")))
@@ -286,11 +495,19 @@ function Journal.Create(frame, text, button, rowIcon, edit)
     end
     local side, width = panel(20, 294), 270
     p.reader = panel(326, 558)
-    text(side, "GameFontNormal", 12, -12, width, 18):SetText(L("journal.title"))
+    p.shelves, p.shelf = {}, "stories"
     local function filter(scope, query)
         p.scope, p.query, p.index = scope, query, 1
         selectStory(p, nil)
         Journal.Render(p)
+    end
+    for i, key in ipairs({"stories", "regions", "chains"}) do
+        local tab = button(side, L("journal.shelf." .. key), 12 + (i - 1) * 90, -8, 90, function()
+            p.shelf = key
+            filter(p.scope, p.query)
+        end, "tab", 13)
+        tab.selected = Skin.Selected(tab)
+        p.shelves[key] = tab
     end
     p.search = edit(side, 12, -44, width, L("journal.search"), function(query) filter(p.scope, query) end)
     p.search:SetTextInsets(24, 26, 0, 0)
@@ -355,6 +572,11 @@ local function open(previous, host, query, story, backLabel)
     local frame = UI.chronicle
     frame.stories = frame.stories or frame.createStories()
     local p = frame.stories
+    p.shelf = story and story.area and "regions" or "stories"
+    local id = query and tonumber(query:match("^%s*#?(%d+)%s*$"))
+    if id and not KH.QuestStories.byQuest[id] then
+        p.shelf = regions.byQuest[id] and "regions" or "chains"
+    end
     p.query, p.scope, p.index = query or "", "all", 1
     p.key, p.position, p.expanded = story and story.key, nil, {}
     p.previous, p.backLabel = nil, backLabel
@@ -368,8 +590,8 @@ local function open(previous, host, query, story, backLabel)
     KH.Chronicle.ShowDashboard(frame)
 end
 
-function UI.OpenStoryJournal(query, previous)
-    open(previous, nil, query, nil, previous and L("chronicle.back_history"))
+function UI.OpenStoryJournal(query, previous, area)
+    open(previous, nil, query, regions.byArea[area], previous and L("chronicle.back_history"))
 end
 
 function UI.OpenStory(story, previous, host, backLabel)

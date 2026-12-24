@@ -1216,12 +1216,35 @@ function UI.RenderChronicle(snapshot)
         UI.overallSummary, snapshot)
 end
 
+-- A scroll child and its rows live several levels above the card backdrop.
+-- Keep a single foreground dialog, including its backdrop, above the entire card.
+local function closeDialogs(except)
+    if UI.picker and UI.picker ~= except then UI.picker:Hide() end
+    if UI.textWindow and UI.textWindow ~= except then UI.textWindow:Hide() end
+    if UI.settingsPanel and UI.settingsPanel ~= except then UI.settingsPanel:Hide() end
+    if UI.news and UI.news ~= except then UI.news:Hide() end
+    if UI.completionMode and UI.completionMode ~= except then UI.completionMode:Hide() end
+end
+
+function UI.ShowDialog(frame)
+    closeDialogs(frame)
+    UI.HideTooltip()
+    frame:EnableMouse(true)
+    frame:SetFrameStrata("FULLSCREEN_DIALOG")
+    -- Books can already be above the world map in FULLSCREEN_DIALOG.
+    local card = UI.questCard
+    if card and card:IsShown() and card:GetFrameStrata() == frame:GetFrameStrata() then
+        frame:SetFrameLevel(card:GetFrameLevel() + 16)
+    end
+    frame:Show()
+end
+
 function UI.OpenChronicle()
     if UI.ChronicleVisible() then return end
     UI.collectionMenu:Hide()
     if not UI.chronicle then UI.chronicle = KH.Chronicle.Create(label, button, rowIcon, edit) end
     if UI.questCard then UI.questCard:Hide() end
-    if UI.picker then UI.picker:Hide() end
+    closeDialogs()
     UI.globalSearch:ClearFocus()
     UI.chronicle:Show()
     KH.Chronicle.ShowDashboard(UI.chronicle)
@@ -1347,13 +1370,12 @@ function UI.OpenZones()
     if not UI.zoneReady or UI.loading then return end
     local list, err = KH.Adapter.ZoneList(UI.overallSummary)
     if not list then UI.Error(err); return end
-    if UI.settingsPanel then UI.settingsPanel:Hide() end
     if not UI.picker then
         local f = Skin.Frame("ForeverCompletionistZonePicker", UIParent)
         Skin.JournalFrame(f, true)
         UI.picker = f
         table.insert(UISpecialFrames, "ForeverCompletionistZonePicker")
-        f:SetSize(380, 540); f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:SetClampedToScreen(true)
+        f:SetSize(380, 540); f:SetPoint("CENTER"); f:SetClampedToScreen(true)
         f.TitleText:SetText(L("zone.choose"))
         local width = f:GetWidth() - 2 * INSET
         f.follow = button(f, L("zone.follow_current"), INSET, -88, width, function()
@@ -1364,6 +1386,7 @@ function UI.OpenZones()
             f.query, f.page = text, 1
             UI.RenderZones()
         end)
+        f:SetScript("OnHide", function() f.search:ClearFocus(); UI.HideTooltip() end)
         f.search:SetTextInsets(24, 8, 0, 0)
         rowIcon(f.search, "search", 14, 6)
         f.searchHint = listLabel(f.search, 24, -4, width - 32, true)
@@ -1410,7 +1433,7 @@ function UI.OpenZones()
     local f = UI.picker
     f.list = list
     f.page = f.page or 1
-    f:Show(); UI.RenderZones()
+    UI.ShowDialog(f); UI.RenderZones()
 end
 
 function UI.RenderZones()
@@ -1452,7 +1475,7 @@ function UI.TextWindow(title, text, issueURL)
         Skin.JournalFrame(f, true)
         UI.textWindow = f
         table.insert(UISpecialFrames, "ForeverCompletionistText")
-        f:SetSize(620, 530); f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:SetClampedToScreen(true)
+        f:SetSize(620, 530); f:SetPoint("CENTER"); f:SetClampedToScreen(true)
         local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
         local box = CreateFrame("EditBox", nil, scroll)
         box:SetMultiLine(true); box:SetFontObject(addonFontObject(GameFontHighlight)); box:SetWidth(510); box:SetAutoFocus(false)
@@ -1466,6 +1489,11 @@ function UI.TextWindow(title, text, issueURL)
         f.issueHint = label(f, "GameFontHighlightSmall", INSET, -84, 548)
         f.issueHint:SetText(L("report.github_hint"))
         f.issueField = edit(f, INSET, -104, 548, L("report.github_url"), function() end)
+        f:SetScript("OnHide", function()
+            box:ClearFocus()
+            f.issueField:ClearFocus()
+            UI.HideTooltip()
+        end)
         f.issueField:SetScript("OnEnter", function(self) UI.ShowTooltip(self, L("report.github_url"), {L("report.github_copy")}) end)
         f.issueField:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
         f.issueField:SetScript("OnTextChanged", function(self, user) if user then self:SetText(self.issueURL) end end)
@@ -1482,9 +1510,8 @@ function UI.TextWindow(title, text, issueURL)
     f.scroll:ClearAllPoints()
     f.scroll:SetPoint("TOPLEFT", INSET, issueURL and -144 or -92)
     f.scroll:SetPoint("BOTTOMRIGHT", -INSET - 24, 90)
-    f:SetFrameStrata(issueURL and "FULLSCREEN_DIALOG" or "DIALOG")
     f.TitleText:SetText(title); f.box:SetText(text); f.box:SetCursorPosition(0); f.scroll:SetVerticalScroll(0)
-    f.box:ClearFocus(); f:Show()
+    f.box:ClearFocus(); UI.ShowDialog(f)
 end
 
 local function copyWindow(title, text, issueURL)
@@ -2345,7 +2372,7 @@ local questStyles = {
 local function prepareCard(title, subtitle, previous, page, quest, previewData, navigation, presentation)
     local host = presentation and presentation.host
     local embedded = presentation and presentation.embedded
-    if UI.settingsPanel then UI.settingsPanel:Hide() end
+    if not embedded then closeDialogs() end
     local f
     if host then
         f = host.page or createQuestCard(host, embedded)
@@ -2362,7 +2389,6 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
     f.refreshLibrary, f.collection, f.refreshChecklist = nil, previewData, nil
     f.refreshReputations, f.refreshRaids, f.refreshBossJournal = nil, nil, nil
     f.refreshGearSet = nil
-    if UI.textWindow then UI.textWindow:Hide() end
     local sidebar = presentation and presentation.sidebar
     local extra = sidebar and CARD_SIDEBAR_WIDTH or 0
     local width = (embedded and host:GetWidth() or CARD_WIDTH) + extra
@@ -2806,12 +2832,11 @@ function UI.ToggleSettings()
         if UI.questCard.afterDismiss then return end
         UI.questCard:Hide()
     end
-    if UI.picker then UI.picker:Hide() end
     UI.globalSearch:ClearFocus()
     f = f or createSettingsPanel()
     UI.settingsPanel = f
     UI.RefreshSettings()
-    f:Show()
+    UI.ShowDialog(f)
 end
 
 function UI.OpenCompletionMode()
@@ -2846,7 +2871,7 @@ function UI.OpenCompletionMode()
         end)
     end
     f.option:SetChecked(KronikaAzerothPreferences.ultraCompletionist == true)
-    f:Show()
+    UI.ShowDialog(f)
 end
 
 function UI.MaybeOpenCompletionMode()
@@ -4525,7 +4550,7 @@ function UI.OpenGuide(summary, previous, host)
     local links
     if not host then
         links = {{label = L("journal.open"), icon = "books",
-            run = function() UI.OpenStoryJournal(nil, back) end}}
+            run = function() UI.OpenStoryJournal(nil, back, zoneID) end}}
     end
     showCard(summary.zoneName, L("guide.zone_subtitle") .. (fallback and " · Polski" or ""), sections,
         previous, nil, nil, nil, links, {host = host, backLabel = backLabel})

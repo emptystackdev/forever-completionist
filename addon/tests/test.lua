@@ -104,12 +104,17 @@ local function widget(kind, name)
     end})
     table.insert(widgets,w);if name then named[name]=w end;return w
 end
-for _,name in ipairs({"SetFrameStrata","SetClampedToScreen","SetMovable","SetUserPlaced","EnableMouse","RegisterForDrag","StopMovingOrSizing","StartMoving",
+for _,name in ipairs({"SetClampedToScreen","SetMovable","SetUserPlaced","RegisterForDrag","StopMovingOrSizing","StartMoving",
     "SetStatusBarTexture","SetStatusBarColor","SetMinMaxValues","SetAllPoints","SetColorTexture","SetAutoFocus","SetMaxLetters","SetHighlightTexture",
     "SetFontObject","SetJustifyH","SetWordWrap","SetMultiLine","SetCursorPosition","HighlightText","SetOwner","AddLine","UpdateScrollChildRect",
     "SetShadowColor","SetShadowOffset","SetJustifyV","SetTextInsets"}) do
     methods[name]=function() end
 end
+function methods:SetFrameStrata(value) self.strata=value end
+function methods:GetFrameStrata() return self.strata or (self.parent and self.parent:GetFrameStrata()) or "MEDIUM" end
+function methods:SetFrameLevel(value) self.frameLevel=value end
+function methods:GetFrameLevel() return self.frameLevel or (self.parent and self.parent:GetFrameLevel()+1) or 0 end
+function methods:EnableMouse(enabled) self.mouseEnabled=enabled end
 function methods:SetScript(name,fn) self.scripts[name]=fn end
 function methods:HookScript(name, callback)
     local original = self.scripts[name]
@@ -10391,6 +10396,208 @@ do
             C_QuestLog.GetInfo,C_QuestLog.GetNumQuestLogEntries=info,count
         end)
         for i=1,30 do data[base+i]=nil end
+    end)
+
+    test("Copy dialog covers a full guide, releases focus and stays above book cards",function()
+        for _,language in ipairs({"plPL","enUS"}) do
+            session(language,function(login)
+                local a=login()
+                local ui=a.UI
+                ui.news:Hide()
+                ui.OpenGuide({zoneID=1638,zoneName="Thunder Bluff",rows={}})
+                local card=ui.questCard
+                card.scroll:SetVerticalScroll(31)
+                card.copy.scripts.OnClick()
+                local copy=ui.textWindow
+                eq(copy:GetFrameStrata(),"FULLSCREEN_DIALOG")
+                assert(copy.mouseEnabled and copy.box.focus and copy:IsShown())
+                eq(copy.box.text,card.copyText)
+                copy.CloseButton.scripts.OnClick()
+                assert(not copy.box.focus and card:IsShown())
+                eq(card.scroll:GetVerticalScroll(),31)
+                ui.OpenBook(a.LibraryData.books[1])
+                eq(card:GetFrameStrata(),"FULLSCREEN_DIALOG")
+                ui.TextWindow("Report","details","https://example.org")
+                assert(copy:GetFrameLevel()>card.scroll:GetFrameLevel())
+                copy.issueField:SetFocus()
+                copy:Hide()
+                assert(not copy.issueField.focus)
+                card.copy.scripts.OnClick()
+                assert(copy:IsShown() and copy:GetFrameLevel()>card.scroll:GetFrameLevel())
+                assert(not copy.issueField:IsShown())
+            end)
+        end
+    end)
+
+    test("Zone picker and copy dialog never interleave with a guide, in either direction",function()
+        session("plPL",function(login)
+            local a=login()
+            local ui=a.UI
+            ui.news:Hide()
+            local area={zoneID=3,zoneName="Badlands",rows={}}
+            ui.OpenGuide(area)
+            local card=ui.questCard
+            ui.OpenZones()
+            local picker=ui.picker
+            eq(picker:GetFrameStrata(),"FULLSCREEN_DIALOG")
+            assert(picker:IsShown() and picker.mouseEnabled)
+            picker.search:SetFocus()
+            picker.CloseButton.scripts.OnClick()
+            assert(not picker.search.focus and card:IsShown())
+            ui.OpenZones()
+            card.copy.scripts.OnClick()
+            assert(not picker:IsShown() and ui.textWindow:IsShown())
+            ui.OpenZones()
+            assert(not ui.textWindow:IsShown() and picker:IsShown())
+            ui.OpenGuide(area)
+            assert(card:IsShown() and not picker:IsShown())
+            card.copy.scripts.OnClick()
+            ui.ToggleSettings()
+            assert(ui.settingsPanel:IsShown() and not ui.textWindow:IsShown())
+            ui.OpenZones()
+            assert(not ui.settingsPanel:IsShown() and picker:IsShown())
+            picker.rows[1].scripts.OnClick(picker.rows[1])
+            assert(not picker:IsShown() and not card:IsShown())
+            ui.OpenZones()
+            a.WhatsNew.Show()
+            assert(not picker:IsShown() and ui.news:IsShown())
+            ui.OpenGuide(area)
+            assert(card:IsShown() and not ui.news:IsShown())
+            ui.OpenCompletionMode()
+            assert(ui.completionMode:IsShown())
+            ui.TextWindow("Report","Report body")
+            assert(ui.textWindow:IsShown() and not ui.completionMode:IsShown())
+        end)
+    end)
+
+    test("Story journal covers every quest-linked zone including the Redridge epilogue",function()
+        for _,language in ipairs({"plPL","enUS"}) do
+            session(language,function(login)
+                local a=login()
+                local j,ui=a.StoryJournal,a.UI
+                ui.news:Hide()
+                local snap=a.Adapter.Snapshot()
+                snap.active,snap.completed={},{}
+                a.Adapter.Snapshot=function() return snap end
+                local zones=j.List(snap,"all","","regions")
+                eq(#zones,51)
+                local total=0
+                for _,row in ipairs(zones) do
+                    local s=row.story
+                    assert(s.area~=41)
+                    eq(row.progress.count,0)
+                    local g,fallback=a.Locale.Guide("zones",s.area,a.ZoneLore[s.area])
+                    assert(not fallback)
+                    eq(#s.chapters,#g.chapters)
+                    for i,chapter in ipairs(s.chapters) do
+                        local source=row.progress.chapters[i].source
+                        local id=s.chapters[source].quests[1]
+                        local ready={active={[id]=true},completed={}}
+                        eq(j.Progress(s,ready).count,0)
+                        ready.completed[id]=true
+                        eq(j.Progress(s,ready).chapters[i].proof,id)
+                        if s.area==44 and i==2 then eq(source,1) end
+                        total=total+1
+                    end
+                end
+                eq(total,105)
+                ui.OpenGuide({zoneID=1638,zoneName="Thunder Bluff",rows={}})
+                ui.questCard.navigation[1].action()
+                local p=ui.chronicle.stories
+                eq(p.shelf,"regions");eq(p.key,-1638)
+                local card=p.reader.page
+                assert(not card.copy:IsShown())
+                snap.completed[1131]=true;snap.signature="zone"
+                j.Render(p,snap)
+                local g=a.Locale.Guide("zones",1638,a.ZoneLore[1638])
+                assert(card.copyText:find(g.chapters[1].text,1,true))
+                assert(card.copyText:find(g.chapters[2].text,1,true))
+                card.copy.scripts.OnClick()
+                snap.signature="background update";j.Render(p,snap)
+                assert(ui.textWindow:IsShown() and ui.textWindow.box.focus)
+                ui.textWindow:Hide()
+                p.back.scripts.OnClick(p.back)
+                assert(ui.questCard:IsShown() and not ui.chronicle:IsShown())
+            end)
+        end
+    end)
+
+    test("Story journal builds character chains lazily, merges variants, separates branches and hides locked text",function()
+        for _,language in ipairs({"plPL","enUS"}) do
+            session(language,function(login)
+                local a=login()
+                local ui,j=a.UI,a.StoryJournal
+                ui.news:Hide()
+                local snap=a.Adapter.Snapshot()
+                snap.active,snap.completed={[70102]=true},{}
+                a.Adapter.Snapshot=function() return snap end
+                local old=qdb.QuestPointers
+                qdb.QuestPointers={}
+                local function add(id,name,prev,nextID)
+                    qdb.QuestPointers[id]=true
+                    data[id]={name=name,zoneOrSort=17,preQuestSingle=prev,nextQuestInChain=nextID,
+                        objectivesText={"Secret objective "..id}}
+                end
+                add(70101,"First",nil,70102)
+                add(70102,"Second",{70101},70103)
+                add(70103,"Left",{70102})
+                add(70104,"Right",{70102})
+                add(70105,"Omitted",{70102});data[70105].requiredRaces=1
+                add(70106,"Loop",nil,70107);add(70107,"Loop",nil,70106)
+                add(70108,"Alone",nil,70108)
+                add(70109,"Find me")
+                add(70110,"Find me")
+                add(70111,"Gather",{70109,70110})
+                add(70112,"Gather",{70109,70110})
+                add(70113,"Isolated")
+                add(70114,"Same title",{70113})
+                add(70115,"Same title",{70113})
+                add(70116,"Ending",{70114})
+                add(70117,"Ending",{70115})
+                local seen=0
+                local read=a.Adapter.JournalQuest
+                a.Adapter.JournalQuest=function(id) seen=seen+1;return read(id) end
+                ui.OpenStoryJournal()
+                local p=ui.chronicle.stories
+                eq(seen,0)
+                p.shelves.chains.scripts.OnClick()
+                p.shelves.regions.scripts.OnClick()
+                drain();eq(seen,0);eq(p.shelf,"regions")
+                p.shelves.chains.scripts.OnClick()
+                drain();eq(seen,17)
+                eq(#j.List(snap,"all","","chains"),6)
+                eq(#j.List(snap,"all","Second","chains"),3)
+                eq(#j.List(snap,"log","","chains"),3)
+                eq(#j.List(snap,"unlocked","","chains"),0)
+                eq(#j.List(snap,"all","#70105","chains"),0)
+                eq(#j.List(snap,"all","#70106","chains"),0)
+                local paths=j.List(snap,"all","#70112","chains")
+                eq(#paths,1)
+                local route=paths[1].story
+                eq(#route.chapters,2)
+                eq(#route.chapters[1].quests,2)
+                eq(#route.chapters[2].quests,2)
+                eq(#j.List(snap,"all","Ending","chains"),2)
+                p.search:SetText("#70112");p.search.scripts.OnTextChanged(p.search,true)
+                local card=p.reader.page
+                assert(not card.copy:IsShown() and card.copyText=="")
+                snap.completed[70110]=true;snap.signature="one";j.Render(p,snap)
+                eq(j.Progress(route,snap).count,1)
+                assert(card.copyText:find("Secret objective 70110",1,true))
+                assert(not card.copyText:find("Secret objective 70112",1,true))
+                snap.completed[70112]=true;snap.signature="two";j.Render(p,snap)
+                eq(j.Progress(route,snap).count,2)
+                assert(card.copyText:find("Secret objective 70112",1,true))
+                p.shelves.stories.scripts.OnClick()
+                ui.OpenStoryJournal("#70112")
+                eq(p.shelf,"chains");eq(p.key,route.key)
+                ui.OpenStoryJournal("#1131")
+                eq(p.shelf,"regions");eq(p.key,-1638)
+                eq(seen,17)
+                qdb.QuestPointers=old
+                for id=70101,70117 do data[id]=nil end
+            end)
+        end
     end)
 
     test("Story journal checks all 82 chapters, including prologues, separately in both languages",function()

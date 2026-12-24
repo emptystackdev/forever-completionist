@@ -490,6 +490,44 @@ function A.QuestTitle(id)
     if type(name) == "string" and name ~= "" then return name end
 end
 
+-- The journal indexes titles and explicit links, never thousands of full
+-- cards. Use the same race/class checks and corrected areas as quest details.
+function A.JournalIDs()
+    if not A.Ready() then return end
+    if type(db.QuestPointers) == "table" and next(db.QuestPointers) then return db.QuestPointers end
+    local zones = A.Index()
+    if not zones then return end
+    local ids = {}
+    for _, quests in pairs(zones) do
+        for id in pairs(quests) do ids[id] = true end
+    end
+    return ids
+end
+
+function A.JournalQuest(id)
+    if unavailableQuests[id] then return end
+    local name = questNameForCharacter(id)
+    if name then
+        return name, questArea(id), query(id, "nextQuestInChain"),
+            query(id, "preQuestSingle"), query(id, "preQuestGroup")
+    end
+end
+
+function A.JournalText(id)
+    local entry = KH.Locale.Content("quests", id, KH.QuestLore[id])
+    if entry and entry.description and entry.description ~= "" then return entry.description end
+    if not db then return end
+    local goal = query(id, "objectivesText")
+    if type(goal) == "table" then
+        local lines = {}
+        for _, line in ipairs(goal) do
+            if type(line) == "string" and line ~= "" then lines[#lines+1] = line end
+        end
+        goal = table.concat(lines, " ")
+    end
+    if type(goal) == "string" and goal ~= "" then return L("journal.objective", goal) end
+end
+
 function A.CardQuest(id, snapshot)
     local name = query(id, "name")
     if type(name) ~= "string" or name == "" then return nil end
