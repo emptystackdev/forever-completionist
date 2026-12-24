@@ -37,8 +37,8 @@ local function create()
     local y = 81
     for _, section in ipairs({
         {"journal","INV_Misc_Book_09"},
-        {"resume","INV_Misc_Map_01"},
-        {"reveal","INV_Scroll_03"},
+        {"chapters","INV_Misc_Map_01"},
+        {"find","INV_Scroll_03"},
     }) do
         local icon = Skin.FramedIcon(frame,25,-y,43)
         icon:SetTexture("Interface\\Icons\\" .. section[2])

@@ -300,7 +300,7 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
         else print(L("command.scale_help")) end
     elseif command == "strefa" or command == "zone" then KH.UI.OpenZones()
     elseif command == "stories" or command == "historie" then
-        KH.UI.OpenStoryJournal(nil, nil, nil, value)
+        KH.UI.OpenStoryJournal(value)
     elseif command == "prep" or command == "wyprawa" then
         KH.UI.OpenPreparation(value:match("^%s*(.-)%s*$"))
     elseif command == "chronicle" or command == "kronika" then KH.UI.OpenChronicle()

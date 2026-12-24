@@ -39,7 +39,7 @@ local palette = {
 
 -- Zero-based cells in the 4 × 4 atlas drawn by addon/build_icons.py.
 local iconCells = {
-    zone = 0, overall = 1, quests = 2, books = 3,
+    zone = 0, overall = 1, quests = 2, books = 3, stories = 3,
     pin = 4, report = 5, ready = 6, available = 7, info = 7,
     active = 8, done = 9, blocked = 10, dungeon = 11, held = 12, companions = 13, mounts = 14, search = 15,
 }

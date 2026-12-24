@@ -1,28 +1,47 @@
 local _, KH = ...
-local UI, A, L = KH.UI, KH.Adapter, KH.Locale.Text
+local UI, A, L, Skin = KH.UI, KH.Adapter, KH.Locale.Text, KH.Skin
 local Journal = {}
 KH.StoryJournal = Journal
 
--- A story can contain parallel faction routes, optional quests and a prologue.
--- A matching quest places the reader in a chapter. It never completes the chapter.
+-- Chapters can cover both factions and unrelated branches. Only a turn-in in
+-- this chapter counts. A prologue without quests shares its first quest chapter.
+local function questChapter(story, index)
+    for i = index, #story.chapters do
+        local quests = story.chapters[i].quests
+        if quests and #quests > 0 then return i end
+    end
+    return index
+end
+
 function Journal.Progress(story, snapshot)
-    local step = {index = 1, activeChapters = {}}
-    local seen = {}
-    for index, chapter in ipairs(story.chapters) do
-        for _, id in ipairs(chapter.quests or {}) do
-            if not seen[id] then
-                seen[id] = true
-                local completed = snapshot.completed[id]
-                local active = not completed and snapshot.active[id]
-                -- A side quest can still be active in an earlier chapter.
-                if active then step.activeChapters[index] = true end
-                if (active or completed) and (index > step.index or not step.active) then
-                    step.index, step.id, step.active = index, id, active or false
-                end
+    local result = {chapters = {}, count = 0, total = #story.chapters}
+    for index in ipairs(story.chapters) do
+        local source = questChapter(story, index)
+        local state = {source = source}
+        for _, id in ipairs(story.chapters[source].quests or {}) do
+            if snapshot.completed[id] == true then
+                state.proof = state.proof or id
+            elseif snapshot.active[id] then
+                state.active = true
+                result.active = true
             end
         end
+        if state.proof then result.count = result.count + 1 end
+        result.chapters[index] = state
     end
-    return step
+    return result
+end
+
+-- The context paragraph on a quest card is another way to read a chapter.
+function Journal.Context(id, snapshot)
+    local original = KH.QuestStories.contextByQuest[id]
+    if not original then return end
+    local story = KH.QuestStories.byQuest[id][1]
+    for i, chapter in ipairs(story.chapters) do
+        if chapter == original and Journal.Progress(story, snapshot).chapters[i].proof then
+            return KH.Locale.Guide("stories", story.key, story).chapters[i]
+        end
+    end
 end
 
 -- Resolve captions when opening the reader so switching languages also updates the bibliography.
@@ -48,34 +67,21 @@ local function lower(text)
     return normalized:lower()
 end
 
-local function containsZone(story, zoneID)
-    for _, area in ipairs(story.zones) do
-        if area == zoneID then return true end
-    end
-    return false
-end
-
-function Journal.List(snapshot, scope, area, query)
+function Journal.List(snapshot, scope, query)
     local result = {}
-    local term = lower(query:match("^%s*(.-)%s*$"))
+    local term = lower((query or ""):match("^%s*(.-)%s*$"))
     local id = tonumber(term:match("^#?(%d+)$"))
-    for _, story in ipairs(KH.QuestStories.all) do
-        local step = Journal.Progress(story, snapshot)
-        if scope == "all" or (scope == "zone" and containsZone(story, area))
-            or (scope == "started" and step.id) then
+    for _, story in ipairs(id and (KH.QuestStories.byQuest[id] or {}) or KH.QuestStories.all) do
+        local progress = Journal.Progress(story, snapshot)
+        if scope == "all" or (scope == "log" and progress.active)
+            or (scope == "unlocked" and progress.count > 0) then
             local title = (KH.Locale.Content("stories", story.key, story) or story).title
             local names = {}
             for _, zone in ipairs(story.zones) do names[#names + 1] = A.ZoneName(zone) end
             local locations = table.concat(names, "  ·  ")
-            local match = not id and (lower(title):find(term, 1, true) or lower(locations):find(term, 1, true))
-            if id then
-                for _, linked in ipairs(KH.QuestStories.byQuest[id] or {}) do
-                    if linked == story then match = true; break end
-                end
-            end
-            if match then
-                result[#result + 1] = {story = story, title = title, zones = locations, step = step,
-                    rank = next(step.activeChapters) and 1 or step.id and 2 or 3}
+            if id or lower(title):find(term, 1, true) or lower(locations):find(term, 1, true) then
+                result[#result + 1] = {story = story, title = title, zones = locations, progress = progress,
+                    rank = progress.active and 1 or progress.count > 0 and 2 or 3}
             end
         end
     end
@@ -87,55 +93,285 @@ function Journal.List(snapshot, scope, area, query)
     return result
 end
 
-local pageSize = 6
+local perPage = 7
+local gold, muted = {.86, .61, .25}, {.49, .43, .34}
+local priority = {ready = 1, active = 2, available = 3, blocked = 4, unknown = 5}
 
-function UI.OpenStoryJournal(previous, host, zoneID, query)
-    if InCombatLockdown() then print(L("journal.combat")); return end
-    if not host and UI.ChronicleVisible() then
-        host = UI.chronicle
-        previous = function() KH.Chronicle.ShowDashboard(host) end
-    end
-    local area = zoneID or A.CurrentZone()
-    local function render(scope, search, page, snapshot)
-        snapshot = snapshot or A.Snapshot()
-        local rows = Journal.List(snapshot, scope, area, search)
-        local pages = math.max(1, math.ceil(#rows / pageSize))
-        page = math.max(1, math.min(page, pages))
-        local function reopen() render(scope, search, page) end
-        local tabs, actions = {}, {}
-        local function tab(key, label, icon)
-            tabs[#tabs + 1] = {label = label, icon = icon, selected = scope == key,
-                run = function() render(key, search, 1, snapshot) end}
-        end
-        tab("all", L("journal.all"), "books")
-        tab("started", L("journal.started"), "active")
-        if area then tab("zone", A.ZoneName(area), "zone") end
-        for i = (page - 1) * pageSize + 1, math.min(#rows, page * pageSize) do
-            local row = rows[i]
-            local step = row.step
-            local caption = L("journal.begin")
-            if step.id then
-                caption = L(step.active and "journal.active" or "journal.resume", step.index, #row.story.chapters)
+-- Only resolve the selected story. Keep both active and ready quests as
+-- directions, never as proof. Questie can lack records or reject a faction.
+local function candidates(chapter, snapshot, proof)
+    local rows, seen = {}, {}
+    for _, id in ipairs(chapter.quests or {}) do
+        if not seen[id] then
+            seen[id] = true
+            local q = A.CardQuest(id, snapshot)
+            if q and (priority[q.status] or snapshot.active[id] or snapshot.completed[id]) then
+                rows[#rows + 1] = {q = q, rank = id == proof and 0 or priority[q.status] or 5, order = #rows}
             end
-            actions[#actions + 1] = {label = row.title,
-                visual = {icon = row.rank == 1 and "active" or step.id and "pin" or "books",
-                    detail = caption .. "  ·  " .. row.zones},
-                run = function() UI.OpenStory(row.story, reopen, host, L("journal.back")) end}
-        end
-        local body
-        if #rows == 0 then
-            body = search ~= "" and L("search.no_matches") or L("journal.empty")
-        end
-        local card = UI.Cards.Show(L("journal.title"), L("journal.count", #rows, #KH.QuestStories.all),
-            {{actions = actions, body = body}}, previous, {
-                index = page, total = pages, change = function(delta) render(scope, search, page + delta, snapshot) end,
-            }, nil, nil, tabs, {host = host, search = {
-                label = L("journal.search"), text = search,
-                change = function(text) render(scope, text, 1, snapshot) end,
-            }})
-        card.refreshQuestStep = function(current)
-            if current.signature ~= snapshot.signature then render(scope, search, page, current) end
         end
     end
-    render(zoneID and KH.QuestStories.byZone[zoneID] and "zone" or "all", query or "", 1)
+    table.sort(rows, function(a, b)
+        if a.rank ~= b.rank then return a.rank < b.rank end
+        return a.order < b.order
+    end)
+    return rows
+end
+
+local function questLink(p, item, proof)
+    local q = item.q
+    local status = proof and "done" or q.status
+    local zone = A.QuestZone(q)
+    local detail = proof and L("journal.proof") or L("status." .. status)
+    return {
+        label = q.name,
+        visual = {icon = status, detail = detail .. (zone and "  ·  " .. zone or "")},
+        run = function()
+            if InCombatLockdown() then print(L("journal.combat")); return end
+            p.position = p.reader.page.scroll:GetVerticalScroll()
+            UI.QuestDetails(A.CardQuest(q.id) or q, function()
+                KH.settings.chronicleView = "stories"
+                KH.Chronicle.ShowDashboard(p.host)
+            end, L("journal.tab"), p.host, L("journal.back"))
+        end,
+    }
+end
+
+local function toggle(p, key, label)
+    return {label = label, visual = {icon = "books", marker = p.expanded[key] and "-" or "+"},
+        run = function()
+            p.position = p.reader.page.scroll:GetVerticalScroll()
+            p.expanded[key] = not p.expanded[key]
+            Journal.Render(p)
+        end}
+end
+
+local function chapterSection(p, row, guide, index, snapshot, copy)
+    local step = row.progress.chapters[index]
+    local proof = step.proof
+    local title, body, actions = nil, nil, {}
+    local prologue = index ~= step.source
+    local chapter = guide.chapters[index]
+    local links = not prologue and candidates(chapter, snapshot, proof) or {}
+    if proof then
+        title, body = chapter.title, chapter.text
+        copy[#copy + 1] = L("journal.chapter", index) .. "  ·  " .. title .. "\n" .. body
+    elseif prologue then
+        title = L("journal.prologue", step.source)
+    elseif #links == 0 then
+        title = L("journal.noPath")
+    else
+        title = L(#links == 1 and "journal.needOne" or "journal.needAny")
+    end
+
+    local hasProof = links[1] and links[1].q.id == proof
+    if proof and not prologue and not hasProof then
+        body = body .. "\n\n" .. L("journal.proof") .. "  ·  #" .. proof
+    end
+    local first = proof and (hasProof and 1 or 0) or math.min(2, #links)
+    for i = 1, first do actions[#actions + 1] = questLink(p, links[i], links[i].q.id == proof) end
+    if #links > first then
+        actions[#actions + 1] = toggle(p, index, L(p.expanded[index] and "journal.less" or "journal.more", #links - first))
+        if p.expanded[index] then
+            for i = first + 1, #links do actions[#actions + 1] = questLink(p, links[i]) end
+        end
+    end
+    return {title = title, body = body, reading = proof ~= nil, actions = actions,
+        visual = {icon = proof and "books" or "blocked", color = proof and gold or muted,
+            kicker = L(proof and "journal.unlocked" or "journal.locked", index)}}
+end
+
+local function readStory(p, row, snapshot)
+    local guide = KH.Locale.Guide("stories", row.story.key, row.story)
+    local sections, copy = {}, {row.title}
+    for index in ipairs(guide.chapters) do
+        sections[index] = chapterSection(p, row, guide, index, snapshot, copy)
+    end
+    local progress = row.progress
+    if progress.count == progress.total then
+        sections[#sections + 1] = {actions = {toggle(p, "sources", L("sources.heading"))}}
+        if p.expanded.sources then
+            sections[#sections + 1] = {body = table.concat(Journal.Sources(row.story), "\n\n")}
+        end
+    end
+    local subtitle = L("journal.progress", progress.count, progress.total) .. "  ·  " .. row.zones
+    local card = UI.Cards.Show(row.title, subtitle, sections, nil, nil, nil, nil, nil, {
+        host = p.reader, embedded = true, headerProgress = 100 * progress.count / progress.total,
+        copyText = progress.count > 0 and table.concat(copy, "\n\n") or "", copyLabel = L("journal.copy"),
+    })
+    card.copy:SetShown(progress.count > 0)
+    if p.position then
+        card.scroll:SetVerticalScroll(math.min(p.position, card.scroll:GetVerticalScrollRange()))
+        p.position = nil
+    end
+end
+
+local function selectStory(p, key)
+    if p.key ~= key then
+        p.key, p.expanded, p.position = key, {}, nil
+    end
+end
+
+function Journal.Render(p, snapshot)
+    if not p or not p:IsVisible() then return end
+    local refresh = snapshot ~= nil
+    snapshot = snapshot or A.Snapshot()
+    if refresh and p.signature == snapshot.signature and p.loaded == snapshot.loaded then return end
+    if refresh and p.reader.page and p.reader:IsShown() then
+        p.position = p.reader.page.scroll:GetVerticalScroll()
+    end
+    p.signature, p.loaded = snapshot.signature, snapshot.loaded
+    local list = Journal.List(snapshot, p.scope, p.query)
+    local pages = math.max(1, math.ceil(#list / perPage))
+    p.index = math.min(pages, math.max(1, p.index))
+    local selected
+    for i, row in ipairs(list) do
+        if row.story.key == p.key then
+            selected, p.index = row, math.ceil(i / perPage)
+            break
+        end
+    end
+    local offset = (p.index - 1) * perPage
+    selected = selected or list[offset + 1]
+    selectStory(p, selected and selected.story.key)
+    if p.search:GetText() ~= p.query then p.search:SetText(p.query) end
+    p.hint:SetShown(p.query == "")
+    p.clear:SetShown(p.query ~= "")
+    for key, tab in pairs(p.tabs) do
+        tab.selected:SetShown(p.scope == key)
+        tab:SetEnabled(p.scope ~= key)
+    end
+    for i, button in ipairs(p.rows) do
+        local row = list[offset + i]
+        button.key = row and row.story.key
+        button:SetShown(row ~= nil)
+        if row then
+            local progress = row.progress
+            local current = row == selected
+            button.band:SetShown(current)
+            button.accent:SetShown(current)
+            button.title:SetText(row.title)
+            local state = progress.active and "journal.inLog" or progress.count == progress.total and "journal.complete"
+                or progress.count > 0 and "journal.partial" or "journal.closed"
+            button.status:SetText(L(state) .. "  ·  " .. L("journal.total", progress.count, progress.total))
+            Skin.SetIcon(button.icon, progress.active and "active" or progress.count == progress.total and "done"
+                or progress.count > 0 and "books" or "blocked", current)
+        end
+    end
+    p.before:SetEnabled(p.index > 1)
+    p.after:SetEnabled(p.index < pages)
+    p.pageText:SetText(#list > 0 and (offset + 1) .. "–" .. math.min(offset + perPage, #list) .. " / " .. #list or "0")
+    p.empty:SetShown(not selected)
+    p.reset:SetShown(not selected)
+    p.reader:SetShown(selected ~= nil)
+    if selected then readStory(p, selected, snapshot)
+    else p.empty:SetText(L(p.query ~= "" and "search.no_matches" or "journal.empty")) end
+    p.back:SetShown(p.previous ~= nil)
+    p.back:SetText("‹  " .. (p.backLabel or L("journal.return")))
+end
+
+function Journal.Create(frame, text, button, rowIcon, edit)
+    local p = CreateFrame("Frame", nil, frame.content)
+    p:SetAllPoints()
+    p.host, p.index, p.query, p.scope = frame, 1, "", "all"
+    p:SetScript("OnHide", function()
+        if not frame:IsShown() then p.previous = nil end
+    end)
+    p.tabs, p.rows, p.expanded = {}, {}, {}
+    local function panel(x, width)
+        local box = CreateFrame("Frame", nil, p)
+        box:SetPoint("TOPLEFT", x, -68)
+        box:SetSize(width, 614)
+        Skin.Page(box)
+        return box
+    end
+    local side, width = panel(20, 294), 270
+    p.reader = panel(326, 558)
+    text(side, "GameFontNormal", 12, -12, width, 18):SetText(L("journal.title"))
+    local function filter(scope, query)
+        p.scope, p.query, p.index = scope, query, 1
+        selectStory(p, nil)
+        Journal.Render(p)
+    end
+    p.search = edit(side, 12, -44, width, L("journal.search"), function(query) filter(p.scope, query) end)
+    p.search:SetTextInsets(24, 26, 0, 0)
+    rowIcon(p.search, "search", 14, 6)
+    p.hint = text(p.search, "GameFontDisableSmall", 24, -4, width - 29, 11)
+    p.hint:SetText(L("journal.search"))
+    p.clear = button(p.search, "×", width - 24, 0, 23, function() filter(p.scope, "") end, "quiet")
+    p.clear:SetHeight(23)
+    p.search:SetScript("OnHide", function(self) self:ClearFocus() end)
+    for i, key in ipairs({"all", "log", "unlocked"}) do
+        local tab = button(side, L("journal.filter." .. key), 12 + (i - 1) * 90, -74, 90, function()
+            filter(key, p.query)
+        end, "tab", 12)
+        tab.selected = Skin.Selected(tab)
+        p.tabs[key] = tab
+    end
+    for i = 1, perPage do
+        local row = button(side, "", 12, -111 - (i - 1) * 64, width, function(self)
+            if self.key then selectStory(p, self.key); Journal.Render(p) end
+        end, "action")
+        row:SetHeight(61)
+        Skin.CardAction(row)
+        row.band = Skin.Band(row, "Parchment-Horizontal", .75, nil, .62)
+        row.accent = row:CreateTexture(nil, "ARTWORK")
+        row.accent:SetPoint("LEFT"); row.accent:SetSize(3, 55)
+        row.accent:SetColorTexture(.89, .64, .29)
+        row.icon = rowIcon(row, "books", 17, 9)
+        row.title = text(row, "GameFontHighlight", 33, -5, width - 39, 12)
+        row.title:SetWordWrap(true)
+        row.title:SetHeight(32)
+        row.title:SetJustifyV("MIDDLE")
+        row.status = text(row, "GameFontDisableSmall", 33, -41, width - 39, 11)
+        p.rows[i] = row
+    end
+    local function page(delta)
+        p.index = p.index + delta
+        selectStory(p, nil)
+        Journal.Render(p)
+    end
+    p.before = button(side, "‹", 12, -570, 44, function() page(-1) end, "primary", 18)
+    p.after = button(side, "›", 238, -570, 44, function() page(1) end, "primary", 18)
+    p.pageText = text(side, "GameFontDisableSmall", 61, -577, 172, 12)
+    p.pageText:SetJustifyH("CENTER")
+    p.empty = text(p, "GameFontHighlight", 355, -289, 500, 15)
+    p.empty:SetJustifyH("CENTER")
+    p.empty:SetWordWrap(true)
+    p.reset = button(p, L("journal.reset"), 489, -351, 232, function() filter("all", "") end, "primary")
+    p.back = button(p.reader, "", 16, -580, 218, function()
+        local previous = p.previous
+        p.previous, p.backLabel = nil, nil
+        if previous then previous() end
+    end, "standard", 12)
+    return p
+end
+
+local function open(previous, host, query, story, backLabel)
+    if InCombatLockdown() then print(L("journal.combat")); return end
+    local standalone = previous and not host
+    local origin = KH.settings.chronicleView
+    KH.settings.chronicleView = "stories"
+    if not UI.ChronicleVisible() then UI.OpenChronicle() end
+    local frame = UI.chronicle
+    frame.stories = frame.stories or frame.createStories()
+    local p = frame.stories
+    p.query, p.scope, p.index = query or "", "all", 1
+    p.key, p.position, p.expanded = story and story.key, nil, {}
+    p.previous, p.backLabel = nil, backLabel
+    if previous then
+        p.previous = function()
+            KH.settings.chronicleView = origin
+            if standalone then frame:Hide() end
+            previous()
+        end
+    end
+    KH.Chronicle.ShowDashboard(frame)
+end
+
+function UI.OpenStoryJournal(query, previous)
+    open(previous, nil, query, nil, previous and L("chronicle.back_history"))
+end
+
+function UI.OpenStory(story, previous, host, backLabel)
+    open(previous, host, nil, story, backLabel)
 end

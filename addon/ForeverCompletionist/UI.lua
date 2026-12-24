@@ -1219,7 +1219,7 @@ end
 function UI.OpenChronicle()
     if UI.ChronicleVisible() then return end
     UI.collectionMenu:Hide()
-    if not UI.chronicle then UI.chronicle = KH.Chronicle.Create(label, button, rowIcon) end
+    if not UI.chronicle then UI.chronicle = KH.Chronicle.Create(label, button, rowIcon, edit) end
     if UI.questCard then UI.questCard:Hide() end
     if UI.picker then UI.picker:Hide() end
     UI.globalSearch:ClearFocus()
@@ -3298,7 +3298,8 @@ function UI.QuestDetails(q, previous, context, host, backLabel)
     local polish = KH.Locale.Current() == "plPL"
     local translation = polish and KH.Compendium.PolishQuest(q.id, playerName())
     local note = polish and KH.QuestNotes[q.id]
-    local chapter = polish and KH.QuestStories.contextByQuest[q.id]
+    local chapter = not entry and KH.QuestStories.contextByQuest[q.id]
+        and KH.StoryJournal.Context(q.id, adapter.Snapshot())
     local goal = entry and entry.tip or translation and translation.summary
     if lore and lore.placement and (q.status == "ready" or q.status == "done") then goal = nil end
     local sections = {}
@@ -3439,7 +3440,10 @@ function UI.QuestDetails(q, previous, context, host, backLabel)
         navigation[#navigation + 1] = {label = L("chain.full"), run = function() UI.OpenChain(q.id, back, host) end}
     end
     for _, story in ipairs(KH.QuestStories.byQuest[q.id] or {}) do
-        navigation[#navigation + 1] = {label = L("lore.story_prefix") .. storyTitle(story), run = function() UI.OpenStory(story, back, host, L("chronicle.back_quest")) end}
+        if not (host and host.stories and KH.settings.chronicleView == "stories" and host.stories.key == story.key) then
+            navigation[#navigation + 1] = {label = L("lore.story_prefix") .. storyTitle(story),
+                run = function() UI.OpenStory(story, back, host, L("chronicle.back_quest")) end}
+        end
     end
     addSection(sections, L("chain.navigation"), nil, navigation)
     if not unlock then
@@ -3652,24 +3656,23 @@ function UI.OpenCompletion(summary, view, page, previous)
     })
 end
 
-local function chapterQuests(chapter, snapshot, reopen, host, anchor)
-    local actions, featured = {}
+local function chapterQuests(chapter, snapshot, reopen, host)
+    local actions = {}
     local adapter = KH.Adapter
     for _, id in ipairs(chapter.quests or {}) do
         local q = adapter.CardQuest(id, snapshot)
         if q then
             local action = questAction(q, reopen, nil, nil, nil, host, host and L("chronicle.back_chapter"))
-            if host or anchor then
+            if host then
                 local detail, status = questStatus(q)
                 local zone = adapter.QuestZone(q)
                 action.label = q.name
-                action.visual = {icon = status, detail = zone and (detail .. "  ·  " .. zone) or detail,
-                    color = anchor == id and (questStyles[status] or questStyles.available).color or nil}
+                action.visual = {icon = status, detail = zone and (detail .. "  ·  " .. zone) or detail}
             end
-            if anchor == id then featured = action else actions[#actions + 1] = action end
+            actions[#actions + 1] = action
         end
     end
-    return actions, featured
+    return actions
 end
 
 local function addChapters(sections, chapters, reopen)
@@ -3681,53 +3684,26 @@ end
 
 local function openReader(guide, host, options)
     local chapters = guide.chapters
-    local story = options.story
-    local sources = story and KH.StoryJournal.Sources(story) or guide.sources or {}
+    local sources = guide.sources or {}
     local copy = {options.title}
-    if not story then
-        for _, chapter in ipairs(chapters) do
-            copy[#copy + 1] = chapter.title .. "\n" .. chapter.text
-        end
-        if #sources > 0 then copy[#copy + 1] = L("sources.heading") .. "\n" .. table.concat(sources, "\n") end
+    for _, chapter in ipairs(chapters) do
+        copy[#copy + 1] = chapter.title .. "\n" .. chapter.text
     end
-    local function render(selection, expanded, showingSources, snapshot)
-        snapshot = snapshot or KH.Adapter.Snapshot()
-        local step = story and KH.StoryJournal.Progress(story, snapshot)
-        -- A nil selection follows the character. Browsing is local to this reader.
-        local index = selection or (step and step.index) or 1
+    if #sources > 0 then copy[#copy + 1] = L("sources.heading") .. "\n" .. table.concat(sources, "\n") end
+    local copyText = table.concat(copy, "\n\n")
+    local function render(index, expanded, showingSources)
         local chapter = chapters[index]
-        local function reopen() render(selection, expanded) end
+        local function reopen() render(index, expanded) end
         local entries = {}
         for number, item in ipairs(chapters) do
             local current = not showingSources and number == index
-            local hidden = step and number > step.index and not current
-            local label = hidden and L("journal.reveal", number) or item.title
-            local anchor = step and number == step.index
-            local icon = step and step.activeChapters[number] and "active" or anchor and "pin" or "books"
-            entries[#entries + 1] = {label = label, icon = icon, selected = current,
-                run = not current and function()
-                    if anchor then render(nil, false) else render(number, false) end
-                end or nil}
-        end
-        if step and selection then
-            entries[#entries + 1] = {label = L("journal.resume", step.index, #chapters), icon = "pin",
-                run = function() render(nil, false) end}
-        end
-        if options.zoneID then
-            entries[#entries + 1] = {label = L("journal.title"), icon = "books",
-                run = function() UI.OpenStoryJournal(reopen, host, options.zoneID) end}
-        end
-        if options.related and #options.related > 0 then
-            entries[#entries + 1] = {label = L("lore.stories")}
-            for _, related in ipairs(options.related) do
-                entries[#entries + 1] = {label = storyTitle(related), icon = "quests",
-                    run = function() UI.OpenStory(related, reopen, host, L("chronicle.back_history")) end}
-            end
+            entries[#entries + 1] = {label = item.title, icon = "books", selected = current,
+                run = not current and function() render(number, false) end or nil}
         end
         local sidebar = {title = L("chronicle.chapters"), entries = entries, reading = true}
         if #sources > 0 and not showingSources then
             sidebar.footer = {label = L("sources.heading"), icon = "books",
-                run = function() render(selection, expanded, true) end}
+                run = function() render(index, expanded, true) end}
         end
 
         local sections, previous, backLabel = {}, options.previous, options.backLabel
@@ -3736,51 +3712,25 @@ local function openReader(guide, host, options)
             previous, backLabel = reopen, L("chronicle.back_chapter")
         else
             sections[1] = {title = chapter.title, body = chapter.text, reading = true}
-            local anchor = step and index == step.index and step.id
-            local quests, featured = chapterQuests(chapter, snapshot, reopen, host, anchor)
-            local actions = {}
-            if featured then actions[1] = featured end
+            local quests = chapterQuests(chapter, KH.Adapter.Snapshot(), reopen, host)
             if #quests > 0 then
-                local label = expanded and "chronicle.hide_chapter_quests" or "chronicle.show_chapter_quests"
-                if featured then label = expanded and "journal.otherHide" or "journal.otherShow" end
-                actions[#actions + 1] = {
-                    label = L(label, #quests),
+                local actions = {{
+                    label = L(expanded and "chronicle.hide_chapter_quests" or "chronicle.show_chapter_quests", #quests),
                     visual = {icon = "quests", marker = expanded and "-" or "+"},
-                    run = function() render(selection, not expanded) end,
-                }
+                    run = function() render(index, not expanded) end,
+                }}
                 if expanded then
                     for _, quest in ipairs(quests) do actions[#actions + 1] = quest end
                 end
+                addSection(sections, nil, nil, actions)
             end
-            addSection(sections, nil, nil, actions)
         end
-        local subtitle, copyText, copyLabel = options.subtitle, table.concat(copy, "\n\n"), L("chronicle.copy_story")
-        if step then
-            subtitle = L(index > step.index and "journal.preview" or "journal.chapter", index, #chapters)
-            if step.id and index == step.index then
-                local name = KH.Adapter.QuestTitle(step.id) or ("#" .. step.id)
-                subtitle = subtitle .. "  ·  " .. L(step.active and "journal.log" or "journal.confirmed", name)
-            end
-            copyText = options.title .. "\n\n" .. sections[1].title .. "\n" .. sections[1].body
-            copyLabel = L(showingSources and "copy.button" or "journal.copy")
-        end
-        local card = showCard(options.title, subtitle, sections, previous, nil, nil, nil, nil, {
+        showCard(options.title, options.subtitle, sections, previous, nil, nil, nil, nil, {
             host = host, backLabel = backLabel, path = options.path, plainTitle = true, sidebar = sidebar,
-            copyText = copyText, copyLabel = copyLabel,
+            copyText = copyText, copyLabel = L("chronicle.copy_story"),
         })
-        if step then
-            card.refreshQuestStep = function(current)
-                if snapshot.signature ~= current.signature then render(selection, expanded, showingSources, current) end
-            end
-        end
     end
-    render(nil, false)
-end
-
-function UI.OpenStory(story, previous, host, backLabel)
-    local translated = KH.Locale.Guide("stories", story.key, story)
-    openReader(translated, host, {title = translated.title, path = L("journal.title"), previous = previous,
-        story = story, backLabel = backLabel})
+    render(1, false)
 end
 
 local function dungeonQuestAction(q, previous, detail, row, host)
@@ -4547,12 +4497,11 @@ function UI.OpenGuide(summary, previous, host)
         UI.OpenDungeonPlan(summary, previous, {phase = phase, wing = wing, host = host})
         return
     end
-    local related = KH.QuestStories.byZone[zoneID] or {}
     local lore, fallback = KH.Locale.Guide("zones", zoneID, KH.ZoneLore[zoneID])
     local backLabel = L("chronicle.back_overview")
     if lore and host and #lore.chapters > 0 then
         openReader(lore, host, {title = summary.zoneName, path = L("guide.zone_story_button"),
-            subtitle = fallback and "Polski" or "", zoneID = zoneID, related = related, previous = previous, backLabel = backLabel})
+            subtitle = fallback and "Polski" or "", previous = previous, backLabel = backLabel})
         return
     end
 
@@ -4562,12 +4511,7 @@ function UI.OpenGuide(summary, previous, host)
         else UI.OpenGuide(adapter.Scan(zoneID) or summary) end
     end
     if lore then
-        local stories = {}
-        for _, story in ipairs(related) do
-            stories[#stories + 1] = {label = storyTitle(story), run = function() UI.OpenStory(story, back) end}
-        end
         addChapters(sections, lore.chapters, back)
-        addSection(sections, L("lore.stories"), nil, stories)
         addSection(sections, L("sources.heading"), lore.sources)
     else
         local actions = {}
@@ -4578,10 +4522,13 @@ function UI.OpenGuide(summary, previous, host)
         end
         addSection(sections, L("guide.category_quests"), #actions == 0 and L("guide.no_quests") or nil, actions)
     end
-    local journal = {label = L("journal.title"), icon = "books",
-        run = function() UI.OpenStoryJournal(back, host, zoneID) end}
+    local links
+    if not host then
+        links = {{label = L("journal.open"), icon = "books",
+            run = function() UI.OpenStoryJournal(nil, back) end}}
+    end
     showCard(summary.zoneName, L("guide.zone_subtitle") .. (fallback and " · Polski" or ""), sections,
-        previous, nil, nil, nil, {journal}, {host = host, backLabel = backLabel})
+        previous, nil, nil, nil, links, {host = host, backLabel = backLabel})
 end
 
 local function bookLocation(spot)

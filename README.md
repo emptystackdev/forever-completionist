@@ -26,7 +26,7 @@ Returning players see **What’s new** once per account after this update. Reope
 
 - **Finish a zone.** Use `/fc here` to see quests that count toward 100%, undiscovered places and rare kills. Each has its own checklist.
 - **Before you go.** Type `/fc prep` and search for any world zone, or go straight to a destination with `/fc prep westfall`. Find quests that start elsewhere, check their pickup points and open the first unfinished step of a chain.
-- **Follow a story.** Try `/fc stories feralas` and follow the silithids into Tanaris and Un’Goro. The journal finds your chapter from active and turned-in quests. Reveal later chapters when you want to read ahead.
+- **Unlock a story.** Open **Chronicle → Stories** or try `/fc stories feralas`. Follow the silithids into Tanaris and Un’Goro. Turn in one linked quest per chapter to unlock it on this character. Earlier turn-ins count.
 - **Complete a collection.** Find missing pets, mounts, books, toys and tabards. Open their cards to check sources and map locations where available.
 - **Prepare for a run.** Check dungeon quests, keys, raid access and supplies for your spec before leaving town.
 - **Choose an alt.** Try `/fc alts` to see who is closest to finishing another zone. Open `/fc stats` to revisit quest turn-ins, XP and money.

@@ -4,15 +4,15 @@
 
 ### English
 
-- **Story journal.** Follow 34 stories in 82 chapters, now all available in English and Polish. Try `/fc stories feralas` to follow the silithids across Feralas, Tanaris and Un’Goro. You can also open the journal from **Zone → Guide** or **Zone story** in the Chronicle.
-- **Find your place.** Search by title, zone or quest ID and filter by started stories or a zone. Stories with a quest in your log come first. Open one to resume at the furthest chapter with an active or turned-in quest. Click the highlighted quest for directions and return to the same chapter.
-- **Read ahead on your terms.** Reveal a later chapter individually. Copying a chapter includes only its title and text with the story name. Browsing ahead leaves your character’s progress and quest totals unchanged.
+- **Stories has its own tab in the Chronicle.** Pick a story on the left and read its chapters in order on the right. Zone story still covers the place itself. Open the full library with `/fc stories`, or search by title, zone or quest ID.
+- **Unlock chapters by turning in quests.** Each chapter requires one of its linked quests on this character. Earlier turn-ins count. Accepting a quest, finishing its objectives or completing another chapter leaves the text locked. A prologue without quests opens with its first quest chapter.
+- **See what to do next.** Locked chapters show quest options. Click one for directions and return to the same story. A counter shows how many chapters you have unlocked. Only unlocked text can be copied. All 34 stories and 82 chapters are available in English and Polish.
 
 ### Polski
 
-- **Dziennik opowieści.** 34 historie i 82 rozdziały są teraz dostępne po polsku i angielsku. Wpisz `/fc historie feralas` i rusz tropem silithidów przez Feralas, Tanaris i Un’Goro. Dziennik otworzysz też przez **Strefa → Przewodnik** oraz **Historię krainy** w Kronice.
-- **Wróć do wątku.** Szukaj po tytule, strefie lub ID zadania. Możesz ograniczyć listę do rozpoczętych opowieści lub wybranej strefy. Na górze zobaczysz historie z aktywnym zadaniem. Dziennik otworzy najdalszy rozdział, z którego masz aktywne lub oddane zadanie. Kliknij wyróżnione zadanie, żeby sprawdzić trasę i wrócić do lektury.
-- **Czytaj w swoim tempie.** Odsłaniaj kolejne rozdziały pojedynczo. Kopiujesz tylko wybrany rozdział z nazwą historii. Podgląd nie zmienia miejsca wznowienia ani liczników zadań.
+- **Opowieści mają własną zakładkę w Kronice.** Po lewej wybierasz wątek, po prawej czytasz rozdziały po kolei. Historia krainy nadal opisuje samo miejsce. Wpisz `/fc historie`, żeby przejrzeć całą bibliotekę lub szukać po tytule, strefie i ID zadania.
+- **Oddawaj zadania, żeby odkrywać rozdziały.** Wystarczy jedno z zadań powiązanych z danym rozdziałem. Liczą się też wcześniejsze oddania tej postaci. Przyjęcie zadania, wykonanie celów i ukończenie innego rozdziału nie odkrywają tekstu. Wstęp bez własnych zadań otwiera się razem z pierwszym rozdziałem, który ma zadania.
+- **Sprawdź, co zrobić dalej.** Pod zamkniętym rozdziałem znajdziesz zadania. Kliknij jedno z nich, sprawdź drogę i wróć do tej samej historii. Licznik pokazuje liczbę odkrytych rozdziałów. Skopiować można tylko odsłonięty tekst. Wszystkie 34 opowieści i 82 rozdziały są dostępne po polsku i angielsku.
 
 ## 0.38.0
 

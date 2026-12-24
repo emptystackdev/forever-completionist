@@ -186,6 +186,7 @@ local views = {
     {"characters", "characters.tab", "chronicle.nav.characters"},
     {"statistics", "stats.tab", "chronicle.nav.statistics"},
     {"achievements", "aw.title", "chronicle.nav.achievements"},
+    {"stories", "journal.tab", "chronicle.nav.stories"},
 }
 
 function Chronicle.HasNewStatistics()
@@ -197,7 +198,7 @@ function Chronicle.HasNewAchievements()
 end
 
 local function createViewTabs(frame, text, button, rowIcon)
-    local gap = 8
+    local gap = 6
     local width = (WIDTH - 40 - gap * (#views - 1)) / #views
     frame.viewTabs = {}
     for i, spec in ipairs(views) do
@@ -205,14 +206,17 @@ local function createViewTabs(frame, text, button, rowIcon)
         local tab = button(frame, L(spec[2]), 20 + (i - 1) * (width + gap), -NAV_TOP, width, function()
             KH.settings.chronicleView = key
             Chronicle.ShowDashboard(frame)
-        end, "section", 13)
+        end, "section", 12)
         tab:SetHeight(NAV_HEIGHT)
-        tab.icon = rowIcon(tab, key, 24, 9)
+        tab.icon = rowIcon(tab, key, 20, 7)
         tab.caption:ClearAllPoints()
-        tab.caption:SetPoint("TOPLEFT", 39, -4)
-        tab.caption:SetSize(width - 45, 17)
+        tab.caption:SetPoint("TOPLEFT", 32, -4)
+        tab.caption:SetSize(width - 36, 17)
+        if tab.caption:GetUnboundedStringWidth() > width - 36 then
+            tab.caption:SetFont(Skin.FontPath(), 11, "")
+        end
         tab.caption:SetJustifyH("LEFT")
-        tab.hint = text(tab, "GameFontDisableSmall", 39, -23, width - 45, 10)
+        tab.hint = text(tab, "GameFontDisableSmall", 32, -23, width - 36, 10)
         tab.hint:SetText(L(spec[3]))
         tab.band = Skin.Band(tab, "Parchment-Horizontal", .65, nil, .50)
         tab.selected = Skin.Selected(tab)
@@ -221,7 +225,7 @@ local function createViewTabs(frame, text, button, rowIcon)
     end
     for _, key in ipairs({"statistics", "achievements"}) do
         local tab = frame.viewTabs[key]
-        tab.badge = text(tab, "GameFontNormal", width - 55, -23, 48, 9)
+        tab.badge = text(tab, "GameFontNormal", width - 41, -23, 36, 9)
         tab.badge:SetJustifyH("RIGHT")
         tab.badge:SetText(L("chronicle.nav.new"))
     end
@@ -250,19 +254,26 @@ function Chronicle.ShowDashboard(frame)
     local characters = KH.settings.chronicleView == "characters"
     local statistics = KH.settings.chronicleView == "statistics"
     local achievements = KH.settings.chronicleView == "achievements"
+    local stories = KH.settings.chronicleView == "stories"
+    if stories and not frame.stories then frame.stories = frame.createStories() end
+    if frame.stories then
+        frame.stories:SetShown(stories)
+        if not stories then frame.stories.previous = nil end
+    end
     Skin.HeaderHeight(frame, 54)
     frame.TitleText:Hide()
     frame.dashboardHeader:Show()
-    frame.progressHeader:SetShown(not characters and not statistics and not achievements)
+    frame.progressHeader:SetShown(not characters and not statistics and not achievements and not stories)
     frame.dashboard:SetShown(character)
-    frame.album:SetShown(not character and not characters and not statistics and not achievements)
+    frame.album:SetShown(not character and not characters and not statistics and not achievements and not stories)
     if achievements and not frame.achievements then frame.achievements = frame.createAchievements() end
     if frame.achievements then frame.achievements:SetShown(achievements) end
     if statistics and not frame.statistics then frame.statistics = frame.createStatistics() end
     if frame.statistics then frame.statistics:SetShown(statistics) end
     if characters and not frame.roster then frame.roster = frame.createRoster() end
     if frame.roster then frame.roster:SetShown(characters) end
-    if statistics then
+    if stories then KH.StoryJournal.Render(frame.stories)
+    elseif statistics then
         KH.StatisticsPanel.Render(frame.statistics)
         if frame.statistics:IsVisible() and Chronicle.HasNewStatistics() then
             KronikaAzerothPreferences.seenStatistics = true
@@ -283,6 +294,7 @@ function Chronicle.ShowPage(frame, previous, backLabel, breadcrumb)
     if frame.roster then frame.roster:Hide() end
     if frame.statistics then frame.statistics:Hide() end
     if frame.achievements then frame.achievements:Hide() end
+    if frame.stories then frame.stories:Hide() end
     frame.dashboardHeader:Hide()
     selectViewTab(frame, true)
     frame.TitleText:Show()
@@ -294,7 +306,7 @@ function Chronicle.ShowPage(frame, previous, backLabel, breadcrumb)
     frame.pageTrail:Show()
 end
 
-function Chronicle.Create(label, button, rowIcon)
+function Chronicle.Create(label, button, rowIcon, edit)
     local function text(parent, kind, x, y, width, size)
         local region = label(parent, kind, x, y, width)
         region:SetFont(Skin.FontPath(), size, "")
@@ -464,6 +476,7 @@ function Chronicle.Create(label, button, rowIcon)
     frame.createRoster = function() return KH.Characters.Create(frame, text, button) end
     frame.createStatistics = function() return KH.StatisticsPanel.Create(frame, text, button) end
     frame.createAchievements = function() return KH.AchievementPanel.Create(frame, text, button) end
+    frame.createStories = function() return KH.StoryJournal.Create(frame, text, button, rowIcon, edit) end
     createViewTabs(frame, text, button, rowIcon)
     frame:Hide()
     return frame
@@ -615,6 +628,7 @@ function Chronicle.Refresh(frame, player, zoneID, zoneName, zone, overall, snaps
     frame.links:SetHeight(recommendRaid and 84 or 33)
     frame.raidQuest:SetText(recommendRaid and quest.name or "")
     frame.album.summary, frame.album.snapshot = overall, snapshot
+    if snapshot then KH.StoryJournal.Render(frame.stories, snapshot) end
     KH.StatisticsPanel.Render(frame.statistics)
     KH.AchievementAlbum.Render(frame)
     KH.Characters.Render(frame.roster)
