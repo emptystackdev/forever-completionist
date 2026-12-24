@@ -1,5 +1,27 @@
 # Forever Completionist
 
+## 0.39.0
+
+### English
+
+- **Follow a story across zones.** Open **Chronicle → Stories** or type `/fc stories`. The library includes **34 stories with 82 chapters** in English and Polish. Try `/fc stories feralas` to follow the silithids from Feralas to Tanaris and Un’Goro.
+- **Unlock chapters as you turn in quests.** Turn in any one of a chapter’s listed quests on this character. Earlier turn-ins count. Accepting a quest or completing its objectives alone won’t unlock a chapter. An introduction or ending without quests opens with the first or last linked chapter.
+- **Pick up where you left off.** Search by title, zone or quest ID. **In log** finds stories with active quests. **Unlocked** shows those with at least one chapter to read. The counter tracks chapters, and **Copy unlocked text** includes only the ones you’ve earned.
+- **Explore 51 zones.** The **Zones** list brings **105 chapters** from the regional guides into the journal. Jump from a zone guide to its entry or try `/fc stories #1131` for Thunder Bluff. The guides remain available for background reading.
+- **Trace quest chains.** The first time you open **Chains**, the addon uses Questie data for your character’s race and class to build a searchable list. Paths split at forks and joins. After a turn-in you can read the description, see the quest objective if available, or check which quest you turned in.
+- **Check a quest without losing your place.** Select a quest to see its chapter, status and next step beside the story list. **On the map** groups pickup and turn-in when both pins are available. **Back to stories** restores your reading position.
+- Fixed overlapping text, buttons and backgrounds when copying a guide, opening the zone picker or switching between windows.
+
+### Polski
+
+- **Śledź opowieść przez kilka krain.** Otwórz **Kronikę → Opowieści** lub wpisz `/fc historie`. W bibliotece znajdziesz **34 wątki i 82 rozdziały** po polsku i angielsku. Wpisz `/fc historie feralas`, żeby ruszyć śladem silithidów z Feralas przez Tanaris aż do Un’Goro.
+- **Odkrywaj rozdziały, oddając zadania.** Wystarczy oddać na tej postaci jedno z zadań przypisanych do rozdziału. Liczą się też zadania oddane wcześniej. Samo przyjęcie zadania lub wykonanie wszystkich celów nie odsłania tekstu. Wstęp i zakończenie bez własnych zadań otwierają się odpowiednio z pierwszym i ostatnim rozdziałem powiązanym z zadaniem.
+- **Wróć do rozpoczętych wątków.** Szukaj po tytule, krainie lub ID zadania. Filtr **W toku** pokazuje wątki z zadaniami w dzienniku, a **Odkryte** te z przynajmniej jednym odsłoniętym rozdziałem. Licznik pokazuje, ile rozdziałów udało Ci się odkryć. Skopiujesz tylko odkryty tekst.
+- **Poznaj historie 51 krain.** Na liście **Krainy** znajdziesz **105 rozdziałów** z przewodników. Z przewodnika przejdziesz do odpowiedniej krainy w Opowieściach. Wpisz `/fc historie #1131`, żeby otworzyć Thunder Bluff. Same przewodniki nadal możesz swobodnie czytać.
+- **Prześledź łańcuchy zadań.** Przy pierwszym otwarciu listy **Łańcuchy** addon pobiera z Questie powiązania dla rasy i klasy Twojej postaci. Dzieli łańcuch na odcinki tam, gdzie ścieżki się rozchodzą lub łączą. Po oddaniu zadania zobaczysz opis, dostępny cel z Questie albo sam wpis o oddaniu.
+- **Sprawdź zadanie w trakcie czytania.** Obok listy opowieści zobaczysz rozdział, status zadania i następny krok. Gdy oba miejsca mają znaczniki, sekcja **Na mapie** pokazuje razem początek i miejsce oddania. Przycisk **Wróć do opowieści** przywraca miejsce w tekście.
+- Poprawiono nakładające się teksty, przyciski i tła podczas kopiowania przewodnika, wybierania strefy i przełączania okien.
+
 ## 0.38.0
 
 ### English

@@ -2,7 +2,7 @@
 
 Brakuje Ci jednego questa do 100% strefy? Otwórz Kronikę, znajdź brakujące zadanie i sprawdź, gdzie je zacząć. Porównuj postępy swoich postaci, uzupełniaj kolekcje i zdobywaj osiągnięcia.
 
-Wersja 0.38.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja 0.39.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
 
 **Jak dotrzeć** podpowiada drogę w 105 zadaniach. W 102 z nich możesz zaznaczyć nowe punkty na mapie. W **The Twin Bears** (#92066) wybierz najpierw bramę w Azsharze, potem portal w tunelu. W **Deviate Hides** (#1486) karta wskaże górną grotę przy odbiorze i oddaniu zadania, a główne wejście podczas polowania. Po oddaniu zadania wskazówki znikną.
 
@@ -145,6 +145,14 @@ Select **What’s left? → Zone quests** to see the quests still needed in the 
 
 Use **`/fc here`** for the selected zone’s checklist and **`/fc explore`** to find missing places. Click a collection name to switch collections. Your character remembers the last one opened. Use **`/fc preview`** outside combat to test completion alerts. The alert and sound switches are in Settings.
 
+Open **Chronicle → Stories** or type `/fc stories`. Choose a story from the list on the left to see its chapters on the right. Search by title, zone or quest ID, for example `/fc stories #2862`. **In log** finds stories with active quests. **Unlocked** shows stories with at least one unlocked chapter. The **Stories** list has 34 authored stories with 82 chapters.
+
+**Zones** brings 105 chapters from 51 regional guides into the journal. Open a zone guide and choose **Open Stories in the Chronicle** or try `/fc stories #1131` for Thunder Bluff. The standalone guides remain available for background reading. Deadwind Pass has no linked quests and stays in the guides.
+
+**Chains** builds a separate list from Questie when you first open it. Your race, class and installed quest data affect the list. Search by any quest title, ID or zone. Paths split at forks and joins. Matching variants can share a step. Each turn-in reveals the available description, a labeled Questie objective or just the recorded quest if neither text is available. The addon keeps this index in memory for the session.
+
+Turn in one of the quests linked to a chapter to read it. Earlier turn-ins count on the current character. Chapters can span different factions and optional branches, so each unlocks independently. A prologue without quests opens with its first quest chapter. Select a quest for directions, then return to the same story. Copy includes only unlocked chapters.
+
 Select **Before you go** in the zone picker or type **`/fc prep`**. Search all world zones by name or area ID, or use a shortcut such as **`/fc prep western plaguelands`**. The plan uses known pickups, objectives, item drops and turn-ins to find quests that begin outside your destination. When a chain has a clear order, click the row to open the first unfinished step. You can also select that step on the quest card. Switching destinations keeps your pinned zone and leaves zone progress unchanged.
 
 Results depend on Questie’s location data and your character’s progress. An empty plan means no matching quests were found for this character. Check the zone’s own quest list for completion.
@@ -216,7 +224,10 @@ Run `python addon/build_locales.py` from the repository root to regenerate the L
 - Kolejne 527 opisów obejmuje The Barrens, Stonetalon Mountains, Stranglethorn Vale, Duskwood i Eastern Plaguelands. Wśród nich są łańcuchy Venture Co., Kurzena i Yenniku, historia Darrowshire oraz warianty zadań Argent Dawn. [Dane questów z klienta](https://everfor.gg/quests/data/)
 - Elwynn Forest z Northshire oraz Darkshore mają łącznie 161 nowych opisów, od tropów Defias po dawne osady nocnych elfów.
 - Ostatnia partia dodaje 938 opisów w Ashenvale, Dun Morogh, Ironforge, Mount Hyjal, Orgrimmarze, Silithus, Stormwind i Zephras Isle. Przegląd dotychczasowych pakietów uzupełnił 75 dalszych wpisów, w tym zadania z Uldamanu w puli Badlands. [Dane questów z klienta](https://everfor.gg/quests/data/)
-- **Kronika wątków** ma 34 polskie historie z odnośnikami do questów i źródeł. Otworzysz je z przewodnika albo z karty powiązanego zadania. Odniesienia do książek Warcrafta sięgają do Przez Mroczny Portal włącznie.
+- **Kronika → Opowieści** lub `/fc historie` otwiera bibliotekę 34 wątków i 82 rozdziałów w dwóch językach. Po lewej wybierz wątek, po prawej przeczytaj odkryte rozdziały. Szukaj po tytule, strefie lub ID zadania, np. `/fc historie #2862`. Filtr **W toku** pokazuje historie z aktywnym zadaniem. **Odkryte** pokazuje historie z co najmniej jednym odkrytym rozdziałem.
+- **Krainy** zawierają 105 rozdziałów z 51 przewodników. Otwórz Opowieści z przewodnika albo wpisz `/fc historie #1131`, żeby przejść do Thunder Bluff. Przewodniki nadal można czytać osobno. Deadwind Pass nie ma przypisanych zadań i pozostaje w przewodnikach.
+- **Łańcuchy** powstają przy pierwszym otwarciu tej sekcji na podstawie powiązań z Questie. Lista zależy od rasy, klasy i zainstalowanej bazy. Szukaj po nazwie dowolnego zadania, ID albo strefie. Odnogi są rozdzielone, a równoległe warianty mogą zajmować jeden etap. Po oddaniu zadania zobaczysz opis, oznaczony cel z Questie lub sam zapis oddania, jeśli brakuje tekstu. Lista pozostaje w pamięci na czas sesji.
+- Oddaj jedno z powiązanych zadań, żeby odkryć dany rozdział. Liczą się wcześniejsze oddania tej postaci. Każdy rozdział odkrywasz osobno. Wstęp bez zadań otwiera się wraz z pierwszym rozdziałem, który je ma. Kliknij zadanie, by sprawdzić drogę i wrócić do tej samej opowieści. Kopiujesz tylko odkryty tekst. Historię krainy nadal znajdziesz na karcie postaci.
 
 Do wyświetlania katalogu tłumaczeń zainstaluj i włącz Forever Rosetta Stone z dołączonym polskim pakietem danych. Kronika odczytuje `plPL` nawet wtedy, gdy interfejs gry jest po angielsku. Wybierz `/frs api on` i `/reload`, jeśli chcesz używać Rosetta Stone jako samej bazy. [Forever Rosetta Stone v1.10.3](https://github.com/rphlmr/forever-rosetta-stone/releases/tag/v1.10.3) · [Dokumentacja API](https://github.com/rphlmr/forever-rosetta-stone/blob/main/docs/api.md)
 

@@ -104,12 +104,17 @@ local function widget(kind, name)
     end})
     table.insert(widgets,w);if name then named[name]=w end;return w
 end
-for _,name in ipairs({"SetFrameStrata","SetClampedToScreen","SetMovable","SetUserPlaced","EnableMouse","RegisterForDrag","StopMovingOrSizing","StartMoving",
+for _,name in ipairs({"SetClampedToScreen","SetMovable","SetUserPlaced","RegisterForDrag","StopMovingOrSizing","StartMoving",
     "SetStatusBarTexture","SetStatusBarColor","SetMinMaxValues","SetAllPoints","SetColorTexture","SetAutoFocus","SetMaxLetters","SetHighlightTexture",
     "SetFontObject","SetJustifyH","SetWordWrap","SetMultiLine","SetCursorPosition","HighlightText","SetOwner","AddLine","UpdateScrollChildRect",
     "SetShadowColor","SetShadowOffset","SetJustifyV","SetTextInsets"}) do
     methods[name]=function() end
 end
+function methods:SetFrameStrata(value) self.strata=value end
+function methods:GetFrameStrata() return self.strata or (self.parent and self.parent:GetFrameStrata()) or "MEDIUM" end
+function methods:SetFrameLevel(value) self.frameLevel=value end
+function methods:GetFrameLevel() return self.frameLevel or (self.parent and self.parent:GetFrameLevel()+1) or 0 end
+function methods:EnableMouse(enabled) self.mouseEnabled=enabled end
 function methods:SetScript(name,fn) self.scripts[name]=fn end
 function methods:HookScript(name, callback)
     local original = self.scripts[name]
@@ -767,6 +772,7 @@ assert(loadfile(ADDON_PATH.."DungeonGuide.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."QuestProgress.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."RaidPrep.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."UI.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."StoryJournal.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."RaidCards.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."BossJournal.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."BossData.lua"))("ForeverCompletionist",KH)
@@ -3749,37 +3755,13 @@ test("completion navigation has large high-contrast arrows and respects page bou
     card:Hide()
 end)
 
-test("story cards open from zones and link back to the same chapter",function()
+test("zone guides keep regional lore separate from the quest journal",function()
     local ui=KH.UI
-    data[533]={name="Infiltration",zoneOrSort=36}
     local zone={zoneID=36,zoneName="Alterac Mountains",rows={}}
     ui.OpenGuide(zone)
-    local function click(text)
-        for _,control in ipairs(ui.questCard.actions) do
-            if control.shown and control.text:find(text,1,true) then control.scripts.OnClick(control);return end
-        end
-        error("Missing action "..text)
-    end
-    click("Perenolde’owie i Syndicate")
-    assert(ui.questCard.copyText:find("W Falach Ciemności",1,true))
-    assert(ui.questCard.copyText:find("Przez Mroczny Portal",1,true))
-    click("Infiltration")
-    eq(ui.questCard.TitleText.text,"Infiltration")
-    eq(ui.questCard.sections[1].title.text,"O co chodzi")
-    ui.questCard.back.scripts.OnClick()
-    eq(ui.questCard.TitleText.text,"Perenolde’owie i Syndicate")
-
-    local lore=KH.QuestLore[533]
-    KH.QuestLore[533]=nil
-    click("Infiltration")
-    KH.QuestLore[533]=lore
-    eq(ui.questCard.sections[1].title.text,"Kontekst wątku")
-    ui.questCard.back.scripts.OnClick()
-    eq(ui.questCard.TitleText.text,"Perenolde’owie i Syndicate")
-    ui.questCard.back.scripts.OnClick()
-    eq(ui.questCard.TitleText.text,"Kategoria 36")
+    eq(ui.questCard.navigation[1].text,KH.Locale.Text("journal.open"))
+    assert(not ui.questCard.copyText:find("Perenolde’owie i Syndicate",1,true))
     ui.questCard:Hide()
-    data[533]=nil
 end)
 
 test("all regional guides contain original chapters and references",function()
@@ -4578,43 +4560,26 @@ test("Chronicle and compact navigation stay independent and refresh in the curre
     frame.pageBack.scripts.OnClick(frame.pageBack)
     assert(frame.dashboard:IsShown() and not ui.DungeonRunVisible())
 
-    local silithids
-    for _, story in ipairs(KH.QuestStories.byZone[490]) do
-        if story.chapters[1].quests[1] == 2862 then silithids = story; break end
-    end
-    assert(silithids)
+    local silithids=KH.QuestStories.byQuest[2862][1]
     local originalQuest = data[2862]
     data[2862] = {name = "War on the Woodpaw", zoneOrSort = 357}
     local compactWasShown = ui.frame:IsShown()
     ui.OpenStory(silithids, function() KH.Chronicle.ShowDashboard(frame) end, frame,
         KH.Locale.Text("chronicle.back_history"))
-    local reader = frame.page
+    local reader=frame.stories.reader.page
     eq(reader.TitleText.text, silithids.title)
-    eq(reader.sidebar.title.text, "Rozdziały")
-    eq(reader.sections[1].title.text, silithids.chapters[1].title)
-    eq(reader.copy.text, "Kopiuj całą historię")
-    assert(reader.copyText:find(silithids.chapters[3].text, 1, true))
-    assert(reader.actions[1].text:find("Pokaż questy z rozdziału", 1, true))
-    assert(not reader.actions[2] or not reader.actions[2]:IsShown())
+    eq(reader.actions[1].text,"War on the Woodpaw")
+    assert(not reader.copyText:find(silithids.chapters[1].text,1,true))
     reader.actions[1].action()
-    assert(reader.actions[1].text:find("Ukryj questy z rozdziału", 1, true))
-    eq(reader.actions[2].text, "War on the Woodpaw")
-    reader.actions[2].action()
-    eq(reader.TitleText.text, "War on the Woodpaw")
-    eq(frame.pageBack.text, "‹  Wróć do rozdziału")
-    frame.pageBack.scripts.OnClick(frame.pageBack)
-    eq(reader.actions[2].text, "War on the Woodpaw")
-    reader.sidebar.rows[2].action()
-    eq(reader.sections[1].title.text, silithids.chapters[2].title)
-    assert(not reader.actions[2]:IsShown())
-    reader.sidebar.action.action()
-    eq(reader.sections[1].title.text, "Źródła")
-    eq(frame.pageBack.text, "‹  Wróć do rozdziału")
-    frame.pageBack.scripts.OnClick(frame.pageBack)
-    eq(reader.sections[1].title.text, silithids.chapters[2].title)
-    eq(frame.pageBack.text, "‹  Wróć do historii")
-    frame.pageBack.scripts.OnClick(frame.pageBack)
-    assert(frame.dashboard:IsShown() and not reader:IsShown())
+    local journalQuest=frame.stories.questPane.page
+    eq(journalQuest.TitleText.text,"War on the Woodpaw")
+    assert(journalQuest:IsVisible() and not frame.page:IsShown() and frame.stories.rows[1]:IsVisible())
+    eq(ui.questCard, standalone)
+    journalQuest.back.scripts.OnClick(journalQuest.back)
+    assert(reader:IsVisible() and not journalQuest:IsVisible())
+    eq(frame.stories.key,2862)
+    frame.stories.back.scripts.OnClick(frame.stories.back)
+    assert(frame.dashboard:IsShown() and not reader:IsVisible())
     eq(ui.frame:IsShown(), compactWasShown)
     eq(ui.questCard, standalone)
     data[2862] = originalQuest
@@ -10437,15 +10402,537 @@ do
         for i=1,30 do data[base+i]=nil end
     end)
 
-    test("Release notes appear once per account and focus the quest search",function()
+    test("Copy dialog covers a full guide, releases focus and stays above book cards",function()
+        for _,language in ipairs({"plPL","enUS"}) do
+            session(language,function(login)
+                local a=login()
+                local ui=a.UI
+                ui.news:Hide()
+                ui.OpenGuide({zoneID=1638,zoneName="Thunder Bluff",rows={}})
+                local card=ui.questCard
+                card.scroll:SetVerticalScroll(31)
+                card.copy.scripts.OnClick()
+                local copy=ui.textWindow
+                eq(copy:GetFrameStrata(),"FULLSCREEN_DIALOG")
+                assert(copy.mouseEnabled and copy.box.focus and copy:IsShown())
+                eq(copy.box.text,card.copyText)
+                copy.CloseButton.scripts.OnClick()
+                assert(not copy.box.focus and card:IsShown())
+                eq(card.scroll:GetVerticalScroll(),31)
+                ui.OpenBook(a.LibraryData.books[1])
+                eq(card:GetFrameStrata(),"FULLSCREEN_DIALOG")
+                ui.TextWindow("Report","details","https://example.org")
+                assert(copy:GetFrameLevel()>card.scroll:GetFrameLevel())
+                copy.issueField:SetFocus()
+                copy:Hide()
+                assert(not copy.issueField.focus)
+                card.copy.scripts.OnClick()
+                assert(copy:IsShown() and copy:GetFrameLevel()>card.scroll:GetFrameLevel())
+                assert(not copy.issueField:IsShown())
+            end)
+        end
+    end)
+
+    test("Zone picker and copy dialog never interleave with a guide, in either direction",function()
+        session("plPL",function(login)
+            local a=login()
+            local ui=a.UI
+            ui.news:Hide()
+            local area={zoneID=3,zoneName="Badlands",rows={}}
+            ui.OpenGuide(area)
+            local card=ui.questCard
+            ui.OpenZones()
+            local picker=ui.picker
+            eq(picker:GetFrameStrata(),"FULLSCREEN_DIALOG")
+            assert(picker:IsShown() and picker.mouseEnabled)
+            picker.search:SetFocus()
+            picker.CloseButton.scripts.OnClick()
+            assert(not picker.search.focus and card:IsShown())
+            ui.OpenZones()
+            card.copy.scripts.OnClick()
+            assert(not picker:IsShown() and ui.textWindow:IsShown())
+            ui.OpenZones()
+            assert(not ui.textWindow:IsShown() and picker:IsShown())
+            ui.OpenGuide(area)
+            assert(card:IsShown() and not picker:IsShown())
+            card.copy.scripts.OnClick()
+            ui.ToggleSettings()
+            assert(ui.settingsPanel:IsShown() and not ui.textWindow:IsShown())
+            ui.OpenZones()
+            assert(not ui.settingsPanel:IsShown() and picker:IsShown())
+            picker.rows[1].scripts.OnClick(picker.rows[1])
+            assert(not picker:IsShown() and not card:IsShown())
+            ui.OpenZones()
+            a.WhatsNew.Show()
+            assert(not picker:IsShown() and ui.news:IsShown())
+            ui.OpenGuide(area)
+            assert(card:IsShown() and not ui.news:IsShown())
+            ui.OpenCompletionMode()
+            assert(ui.completionMode:IsShown())
+            ui.TextWindow("Report","Report body")
+            assert(ui.textWindow:IsShown() and not ui.completionMode:IsShown())
+        end)
+    end)
+
+    test("Story journal lays out The Black Shield beside its list and preserves the chapter through chain and map actions",function()
+        for _,language in ipairs({"plPL","enUS"}) do
+            session(language,function(login)
+                local a=login()
+                local ui,j,adapter,L=a.UI,a.StoryJournal,a.Adapter,a.Locale.Text
+                ui.news:Hide()
+                local snap=adapter.Snapshot()
+                snap.active,snap.completed={},{}
+                adapter.Snapshot=function() return snap end
+                local old,oldFollow=data[1251],data[1261]
+                data[1251]={name="The Black Shield",questLevel=35,requiredLevel=30,zoneOrSort=15,
+                    nextQuestInChain=1261}
+                data[1261]={name="The Black Shield, Part Two",zoneOrSort=15,preQuestSingle={1251}}
+                local read,details,name=adapter.CardQuest,adapter.Details,adapter.ZoneName
+                adapter.ZoneName=function(id) if id==15 then return "Dustwallow Marsh" end;return name(id) end
+                local status="blocked"
+                adapter.CardQuest=function(id,s)
+                    local q=read(id,s)
+                    if id==1251 then q.status,q.reason=status,"LEVEL_TOO_LOW" end
+                    return q
+                end
+                adapter.Details=function(q)
+                    local v=details(q)
+                    if q.id==1251 then
+                        v.start={"Black Shield — Dustwallow Marsh 29.6, 48.6"}
+                        v.finish={"Krog — Dustwallow Marsh 36.4, 31.9"}
+                        v.waypoints.start={{x=29.6,y=48.6,map=1445}}
+                        v.waypoints.finish={{x=36.4,y=31.9,map=1445}}
+                    end
+                    return v
+                end
+                ui.OpenStoryJournal("#1251")
+                local host=ui.chronicle
+                local p=host.stories
+                eq(p.shelf,"stories")
+                local page=p.reader.page
+                page.scroll:SetHeight(120)
+                page.scroll:SetVerticalScroll(41)
+                local function click(frame,text)
+                    for _,b in ipairs(frame.actions) do
+                        if b:IsVisible() and b.text==text then b.action();return end
+                    end
+                    error("Missing action "..text)
+                end
+                click(page,"The Black Shield")
+                local q=p.questPane.page
+                eq(q.TitleText.text,"The Black Shield")
+                eq(q.journalHeader.state.text,L("status.blocked"))
+                eq(q.journalHeader.chapter.text,L("journal.chapter",1))
+                eq(q.sections.pinnedStep.body.text,L("next.level",30))
+                assert(not q.meta.text:find(L("journal.tab"),1,true))
+                assert(q.meta.text:find("Dustwallow Marsh",1,true))
+                assert(q.meta.text:find("#1251",1,true))
+                local left,right=bounds(p.rows[1],host),bounds(q,host)
+                assert(left.x+left.w<right.x and right.w==p.reader:GetWidth())
+                local function layout()
+                    local icon,title,meta=bounds(q.journalHeader.icon,q),bounds(q.TitleText,q),bounds(q.meta,q)
+                    local step,scroll=bounds(q.sections.pinnedStep.frame,q),bounds(q.scroll,q)
+                    assert(icon.x+icon.w<title.x and title.y+title.h<=meta.y)
+                    assert(meta.y+meta.h<step.y and step.y+step.h<scroll.y and scroll.h>200)
+                    local back,report,copy=bounds(q.back,q),bounds(q.report,q),bounds(q.copy,q)
+                    assert(back.x+back.w<report.x and report.x+report.w<copy.x)
+                    assert(back.y==report.y and back.y==copy.y and scroll.y+scroll.h<back.y)
+                end
+                layout()
+                local pins={}
+                for _,b in ipairs(q.actions) do if b:IsVisible() and b.mapIcon:IsShown() then pins[#pins+1]=b end end
+                eq(#pins,2)
+                eq(pins[1].pinRole.text,L("pin.pickup"));eq(pins[2].pinRole.text,L("pin.finish"))
+                eq(pins[1].text,"Black Shield\nDustwallow Marsh 29.6, 48.6")
+                eq(pins[2].text,"Krog\nDustwallow Marsh 36.4, 31.9")
+                local x
+                a.Compendium.OpenMap=function(points) x=points[1].x;return false,"combat" end
+                pins[1].action();eq(x,29.6);assert(q.feedback:IsVisible())
+                pins[2].action();eq(x,36.4)
+                q.copy.scripts.OnClick()
+                eq(ui.textWindow.box.text,q.copyText)
+                assert(q.copyText:find(L("status.blocked"),1,true))
+                ui.textWindow:Hide()
+                q.report.scripts.OnClick();assert(ui.textWindow:IsShown());ui.textWindow:Hide()
+                click(q,L("chain.full"));drain()
+                assert(host.pageBack:IsVisible() and not p:IsShown())
+                host.pageBack.scripts.OnClick(host.pageBack)
+                assert(q:IsVisible() and not host.pageBack:IsShown())
+                eq(p.query,"#1251")
+                data[1251].name=string.rep("The Black Shield ",6)
+                status="ready"
+                ui.Update(adapter.Scan(17,snap),snap)
+                eq(q.journalHeader.state.text,L("status.ready"))
+                assert(q.TitleText:GetStringHeight()>20)
+                layout()
+                ui.RefreshQuestRewards(1251,true)
+                assert(q.copyText:find(L("status.ready"),1,true))
+                q.back.scripts.OnClick(q.back)
+                assert(page:IsVisible() and not q:IsVisible())
+                eq(page.scroll:GetVerticalScroll(),41)
+                eq(p.query,"#1251")
+                page.actions[1].action()
+                assert(q:IsVisible())
+                p.shelves.regions.scripts.OnClick()
+                assert(not q:IsVisible())
+                data[1251],data[1261]=old,oldFollow
+            end)
+        end
+    end)
+
+    test("Story journal covers every quest-linked zone including the Redridge epilogue",function()
+        for _,language in ipairs({"plPL","enUS"}) do
+            session(language,function(login)
+                local a=login()
+                local j,ui=a.StoryJournal,a.UI
+                ui.news:Hide()
+                local snap=a.Adapter.Snapshot()
+                snap.active,snap.completed={},{}
+                a.Adapter.Snapshot=function() return snap end
+                local zones=j.List(snap,"all","","regions")
+                eq(#zones,51)
+                local total=0
+                for _,row in ipairs(zones) do
+                    local s=row.story
+                    assert(s.area~=41)
+                    eq(row.progress.count,0)
+                    local g,fallback=a.Locale.Guide("zones",s.area,a.ZoneLore[s.area])
+                    assert(not fallback)
+                    eq(#s.chapters,#g.chapters)
+                    for i,chapter in ipairs(s.chapters) do
+                        local source=row.progress.chapters[i].source
+                        local id=s.chapters[source].quests[1]
+                        local ready={active={[id]=true},completed={}}
+                        eq(j.Progress(s,ready).count,0)
+                        ready.completed[id]=true
+                        eq(j.Progress(s,ready).chapters[i].proof,id)
+                        if s.area==44 and i==2 then eq(source,1) end
+                        total=total+1
+                    end
+                end
+                eq(total,105)
+                ui.OpenGuide({zoneID=1638,zoneName="Thunder Bluff",rows={}})
+                ui.questCard.navigation[1].action()
+                local p=ui.chronicle.stories
+                eq(p.shelf,"regions");eq(p.key,-1638)
+                local card=p.reader.page
+                assert(not card.copy:IsShown())
+                snap.completed[1131]=true;snap.signature="zone"
+                j.Render(p,snap)
+                local g=a.Locale.Guide("zones",1638,a.ZoneLore[1638])
+                assert(card.copyText:find(g.chapters[1].text,1,true))
+                assert(card.copyText:find(g.chapters[2].text,1,true))
+                card.copy.scripts.OnClick()
+                snap.signature="background update";j.Render(p,snap)
+                assert(ui.textWindow:IsShown() and ui.textWindow.box.focus)
+                ui.textWindow:Hide()
+                p.back.scripts.OnClick(p.back)
+                assert(ui.questCard:IsShown() and not ui.chronicle:IsShown())
+            end)
+        end
+    end)
+
+    test("Story journal builds character chains lazily, merges variants, separates branches and hides locked text",function()
+        for _,language in ipairs({"plPL","enUS"}) do
+            session(language,function(login)
+                local a=login()
+                local ui,j=a.UI,a.StoryJournal
+                ui.news:Hide()
+                local snap=a.Adapter.Snapshot()
+                snap.active,snap.completed={[70102]=true},{}
+                a.Adapter.Snapshot=function() return snap end
+                local old=qdb.QuestPointers
+                qdb.QuestPointers={}
+                local function add(id,name,prev,nextID)
+                    qdb.QuestPointers[id]=true
+                    data[id]={name=name,zoneOrSort=17,preQuestSingle=prev,nextQuestInChain=nextID,
+                        objectivesText={"Secret objective "..id}}
+                end
+                add(70101,"First",nil,70102)
+                add(70102,"Second",{70101},70103)
+                add(70103,"Left",{70102})
+                add(70104,"Right",{70102})
+                add(70105,"Omitted",{70102});data[70105].requiredRaces=1
+                add(70106,"Loop",nil,70107);add(70107,"Loop",nil,70106)
+                add(70108,"Alone",nil,70108)
+                add(70109,"Find me")
+                add(70110,"Find me")
+                add(70111,"Gather",{70109,70110})
+                add(70112,"Gather",{70109,70110})
+                add(70113,"Isolated")
+                add(70114,"Same title",{70113})
+                add(70115,"Same title",{70113})
+                add(70116,"Ending",{70114})
+                add(70117,"Ending",{70115})
+                local seen=0
+                local read=a.Adapter.JournalQuest
+                a.Adapter.JournalQuest=function(id) seen=seen+1;return read(id) end
+                ui.OpenStoryJournal()
+                local p=ui.chronicle.stories
+                eq(seen,0)
+                p.shelves.chains.scripts.OnClick()
+                p.shelves.regions.scripts.OnClick()
+                drain();eq(seen,0);eq(p.shelf,"regions")
+                p.shelves.chains.scripts.OnClick()
+                drain();eq(seen,17)
+                eq(#j.List(snap,"all","","chains"),6)
+                eq(#j.List(snap,"all","Second","chains"),3)
+                eq(#j.List(snap,"log","","chains"),3)
+                eq(#j.List(snap,"unlocked","","chains"),0)
+                eq(#j.List(snap,"all","#70105","chains"),0)
+                eq(#j.List(snap,"all","#70106","chains"),0)
+                local paths=j.List(snap,"all","#70112","chains")
+                eq(#paths,1)
+                local route=paths[1].story
+                eq(#route.chapters,2)
+                eq(#route.chapters[1].quests,2)
+                eq(#route.chapters[2].quests,2)
+                eq(#j.List(snap,"all","Ending","chains"),2)
+                p.search:SetText("#70112");p.search.scripts.OnTextChanged(p.search,true)
+                local card=p.reader.page
+                assert(not card.copy:IsShown() and card.copyText=="")
+                snap.completed[70110]=true;snap.signature="one";j.Render(p,snap)
+                eq(j.Progress(route,snap).count,1)
+                assert(card.copyText:find("Secret objective 70110",1,true))
+                assert(not card.copyText:find("Secret objective 70112",1,true))
+                snap.completed[70112]=true;snap.signature="two";j.Render(p,snap)
+                eq(j.Progress(route,snap).count,2)
+                assert(card.copyText:find("Secret objective 70112",1,true))
+                p.shelves.stories.scripts.OnClick()
+                ui.OpenStoryJournal("#70112")
+                eq(p.shelf,"chains");eq(p.key,route.key)
+                ui.OpenStoryJournal("#1131")
+                eq(p.shelf,"regions");eq(p.key,-1638)
+                eq(seen,17)
+                qdb.QuestPointers=old
+                for id=70101,70117 do data[id]=nil end
+            end)
+        end
+    end)
+
+    test("Story journal checks all 82 chapters, including prologues, separately in both languages",function()
+        for _,language in ipairs({"plPL","enUS"}) do
+            session(language,function(login)
+                local a=login()
+                local j=a.StoryJournal
+                local empty={active={},completed={},loaded=false}
+                local rows=j.List(empty,"all","")
+                eq(#rows,34)
+                local seen,total={},0
+                for _,row in ipairs(rows) do
+                    local story=row.story
+                    assert(not seen[story.key]);seen[story.key]=true
+                    local guide,fallback=a.Locale.Guide("stories",story.key,story)
+                    assert(not fallback);eq(guide.title,row.title)
+                    eq(#guide.chapters,#story.chapters)
+                    eq(row.progress.count,0)
+                    for i,chapter in ipairs(guide.chapters) do
+                        eq(chapter.quests,story.chapters[i].quests)
+                        if language=="enUS" then assert(chapter.text~=story.chapters[i].text) end
+                        local source=row.progress.chapters[i].source
+                        local linked=guide.chapters[source].quests
+                        local id=linked[#linked]
+                        local active={active={[id]=true},completed={},firstTurnIns={[id]="manual"}}
+                        eq(j.Progress(story,active).count,0)
+                        active.completed[id]=true
+                        eq(j.Progress(story,active).chapters[i].proof,id)
+                        total=total+1
+                    end
+                    local sources=j.Sources(story)
+                    assert(#sources>0)
+                    for _,source in ipairs(sources) do
+                        assert(type(source)=="string" and not source:find("journal.source.",1,true))
+                    end
+                end
+                eq(total,82)
+                eq(#j.List(empty,"unlocked",""),0)
+                eq(#j.List(empty,"log",""),0)
+                eq(#j.List(empty,"all","[%"),0)
+                eq(#j.List(empty,"all","#2862"),1)
+                if language=="plPL" then eq(#j.List(empty,"all","TRZY PROBY W DZUNGLI"),1) end
+                local source=j.Sources(a.QuestStories.byQuest[533][1])[1]
+                assert(source:find(language=="enUS" and "Tides of Darkness" or "Fale Ciemności",1,true))
+                assert(source:find("https://",1,true))
+            end)
+        end
+    end)
+
+    test("Story journal locks the text, sources, copy and quest context until turn-in and keeps alts separate",function()
+        for _,language in ipairs({"plPL","enUS"}) do
+            session(language,function(login,state)
+                local a=login()
+                a.UI.news:Hide()
+                local j=a.StoryJournal
+                local story=a.QuestStories.byQuest[2862][1]
+                local book=a.Locale.Guide("stories",story.key,story)
+                local snap=a.Adapter.Snapshot()
+                snap.completed={};snap.active={[992]=true};snap.signature="ready"
+                a.Adapter.Snapshot=function()return snap end
+                local orig=a.Adapter.CardQuest
+                local old=data[992]
+                data[992]={name="Well investigation",zoneOrSort=440}
+                a.Adapter.CardQuest=function(id,s)
+                    local q=orig(id,s)
+                    if id==992 and not snap.completed[992] then q.status="ready" end
+                    return q
+                end
+                inCombat=true;SlashCmdList.FOREVERCOMPLETIONIST("stories")
+                assert(not a.UI.ChronicleVisible())
+                inCombat=false
+                SlashCmdList.FOREVERCOMPLETIONIST(language=="plPL" and "historie #2862" or "stories #2862")
+                local host=a.UI.chronicle
+                local p=host.stories
+                local card=p.reader.page
+                assert(p:IsVisible() and host.viewTabs.stories.selected:IsShown())
+                eq(p.search:GetText(),"#2862")
+                eq(card.TitleText.text,book.title)
+                eq(card.copyText,"");assert(not card.copy:IsShown())
+                for i,chapter in ipairs(book.chapters) do
+                    assert(not card.sections[i].title.text:find(chapter.title,1,true))
+                    eq(card.sections[i].body.text,"")
+                    eq(card.sections[i].kicker.text,a.Locale.Text("journal.locked",i))
+                end
+                eq(j.Context(992,snap),nil)
+                eq(card.actions[1].text,"Well investigation")
+                card.actions[1].action()
+                local quest=p.questPane.page
+                eq(quest.TitleText.text,"Well investigation")
+                assert(not quest.copyText:find(book.chapters[2].text,1,true))
+                assert(p:IsVisible() and p.rows[1]:IsVisible() and p.search:IsVisible())
+                assert(p.questPane:IsVisible() and not p.reader:IsShown())
+                eq(quest.journalHeader.chapter.text,a.Locale.Text("journal.chapter",2))
+                eq(quest.journalHeader.state.text,a.Locale.Text("status.ready"))
+                assert(not host.pageBack:IsShown() and not host.pageTrail:IsShown())
+                assert(quest.back:IsVisible() and quest.copy:IsVisible() and quest.report:IsVisible())
+                quest.back.scripts.OnClick(quest.back)
+                assert(not p.questPane:IsVisible() and p.reader:IsVisible())
+                eq(p.key,2862);eq(p.query,"#2862")
+                assert(p:IsVisible())
+                snap.completed[992]=true;snap.active={};snap.signature="turned in"
+                j.Render(p,snap)
+                eq(j.Context(992,snap).text,book.chapters[2].text)
+                assert(card.copy:IsShown())
+                eq(card.sections[2].title.text,book.chapters[2].title)
+                eq(card.sections[2].body.text,book.chapters[2].text)
+                assert(card.copyText:find(book.chapters[2].text,1,true))
+                for _,i in ipairs({1,3}) do
+                    assert(not card.copyText:find(book.chapters[i].title,1,true))
+                    assert(not card.copyText:find(book.chapters[i].text,1,true))
+                    eq(card.sections[i].body.text,"")
+                end
+                assert(not card.sections[4] or not card.sections[4].frame:IsShown())
+                snap.completed={[2862]=true,[992]=true,[4496]=true}
+                snap.signature="finished";j.Render(p,snap)
+                assert(card.sections[4].frame:IsShown())
+                for _,chapter in ipairs(book.chapters) do assert(card.copyText:find(chapter.text,1,true)) end
+                data[992]=old
+                host:Hide()
+                state.guid="Player-11-002"
+                local alt=login()
+                SlashCmdList.FOREVERCOMPLETIONIST("stories #2862")
+                eq(alt.UI.chronicle.stories.reader.page.copyText,"")
+            end)
+        end
+    end)
+
+    test("Story journal keeps the Whelgar and Farholde chapters earned by this character only",function()
+        session("plPL",function(login)
+            local a=login()
+            a.UI.news:Hide()
+            local j=a.StoryJournal
+            local snap=a.Adapter.Snapshot()
+            snap.completed={[95664]=true};snap.active={[95603]=true};snap.signature="partial"
+            a.Adapter.Snapshot=function()return snap end
+            SlashCmdList.FOREVERCOMPLETIONIST("historie #299")
+            local host=a.UI.chronicle
+            local p=host.stories
+            local card=p.reader.page
+            local story=a.QuestStories.byQuest[299][1]
+            eq(card.sections[1].body.text,"")
+            assert(card.sections[2].body.text:find(story.chapters[2].text,1,true))
+            assert(card.sections[2].body.text:find("#95664",1,true))
+            assert(card.meta.text:find("Odkryte rozdziały  1/2",1,true))
+            assert(not card.copyText:find(story.chapters[1].title,1,true))
+            SlashCmdList.FOREVERCOMPLETIONIST("historie #94613")
+            eq(p.key,94613)
+            eq(card.sections[2].body.text,"")
+            eq(card.copyText,"")
+            snap.completed[95603]=true;snap.active={};snap.signature="farholde"
+            j.Render(p,snap)
+            eq(card.sections[2].title.text,"Kaplica i lazaret")
+            eq(card.sections[3].body.text,"")
+            host:Hide()
+        end)
+    end)
+
+    test("Story journal keeps a later turn-in independent and updates as soon as the game reports it",function()
+        session("enUS",function(login)
+            local a=login()
+            a.UI.news:Hide()
+            SlashCmdList.FOREVERCOMPLETIONIST("stories #2862")
+            local p=a.UI.chronicle.stories
+            local card=p.reader.page
+            local story=a.QuestStories.byQuest[2862][1]
+            local book=a.Locale.Guide("stories",story.key,story)
+            eq(card.copyText,"")
+            a.Adapter.NoteTurnIn(4496)
+            a.UI.RenderChronicle(a.Adapter.Snapshot())
+            eq(card.sections[3].title.text,book.chapters[3].title)
+            eq(card.sections[1].body.text,"");eq(card.sections[2].body.text,"")
+            eq(a.StoryJournal.Progress(story,a.Adapter.Snapshot()).count,1)
+            p.tabs.unlocked.scripts.OnClick(p.tabs.unlocked)
+            eq(p.key,2862)
+            a.UI.chronicle:Hide()
+        end)
+    end)
+
+    test("Story journal keeps the library in view without forcing a zone or stacking screens",function()
+        session("enUS",function(login)
+            local a=login()
+            local ui=a.UI
+            ui.news:Hide()
+            local old=a.Adapter.ZoneName
+            a.Adapter.ZoneName=function(id)if id==357 then return "Feralas" end;return old(id) end
+            ui.OpenChronicle();drain()
+            local host=ui.chronicle
+            local area={zoneID=17,zoneName="The Barrens",rows={}}
+            ui.OpenGuide(area,function()a.Chronicle.ShowDashboard(host)end,host)
+            local page=host.page
+            local entry=page.sidebar.rows[#a.ZoneLore[17].chapters+1]
+            assert(not entry or not entry:IsShown())
+            host.viewTabs.stories.scripts.OnClick(host.viewTabs.stories)
+            local p=host.stories
+            eq(p.pageText.text,"1–7 / 34")
+            assert(not page:IsShown() and not host.pageBack:IsShown())
+            p.after.scripts.OnClick(p.after)
+            eq(p.pageText.text,"8–14 / 34")
+            p.rows[4].scripts.OnClick(p.rows[4])
+            eq(p.rows[4].key,p.key)
+            eq(p.rows[4].title.text,p.reader.page.TitleText.text)
+            assert(p.rows[4].band:IsShown())
+            p.search:SetText("FeRaLas");p.search.scripts.OnTextChanged(p.search,true)
+            local found=false
+            for _,r in ipairs(p.rows) do if r.key==2862 then found=true end end
+            assert(found)
+            p.search:SetText("##nothing");p.search.scripts.OnTextChanged(p.search,true)
+            assert(p.empty:IsVisible() and not p.reader:IsShown())
+            p.reset.scripts.OnClick(p.reset)
+            eq(p.pageText.text,"1–7 / 34")
+            host.viewTabs.character.scripts.OnClick(host.viewTabs.character)
+            assert(host.dashboard:IsShown() and not p:IsShown())
+            host:Hide()
+        end)
+    end)
+
+    test("Release notes appear once per account and open the story journal",function()
         for _,language in ipairs({"plPL","enUS"}) do
             session(language,function(login,state,prefs)
-                prefs.lastNews="0.37.0"
+                prefs.lastNews="0.38.0"
                 local a,send=login()
                 local f=a.UI.news
                 assert(f and f:IsShown())
-                eq(prefs.lastNews,"0.38.0")
-                assert(f.TitleText.text:find("0.38.0",1,true))
+                eq(prefs.lastNews,"0.39.0")
+                assert(f.TitleText.text:find("0.39.0",1,true))
                 f.dismiss.scripts.OnClick()
                 send("PLAYER_ENTERING_WORLD");drain();assert(not f:IsShown())
                 state.guid="Player-11-002"
@@ -10458,7 +10945,8 @@ do
                 manual.open.scripts.OnClick()
                 assert(not manual:IsShown())
                 assert(not alt.UI.questCard:IsShown())
-                assert(alt.UI.globalSearch:IsVisible() and alt.UI.globalSearch.focus)
+                assert(alt.UI.chronicle.stories:IsVisible())
+                assert(alt.UI.chronicle.stories.search:IsVisible())
             end)
         end
     end)
@@ -10476,7 +10964,7 @@ do
             a.WhatsNew.Schedule();inCombat=true;drain()
             eq(prefs.lastNews,"0.34.1");assert(not a.UI.news:IsShown())
             inCombat=false;send("PLAYER_REGEN_ENABLED");drain()
-            assert(a.UI.news:IsShown());eq(prefs.lastNews,"0.38.0")
+            assert(a.UI.news:IsShown());eq(prefs.lastNews,"0.39.0")
         end)
     end)
 
@@ -10527,7 +11015,7 @@ do
             assert(not a.UI.news:IsShown() and prefs.lastNews==nil)
             a.UI.questCard:Hide();drain()
             assert(a.UI.news:IsShown())
-            eq(prefs.lastNews,"0.38.0")
+            eq(prefs.lastNews,"0.39.0")
             assert(not login().UI.news)
         end)
     end)
@@ -10688,7 +11176,7 @@ do
         end
     end)
 
-    test("Chronicle gives five tabs distinct icons and marks each new feature once across characters", function()
+    test("Chronicle gives six tabs distinct icons and marks each new feature once across characters", function()
         for _,lang in ipairs({"plPL","enUS"}) do
             session(lang,function(login,state,prefs)
                 local a=login()
@@ -10704,14 +11192,16 @@ do
                 assert(brand.x+brand.w+8<=close.x and f.brand:GetUnboundedStringWidth()<=brand.w)
                 assert(bounds(f.character,f).x+bounds(f.character,f).w<brand.x)
                 local last,icons=0,{}
-                for _,key in ipairs({"album","character","characters","statistics","achievements"}) do
+                for _,key in ipairs({"album","character","characters","statistics","achievements","stories"}) do
                     local t=f.viewTabs[key]
                     local b,c,h,icon=bounds(t,f),bounds(t.caption,f),bounds(t.hint,f),bounds(t.icon,f)
                     assert(last<b.x and b.w==first.w and b.y==first.y and b.h==first.h)
                     last=b.x+b.w
                     assert(icon.x+icon.w<c.x and c.x==h.x and c.y+c.h<h.y and h.y+h.h<b.y+b.h)
                     assert(c.x+c.w<=last and h.x+h.w<=last and t.hint.text==a.Locale.Text("chronicle.nav."..key))
-                    assert(t.icon.texture:find("Chronicle.tga",1,true))
+                    if key~="stories" then assert(t.icon.texture:find("Chronicle.tga",1,true)) end
+                    assert(t.caption:GetUnboundedStringWidth()<=c.w,t.caption.text)
+                    assert(t.hint:GetUnboundedStringWidth()<=h.w,t.hint.text)
                     local uv=table.concat(t.icon.uv,",")
                     assert(not icons[uv]);icons[uv]=true
                     if key=="statistics" or key=="achievements" then
@@ -10723,7 +11213,7 @@ do
                         eq(tab.selected:IsShown(),other==key)
                         eq(tab.band:IsShown(),other==key)
                     end
-                    local top=key=="achievements" and f.achievements.score or key=="statistics" and f.statistics.cards.today or key=="characters" and f.roster.summary or f.progressHeader
+                    local top=key=="stories" and f.stories.reader or key=="achievements" and f.achievements.score or key=="statistics" and f.statistics.cards.today or key=="characters" and f.roster.summary or f.progressHeader
                     assert(top:IsVisible() and first.y+first.h<bounds(top,f).y)
                 end
                 eq(last,f.width-first.x)

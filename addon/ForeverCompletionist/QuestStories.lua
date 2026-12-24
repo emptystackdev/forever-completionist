@@ -7,8 +7,8 @@ local hinterlandsQuests = "https://legacyofwarcraft.com/db/forever/quests/the-hi
 local searingGorgeQuests = "https://legacyofwarcraft.com/db/forever/quests/searing-gorge.html"
 local feralasQuests = "https://legacyofwarcraft.com/db/forever/quests/feralas.html"
 local tanarisQuests = "https://legacyofwarcraft.com/db/forever/quests/tanaris.html"
-local tides = "Aaron Rosenberg, Fale Ciemności.\nhttps://worldofwarcraft.blizzard.com/en-gb/news/9979033/the-library-tides-of-darkness"
-local portal = "Aaron Rosenberg i Christie Golden, Przez Mroczny Portal.\nhttps://www.simonandschuster.net/books/World-of-Warcraft-Beyond-the-Dark-Portal/Aaron-Rosenberg/WORLD-OF-WARCRAFT/9781416550860"
+local tides = {"journal.source.tides", "https://worldofwarcraft.blizzard.com/en-gb/news/9979033/the-library-tides-of-darkness"}
+local portal = {"journal.source.portal", "https://www.simonandschuster.net/books/World-of-Warcraft-Beyond-the-Dark-Portal/Aaron-Rosenberg/WORLD-OF-WARCRAFT/9781416550860"}
 
 local stories = {
     {
@@ -22,7 +22,7 @@ local stories = {
             {title = "Co zapisuje się z przygody",
                 text = "Barnil szuka zaginionych stron książki o Stranglethorn. To ślad po innej stronie wyprawy, która oprócz trofeów chce zachować także opowieść o dżungli. Imię Hemet Nesingwary jest anagramem Ernest Hemingway, a tytuł książki nawiązuje do Zielonych wzgórz Afryki.", quests = {338, 339, 340, 341, 342}},
         },
-        sources = {"WoW: Forever · Tiger Mastery, Panther Mastery, Raptor Mastery i The Green Hills of Stranglethorn.",
+        sources = {"journal.source.jungle",
             "https://db.icy-veins.com/wow-forever/quests/187", "https://questing.wiki/wow-forever/quests/193/"},
     },
     {
@@ -36,7 +36,7 @@ local stories = {
             {title = "Kto dziś rozdaje karty",
                 text = "Horda trafia na Alidena, syna Aidena, którego znasz z książek. W osobnym śledztwie Przymierza Magistrate Maleb z Southshore wskazuje Nagaza i magów z jego otoczenia. Obie serie oglądają Syndicate z różnych stron granicy.", quests = {507, 537}},
         },
-        sources = {tides, portal, "WoW: Forever · Infiltration, Lord Aliden Perenolde i Dark Council."},
+        sources = {tides, portal, "journal.source.syndicate"},
     },
     {
         title = "Hillsbrad między Southshore a Tarren Mill",
@@ -49,7 +49,7 @@ local stories = {
             {title = "Osobna sprawa aptekarzy",
                 text = "Elixir of Agony biegnie równolegle. Na początku zlecenia wyglądają jak zbieranie składników. Gdy poznajesz zastosowanie mieszanki, widać, jak wojna na polach Hillsbrad łączy się z pracą aptekarzy.", quests = {509, 515, 524}},
         },
-        sources = {tides, "WoW: Forever · Battle of Hillsbrad i Elixir of Agony."},
+        sources = {tides, "journal.source.hillsbrad"},
     },
     {
         title = "Dalaran od wartowników do kanałów",
@@ -60,7 +60,7 @@ local stories = {
             {title = "Ślady po drugiej stronie bramy",
                 text = "Heart of Disruption otwiera drogę do podziemi. W środku można zajmować się osobno źródłem arcane, pozostałościami po konstruktach i historią założenia miasta. Książka i rdzenie odpowiadają na inne pytania, choć szuka się ich podczas tej samej wyprawy.", quests = {96984, 96988, 96987}},
         },
-        sources = {dungeons, "WoW: Forever · dzienniki zadań #544, #92434, #96984, #96987 i #96988."},
+        sources = {dungeons, "journal.source.dalaran"},
     },
     {
         title = "Gurubashi pod wodą",
@@ -73,7 +73,7 @@ local stories = {
             {title = "Dokąd trafiają znaleziska",
                 text = "Przedmiot powierzony Mazu’konowi prowadzi inną drogą niż odbitki dla Kin’weelaya. Po powrocie do Grom’gol A Tale Spun Around the Fire pozwala podążyć za opowieścią dalej, do Sen’jin Village.", quests = {96774, 96078}},
         },
-        sources = {dungeons, "WoW: Forever · tekst The Drowned City i A Tale Spun Around the Fire."},
+        sources = {dungeons, "journal.source.gurubashi"},
     },
     {
         title = "Brackenwall, Jarl i spalona gospoda",
@@ -84,7 +84,7 @@ local stories = {
             {title = "Inne sprawy na tym samym bagnie",
                 text = "Zadania Jarla wynikają z życia na uboczu. Przyprawy i składniki z lokalnych stworzeń pomagają prześledzić codzienne potrzeby jego domu. Warto czytać je osobno od sprawy gospody, nawet gdy cele leżą blisko siebie.", quests = {1218, 1206}},
         },
-        sources = {"WoW: Forever · The Black Shield, Soothing Spices i Jarl Needs Eyes."},
+        sources = {"journal.source.brackenwall"},
     },
     {
         title = "Wyprawa na Alcaz",
@@ -95,7 +95,7 @@ local stories = {
             {title = "Sprawa wraca do Hordy",
                 text = "No Orc Left Behind i dalsze rozmowy prowadzą od losu konkretnych ludzi do pytania, kto powinien dowiedzieć się o więzieniu. Na kartach możesz sprawdzić, które polecenia dotyczyły wyspy, a które prosiły o złożenie meldunku.", quests = {95309, 95454, 95483}},
         },
-        sources = {dungeons, "WoW: Forever · The Secret Prison i No Orc Left Behind."},
+        sources = {dungeons, "journal.source.alcaz"},
     },
     {
         title = "Magram, Gelkis i droga do Shen’dralas",
@@ -108,7 +108,7 @@ local stories = {
             {title = "Czyje są ogrody",
                 text = "Dziennik i spotkania wokół zrujnowanych ogrodów odsłaniają osobny wątek. Eldre’Thalas i Shen’dralar wyjaśniają, dlaczego za południowym skrajem Desolace można natrafić na historię starszą od obecnego sporu.", quests = {93644, 93341, 93394}},
         },
-        sources = {riverglades, "WoW: Forever · Valley of Bones, Forlorn Gardens i Tattered Journal."},
+        sources = {riverglades, "journal.source.desolace"},
     },
     {
         title = "Rog’mar i Farholde po dwóch stronach rzeki",
@@ -132,7 +132,7 @@ local stories = {
             {title = "Kogo można spotkać na miejscu",
                 text = "Elbrim szuka śladów bliskich, a gnoll Fuzzle chce zemsty za zamknięcie w wieży. Pod ziemią Clubtoe szuka znajomych ogrów. Claire przychodzi z Farholde badać te same wykopaliska, ale dla niej Sunnyglade jest też rodzinną miejscowością.", quests = {94727, 94829, 94858, 94961, 94963, 95417, 95562, 95601, 95602, 95642, 95643}},
         },
-        sources = {"Warcraft: Orcs & Humans · odprawy misji Sunnyglade w kampaniach ludzi i orków.",
+        sources = {"journal.source.sunnyglade",
             "https://warcraft.wiki.gg/wiki/Warcraft:_Orcs_%26_Humans_missions",
             "https://www.wowhead.com/forever/quest=97884/armory-of-sunnyglade", rivergladesQuests},
     },
@@ -303,7 +303,7 @@ local stories = {
             {title = "Co wraca do Booty Bay",
                 text = "Profesor Phizzlethorpe prowadzi wyprawę do jaskini. Próbka klejnotu z późniejszego etapu trafia do Seahorna w Booty Bay. Na mapie to odległe punkty, ale dla załogi zatoki obie lokacje należą do tego samego szlaku.", quests = {665, 666, 669}},
         },
-        sources = {"WoW: Forever · Deep Sea Salvage oraz kolejne zadania Faldir’s Cove."},
+        sources = {"journal.source.faldir"},
     },
     {
         title = "Gdy Shimmering Flats potrzebuje sponsora",
@@ -314,7 +314,7 @@ local stories = {
             {title = "Technologia Venture Co.",
                 text = "Baron Revilgaz szuka dostępu do nowych regulatorów z maszyn Venture Co. Projekt jest u nadzorcy Cazzle’a przy Lake Nazferiti. Powrót z planami do Booty Bay spina sprawę dżungli z rywalizacją na pustynnym torze.", quests = {1180, 1181, 1182, 1183}},
         },
-        sources = {"WoW: Forever · Goblin Sponsorship i tekst o Fuel Regulator Blueprints."},
+        sources = {"journal.source.sponsor"},
     },
     {
         title = "Pola nad Mrocznym Portalem",
@@ -325,7 +325,7 @@ local stories = {
             {title = "Co pozostało na ziemi",
                 text = "Zadania Kum’ishy pokazują inną stronę krajobrazu. Bada kryształy i przedmioty, które można znaleźć na spalonej ziemi. Wyprawa wyjaśnia przez konkretne znaleziska, skąd wzięła się jego obsesja na punkcie miejscowych osobliwości.", quests = {2521, 2522, 3501}},
         },
-        sources = {portal, "WoW: Forever · To Serve Kum’isha i Kum’isha’s Endeavors."},
+        sources = {portal, "journal.source.kumisha"},
     },
     {
         title = "Silithidy od Feralas po Un’Goro",
@@ -420,7 +420,7 @@ local stories = {
 }
 
 local byQuest, byZone, contextByQuest = {}, {}, {}
-KH.QuestStories = {byQuest = byQuest, byZone = byZone, contextByQuest = contextByQuest}
+KH.QuestStories = {all = stories, byQuest = byQuest, byZone = byZone, contextByQuest = contextByQuest}
 for _, story in ipairs(stories) do
     for _, chapter in ipairs(story.chapters) do
         if chapter.quests and chapter.quests[1] then
