@@ -4571,8 +4571,12 @@ test("Chronicle and compact navigation stay independent and refresh in the curre
     eq(reader.actions[1].text,"War on the Woodpaw")
     assert(not reader.copyText:find(silithids.chapters[1].text,1,true))
     reader.actions[1].action()
-    eq(frame.page.TitleText.text,"War on the Woodpaw")
-    frame.pageBack.scripts.OnClick(frame.pageBack)
+    local journalQuest=frame.stories.questPane.page
+    eq(journalQuest.TitleText.text,"War on the Woodpaw")
+    assert(journalQuest:IsVisible() and not frame.page:IsShown() and frame.stories.rows[1]:IsVisible())
+    eq(ui.questCard, standalone)
+    journalQuest.back.scripts.OnClick(journalQuest.back)
+    assert(reader:IsVisible() and not journalQuest:IsVisible())
     eq(frame.stories.key,2862)
     frame.stories.back.scripts.OnClick(frame.stories.back)
     assert(frame.dashboard:IsShown() and not reader:IsVisible())
@@ -10470,6 +10474,112 @@ do
         end)
     end)
 
+    test("Story journal lays out The Black Shield beside its list and preserves the chapter through chain and map actions",function()
+        for _,language in ipairs({"plPL","enUS"}) do
+            session(language,function(login)
+                local a=login()
+                local ui,j,adapter,L=a.UI,a.StoryJournal,a.Adapter,a.Locale.Text
+                ui.news:Hide()
+                local snap=adapter.Snapshot()
+                snap.active,snap.completed={},{}
+                adapter.Snapshot=function() return snap end
+                local old,oldFollow=data[1251],data[1261]
+                data[1251]={name="The Black Shield",questLevel=35,requiredLevel=30,zoneOrSort=15,
+                    nextQuestInChain=1261}
+                data[1261]={name="The Black Shield, Part Two",zoneOrSort=15,preQuestSingle={1251}}
+                local read,details,name=adapter.CardQuest,adapter.Details,adapter.ZoneName
+                adapter.ZoneName=function(id) if id==15 then return "Dustwallow Marsh" end;return name(id) end
+                local status="blocked"
+                adapter.CardQuest=function(id,s)
+                    local q=read(id,s)
+                    if id==1251 then q.status,q.reason=status,"LEVEL_TOO_LOW" end
+                    return q
+                end
+                adapter.Details=function(q)
+                    local v=details(q)
+                    if q.id==1251 then
+                        v.start={"Black Shield — Dustwallow Marsh 29.6, 48.6"}
+                        v.finish={"Krog — Dustwallow Marsh 36.4, 31.9"}
+                        v.waypoints.start={{x=29.6,y=48.6,map=1445}}
+                        v.waypoints.finish={{x=36.4,y=31.9,map=1445}}
+                    end
+                    return v
+                end
+                ui.OpenStoryJournal("#1251")
+                local host=ui.chronicle
+                local p=host.stories
+                eq(p.shelf,"stories")
+                local page=p.reader.page
+                page.scroll:SetHeight(120)
+                page.scroll:SetVerticalScroll(41)
+                local function click(frame,text)
+                    for _,b in ipairs(frame.actions) do
+                        if b:IsVisible() and b.text==text then b.action();return end
+                    end
+                    error("Missing action "..text)
+                end
+                click(page,"The Black Shield")
+                local q=p.questPane.page
+                eq(q.TitleText.text,"The Black Shield")
+                eq(q.journalHeader.state.text,L("status.blocked"))
+                eq(q.journalHeader.chapter.text,L("journal.chapter",1))
+                eq(q.sections.pinnedStep.body.text,L("next.level",30))
+                assert(not q.meta.text:find(L("journal.tab"),1,true))
+                assert(q.meta.text:find("Dustwallow Marsh",1,true))
+                assert(q.meta.text:find("#1251",1,true))
+                local left,right=bounds(p.rows[1],host),bounds(q,host)
+                assert(left.x+left.w<right.x and right.w==p.reader:GetWidth())
+                local function layout()
+                    local icon,title,meta=bounds(q.journalHeader.icon,q),bounds(q.TitleText,q),bounds(q.meta,q)
+                    local step,scroll=bounds(q.sections.pinnedStep.frame,q),bounds(q.scroll,q)
+                    assert(icon.x+icon.w<title.x and title.y+title.h<=meta.y)
+                    assert(meta.y+meta.h<step.y and step.y+step.h<scroll.y and scroll.h>200)
+                    local back,report,copy=bounds(q.back,q),bounds(q.report,q),bounds(q.copy,q)
+                    assert(back.x+back.w<report.x and report.x+report.w<copy.x)
+                    assert(back.y==report.y and back.y==copy.y and scroll.y+scroll.h<back.y)
+                end
+                layout()
+                local pins={}
+                for _,b in ipairs(q.actions) do if b:IsVisible() and b.mapIcon:IsShown() then pins[#pins+1]=b end end
+                eq(#pins,2)
+                eq(pins[1].pinRole.text,L("pin.pickup"));eq(pins[2].pinRole.text,L("pin.finish"))
+                eq(pins[1].text,"Black Shield\nDustwallow Marsh 29.6, 48.6")
+                eq(pins[2].text,"Krog\nDustwallow Marsh 36.4, 31.9")
+                local x
+                a.Compendium.OpenMap=function(points) x=points[1].x;return false,"combat" end
+                pins[1].action();eq(x,29.6);assert(q.feedback:IsVisible())
+                pins[2].action();eq(x,36.4)
+                q.copy.scripts.OnClick()
+                eq(ui.textWindow.box.text,q.copyText)
+                assert(q.copyText:find(L("status.blocked"),1,true))
+                ui.textWindow:Hide()
+                q.report.scripts.OnClick();assert(ui.textWindow:IsShown());ui.textWindow:Hide()
+                click(q,L("chain.full"));drain()
+                assert(host.pageBack:IsVisible() and not p:IsShown())
+                host.pageBack.scripts.OnClick(host.pageBack)
+                assert(q:IsVisible() and not host.pageBack:IsShown())
+                eq(p.query,"#1251")
+                data[1251].name=string.rep("The Black Shield ",6)
+                status="ready"
+                ui.Update(adapter.Scan(17,snap),snap)
+                eq(q.journalHeader.state.text,L("status.ready"))
+                assert(q.TitleText:GetStringHeight()>20)
+                layout()
+                ui.RefreshQuestRewards(1251,true)
+                assert(q.copyText:find(L("status.ready"),1,true))
+                q.back.scripts.OnClick(q.back)
+                assert(page:IsVisible() and not q:IsVisible())
+                eq(page.scroll:GetVerticalScroll(),41)
+                eq(p.query,"#1251")
+                page.actions[1].action()
+                assert(q:IsVisible())
+                p.shelves.regions.scripts.OnClick()
+                assert(not q:IsVisible())
+                data[1251],data[1261]=old,oldFollow
+            end)
+        end
+    end)
+
     test("Story journal covers every quest-linked zone including the Redridge epilogue",function()
         for _,language in ipairs({"plPL","enUS"}) do
             session(language,function(login)
@@ -10685,10 +10795,17 @@ do
                 eq(j.Context(992,snap),nil)
                 eq(card.actions[1].text,"Well investigation")
                 card.actions[1].action()
-                eq(host.page.TitleText.text,"Well investigation")
-                assert(not host.page.copyText:find(book.chapters[2].text,1,true))
-                assert(not p:IsShown())
-                host.pageBack.scripts.OnClick(host.pageBack)
+                local quest=p.questPane.page
+                eq(quest.TitleText.text,"Well investigation")
+                assert(not quest.copyText:find(book.chapters[2].text,1,true))
+                assert(p:IsVisible() and p.rows[1]:IsVisible() and p.search:IsVisible())
+                assert(p.questPane:IsVisible() and not p.reader:IsShown())
+                eq(quest.journalHeader.chapter.text,a.Locale.Text("journal.chapter",2))
+                eq(quest.journalHeader.state.text,a.Locale.Text("status.ready"))
+                assert(not host.pageBack:IsShown() and not host.pageTrail:IsShown())
+                assert(quest.back:IsVisible() and quest.copy:IsVisible() and quest.report:IsVisible())
+                quest.back.scripts.OnClick(quest.back)
+                assert(not p.questPane:IsVisible() and p.reader:IsVisible())
                 eq(p.key,2862);eq(p.query,"#2862")
                 assert(p:IsVisible())
                 snap.completed[992]=true;snap.active={};snap.signature="turned in"

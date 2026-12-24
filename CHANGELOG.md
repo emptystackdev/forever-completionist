@@ -9,6 +9,7 @@
 - **See what to do next.** Locked chapters show quest options. Click one for directions and return to the same story. A counter shows how many chapters you have unlocked. Only unlocked text can be copied. The 34 stories with 82 chapters are available in English and Polish.
 - **Browse the history of 51 zones.** Zones brings 105 chapters from the regional guides into the journal. A guide opens its own zone in Stories. Try `/fc stories #1131` for Thunder Bluff.
 - **Follow quest chains.** Chains uses Questie links for your character and separates paths at forks. Search any step by name or ID. After a turn-in, read the available description or the quest objective if supplied by Questie.
+- **Inspect a quest without losing your place.** Quest details open beside the story list. The header shows the chapter and quest status. When both map pins are available, pickup and turn-in share a section. Back returns to the same reading position.
 - Fixed overlapping text, buttons and backgrounds when copying a guide, opening the zone picker or switching dialogs.
 
 ### Polski
@@ -18,6 +19,7 @@
 - **Sprawdź, co zrobić dalej.** Pod zamkniętym rozdziałem znajdziesz zadania. Kliknij jedno z nich, sprawdź drogę i wróć do tej samej historii. Licznik pokazuje liczbę odkrytych rozdziałów. Skopiować można tylko odsłonięty tekst. 34 wątki i 82 rozdziały są dostępne po polsku i angielsku.
 - **Poznaj historie 51 krain.** W zakładce Krainy znajdziesz 105 rozdziałów z przewodników. Z przewodnika przejdziesz do odpowiedniej krainy w Opowieściach. Wypróbuj `/fc historie #1131` w Thunder Bluff.
 - **Prześledź łańcuchy zadań.** Zakładka Łańcuchy korzysta z powiązań w Questie dla Twojej postaci. Pokazuje osobno odnogi i pozwala wyszukać dowolny etap po nazwie lub ID. Po oddaniu zadania zobaczysz dostępny opis lub cel zadania z Questie.
+- **Sprawdź zadanie w trakcie czytania.** Karta otwiera się obok listy opowieści. W nagłówku widać rozdział i status zadania. Gdy oba miejsca mają znaczniki, początek i oddanie znajdziesz razem w sekcji „Na mapie”. Przycisk „Wróć do opowieści” przywraca miejsce w tekście.
 - Poprawiono nakładające się teksty, przyciski i tła podczas kopiowania przewodnika, wybierania strefy i przełączania okien.
 
 ## 0.38.0

@@ -312,7 +312,22 @@ local function candidates(chapter, snapshot, proof)
     return rows
 end
 
-local function questLink(p, item, proof)
+-- Keep the library visible while inspecting a quest. A nested card (e.g.
+-- the full chain) can borrow the whole Chronicle and return to this spread.
+function Journal.QuestPane(host, visit)
+    local p = host.stories
+    if p.visit ~= visit or not p:IsVisible() then
+        p.visit = visit
+        p.shelf, p.scope, p.query, p.index = visit.shelf, visit.scope, visit.query, visit.index
+        p.key, p.position, p.expanded = visit.key, visit.position, visit.expanded
+        p.previous, p.backLabel = visit.previous, visit.backLabel
+        KH.settings.chronicleView = "stories"
+        KH.Chronicle.ShowDashboard(host)
+    end
+    return p.questPane
+end
+
+local function questLink(p, item, proof, chapter)
     local q = item.q
     local status = proof and "done" or q.status
     local zone = A.QuestZone(q)
@@ -322,11 +337,14 @@ local function questLink(p, item, proof)
         visual = {icon = status, detail = detail .. (zone and "  ·  " .. zone or "")},
         run = function()
             if InCombatLockdown() then print(L("journal.combat")); return end
-            p.position = p.reader.page.scroll:GetVerticalScroll()
+            local visit = {shelf = p.shelf, scope = p.scope, query = p.query, index = p.index,
+                key = p.key, expanded = p.expanded, position = p.reader.page.scroll:GetVerticalScroll(),
+                chapter = chapter, previous = p.previous, backLabel = p.backLabel}
+            p.search:ClearFocus()
             UI.QuestDetails(A.CardQuest(q.id) or q, function()
-                KH.settings.chronicleView = "stories"
-                KH.Chronicle.ShowDashboard(p.host)
-            end, L("journal.tab"), p.host, L("journal.back"))
+                p.visit = nil
+                Journal.Render(p)
+            end, nil, p.host, L("journal.back"), visit)
         end,
     }
 end
@@ -366,11 +384,11 @@ local function chapterSection(p, row, guide, index, snapshot, copy)
         body = body .. "\n\n" .. L("journal.proof") .. "  ·  #" .. proof
     end
     local first = proof and (hasProof and 1 or 0) or math.min(2, #links)
-    for i = 1, first do actions[#actions + 1] = questLink(p, links[i], links[i].q.id == proof) end
+    for i = 1, first do actions[#actions + 1] = questLink(p, links[i], links[i].q.id == proof, index) end
     if #links > first then
         actions[#actions + 1] = toggle(p, index, L(p.expanded[index] and "journal.less" or "journal.more", #links - first))
         if p.expanded[index] then
-            for i = first + 1, #links do actions[#actions + 1] = questLink(p, links[i]) end
+            for i = first + 1, #links do actions[#actions + 1] = questLink(p, links[i], false, index) end
         end
     end
     return {title = title, body = body, reading = proof ~= nil, actions = actions,
@@ -438,8 +456,12 @@ function Journal.Render(p, snapshot)
         end
     end
     local offset = (p.index - 1) * perPage
-    selected = selected or list[offset + 1]
-    selectStory(p, selected and selected.story.key)
+    -- A turn-in can remove the open quest from the In log filter.
+    -- Keep its detail until the player chooses another row or returns.
+    if not p.visit then
+        selected = selected or list[offset + 1]
+        selectStory(p, selected and selected.story.key)
+    end
     if p.search:GetText() ~= p.query then p.search:SetText(p.query) end
     p.hint:SetShown(p.query == "")
     p.clear:SetShown(p.query ~= "")
@@ -467,6 +489,13 @@ function Journal.Render(p, snapshot)
     p.before:SetEnabled(p.index > 1)
     p.after:SetEnabled(p.index < pages)
     p.pageText:SetText(#list > 0 and (offset + 1) .. "–" .. math.min(offset + perPage, #list) .. " / " .. #list or "0")
+    p.questPane:SetShown(p.visit ~= nil)
+    if p.visit then
+        p.reader:Hide()
+        p.empty:Hide()
+        p.reset:Hide()
+        return
+    end
     p.empty:SetShown(not selected)
     p.reset:SetShown(not selected and not (p.shelf == "chains" and not chains))
     p.reader:SetShown(selected ~= nil)
@@ -495,8 +524,11 @@ function Journal.Create(frame, text, button, rowIcon, edit)
     end
     local side, width = panel(20, 294), 270
     p.reader = panel(326, 558)
+    p.questPane = panel(326, 558)
+    p.questPane:Hide()
     p.shelves, p.shelf = {}, "stories"
     local function filter(scope, query)
+        p.visit = nil
         p.scope, p.query, p.index = scope, query, 1
         selectStory(p, nil)
         Journal.Render(p)
@@ -526,7 +558,11 @@ function Journal.Create(frame, text, button, rowIcon, edit)
     end
     for i = 1, perPage do
         local row = button(side, "", 12, -111 - (i - 1) * 64, width, function(self)
-            if self.key then selectStory(p, self.key); Journal.Render(p) end
+            if self.key then
+                p.visit = nil
+                selectStory(p, self.key)
+                Journal.Render(p)
+            end
         end, "action")
         row:SetHeight(61)
         Skin.CardAction(row)
@@ -543,6 +579,7 @@ function Journal.Create(frame, text, button, rowIcon, edit)
         p.rows[i] = row
     end
     local function page(delta)
+        p.visit = nil
         p.index = p.index + delta
         selectStory(p, nil)
         Journal.Render(p)
@@ -572,6 +609,7 @@ local function open(previous, host, query, story, backLabel)
     local frame = UI.chronicle
     frame.stories = frame.stories or frame.createStories()
     local p = frame.stories
+    p.visit = nil
     p.shelf = story and story.area and "regions" or "stories"
     local id = query and tonumber(query:match("^%s*#?(%d+)%s*$"))
     if id and not KH.QuestStories.byQuest[id] then
