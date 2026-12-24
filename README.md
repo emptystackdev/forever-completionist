@@ -26,12 +26,28 @@ Returning players see **What’s new** once per account after this update. Reope
 
 - **Finish a zone.** Use `/fc here` to see quests that count toward 100%, undiscovered places and rare kills. Each has its own checklist.
 - **Before you go.** Type `/fc prep` and search for any world zone, or go straight to a destination with `/fc prep westfall`. Find quests that start elsewhere, check their pickup points and open the first unfinished step of a chain.
-- **Unlock a story.** Open **Chronicle → Stories** or try `/fc stories feralas`. Follow the silithids into Tanaris and Un’Goro. Turn in one linked quest per chapter to unlock it on this character. Earlier turn-ins count.
+- **Read your story.** Open **Chronicle → Stories** or type `/fc stories`. Find a story by title, zone or quest ID.
 - **Complete a collection.** Find missing pets, mounts, books, toys and tabards. Open their cards to check sources and map locations where available.
 - **Prepare for a run.** Check dungeon quests, keys, raid access and supplies for your spec before leaving town.
 - **Choose an alt.** Try `/fc alts` to see who is closest to finishing another zone. Open `/fc stats` to revisit quest turn-ins, XP and money.
 
 **What counts for achievements?** Collection goals follow your faction and exclude shop offers. Rare kills need confirmation for this character from Forever Completionist or Forever Dungeon Journal. Sightings and manual marks don’t award points.
+
+## What happened after Feralas?
+
+Turn in **War on the Woodpaw** and open **Chronicle → Stories**. The first chapter follows two investigations that lead to the same silithid hive. The next clue takes you to Tanaris. In this example, **Gadgetzan Water Survey** is already in the quest log. Turning it in will unlock chapter two.
+
+![Silithids from Feralas to Un’Goro with the first chapter unlocked and Gadgetzan Water Survey in the quest log](docs/images/stories.png)
+
+Try `/fc stories feralas` or search by quest ID. **In log** finds stories with quests in your log. **Unlocked** finds stories you can read. Each chapter opens when this character turns in one of its listed quests. Earlier turn-ins count.
+
+- **Stories** has 34 storylines and 82 chapters in English and Polish.
+- **Zones** covers 51 places in 105 chapters. [Open the history of Thunder Bluff](docs/images/story-zones.png) with `/fc stories #1131`.
+- **Chains** uses Questie to show connected quests for this character. [See the Woodpaw chain in Feralas](docs/images/story-chains.png). Branches appear as separate paths.
+
+Select a quest to see the next step beside the story list. **The Black Shield** shows both map pins, so you can mark the burned inn or find Krog in Brackenwall Village. **Back to stories** takes you back to the same spot in the chapter.
+
+![The Black Shield beside the story list, with separate map buttons for pickup and turn-in in Dustwallow Marsh](docs/images/story-quest.png)
 
 ## Plan a trip
 
@@ -150,7 +166,7 @@ Drag the lower-right corner to resize the main window. The addon remembers the s
 
 Click **Open Chronicle** beside the current zone, left-click the book beside the minimap or type `/fc chronicle`. The **Progress** tab shows your next milestone, the zones closest to 100% and the goals you’ve already finished. Expand a row to see which quests are left. Click a dungeon row to open its plan.
 
-![Chronicle navigation with five tabs, nine completed zones and one quest left in Durotar and Desolace](docs/images/achievement-chronicle.png)
+![Chronicle navigation with six tabs, nine completed zones and one quest left in Durotar and Desolace](docs/images/achievement-chronicle.png)
 
 *Interface preview with sample progress. In the Zones list, expand Durotar or Desolace to see the last missing quest.*
 

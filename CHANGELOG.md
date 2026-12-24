@@ -4,22 +4,22 @@
 
 ### English
 
-- **Stories has its own tab in the Chronicle.** Pick a story on the left and read its chapters in order on the right. Zone story still covers the place itself. Open the full library with `/fc stories`, or search by title, zone or quest ID.
-- **Unlock chapters by turning in quests.** Each chapter requires one of its linked quests on this character. Earlier turn-ins count. Accepting a quest, finishing its objectives or completing another chapter leaves the text locked. A prologue without quests opens with its first quest chapter.
-- **See what to do next.** Locked chapters show quest options. Click one for directions and return to the same story. A counter shows how many chapters you have unlocked. Only unlocked text can be copied. The 34 stories with 82 chapters are available in English and Polish.
-- **Browse the history of 51 zones.** Zones brings 105 chapters from the regional guides into the journal. A guide opens its own zone in Stories. Try `/fc stories #1131` for Thunder Bluff.
-- **Follow quest chains.** Chains uses Questie links for your character and separates paths at forks. Search any step by name or ID. After a turn-in, read the available description or the quest objective if supplied by Questie.
-- **Inspect a quest without losing your place.** Quest details open beside the story list. The header shows the chapter and quest status. When both map pins are available, pickup and turn-in share a section. Back returns to the same reading position.
-- Fixed overlapping text, buttons and backgrounds when copying a guide, opening the zone picker or switching dialogs.
+- **Follow a story across zones.** Open **Chronicle → Stories** or type `/fc stories`. The library includes **34 stories with 82 chapters** in English and Polish. Try `/fc stories feralas` to follow the silithids from Feralas to Tanaris and Un’Goro.
+- **Unlock chapters as you turn in quests.** Turn in any one of a chapter’s listed quests on this character. Earlier turn-ins count. Accepting a quest or completing its objectives alone won’t unlock a chapter. An introduction or ending without quests opens with the first or last linked chapter.
+- **Pick up where you left off.** Search by title, zone or quest ID. **In log** finds stories with active quests. **Unlocked** shows those with at least one chapter to read. The counter tracks chapters, and **Copy unlocked text** includes only the ones you’ve earned.
+- **Explore 51 zones.** The **Zones** list brings **105 chapters** from the regional guides into the journal. Jump from a zone guide to its entry or try `/fc stories #1131` for Thunder Bluff. The guides remain available for background reading.
+- **Trace quest chains.** The first time you open **Chains**, the addon uses Questie data for your character’s race and class to build a searchable list. Paths split at forks and joins. After a turn-in you can read the description, see the quest objective if available, or check which quest you turned in.
+- **Check a quest without losing your place.** Select a quest to see its chapter, status and next step beside the story list. **On the map** groups pickup and turn-in when both pins are available. **Back to stories** restores your reading position.
+- Fixed overlapping text, buttons and backgrounds when copying a guide, opening the zone picker or switching between windows.
 
 ### Polski
 
-- **Opowieści mają własną zakładkę w Kronice.** Po lewej wybierasz wątek, po prawej czytasz rozdziały po kolei. Historia krainy nadal opisuje samo miejsce. Wpisz `/fc historie`, żeby przejrzeć całą bibliotekę lub szukać po tytule, strefie i ID zadania.
-- **Oddawaj zadania, żeby odkrywać rozdziały.** Wystarczy jedno z zadań powiązanych z danym rozdziałem. Liczą się też wcześniejsze oddania tej postaci. Przyjęcie zadania, wykonanie celów i ukończenie innego rozdziału nie odkrywają tekstu. Wstęp bez własnych zadań otwiera się razem z pierwszym rozdziałem, który ma zadania.
-- **Sprawdź, co zrobić dalej.** Pod zamkniętym rozdziałem znajdziesz zadania. Kliknij jedno z nich, sprawdź drogę i wróć do tej samej historii. Licznik pokazuje liczbę odkrytych rozdziałów. Skopiować można tylko odsłonięty tekst. 34 wątki i 82 rozdziały są dostępne po polsku i angielsku.
-- **Poznaj historie 51 krain.** W zakładce Krainy znajdziesz 105 rozdziałów z przewodników. Z przewodnika przejdziesz do odpowiedniej krainy w Opowieściach. Wypróbuj `/fc historie #1131` w Thunder Bluff.
-- **Prześledź łańcuchy zadań.** Zakładka Łańcuchy korzysta z powiązań w Questie dla Twojej postaci. Pokazuje osobno odnogi i pozwala wyszukać dowolny etap po nazwie lub ID. Po oddaniu zadania zobaczysz dostępny opis lub cel zadania z Questie.
-- **Sprawdź zadanie w trakcie czytania.** Karta otwiera się obok listy opowieści. W nagłówku widać rozdział i status zadania. Gdy oba miejsca mają znaczniki, początek i oddanie znajdziesz razem w sekcji „Na mapie”. Przycisk „Wróć do opowieści” przywraca miejsce w tekście.
+- **Śledź opowieść przez kilka krain.** Otwórz **Kronikę → Opowieści** lub wpisz `/fc historie`. W bibliotece znajdziesz **34 wątki i 82 rozdziały** po polsku i angielsku. Wpisz `/fc historie feralas`, żeby ruszyć śladem silithidów z Feralas przez Tanaris aż do Un’Goro.
+- **Odkrywaj rozdziały, oddając zadania.** Wystarczy oddać na tej postaci jedno z zadań przypisanych do rozdziału. Liczą się też zadania oddane wcześniej. Samo przyjęcie zadania lub wykonanie wszystkich celów nie odsłania tekstu. Wstęp i zakończenie bez własnych zadań otwierają się odpowiednio z pierwszym i ostatnim rozdziałem powiązanym z zadaniem.
+- **Wróć do rozpoczętych wątków.** Szukaj po tytule, krainie lub ID zadania. Filtr **W toku** pokazuje wątki z zadaniami w dzienniku, a **Odkryte** te z przynajmniej jednym odsłoniętym rozdziałem. Licznik pokazuje, ile rozdziałów udało Ci się odkryć. Skopiujesz tylko odkryty tekst.
+- **Poznaj historie 51 krain.** Na liście **Krainy** znajdziesz **105 rozdziałów** z przewodników. Z przewodnika przejdziesz do odpowiedniej krainy w Opowieściach. Wpisz `/fc historie #1131`, żeby otworzyć Thunder Bluff. Same przewodniki nadal możesz swobodnie czytać.
+- **Prześledź łańcuchy zadań.** Przy pierwszym otwarciu listy **Łańcuchy** addon pobiera z Questie powiązania dla rasy i klasy Twojej postaci. Dzieli łańcuch na odcinki tam, gdzie ścieżki się rozchodzą lub łączą. Po oddaniu zadania zobaczysz opis, dostępny cel z Questie albo sam wpis o oddaniu.
+- **Sprawdź zadanie w trakcie czytania.** Obok listy opowieści zobaczysz rozdział, status zadania i następny krok. Gdy oba miejsca mają znaczniki, sekcja **Na mapie** pokazuje razem początek i miejsce oddania. Przycisk **Wróć do opowieści** przywraca miejsce w tekście.
 - Poprawiono nakładające się teksty, przyciski i tła podczas kopiowania przewodnika, wybierania strefy i przełączania okien.
 
 ## 0.38.0
