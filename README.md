@@ -26,6 +26,7 @@ Returning players see **What’s new** once per account after this update. Reope
 
 - **Finish a zone.** Use `/fc here` to see quests that count toward 100%, undiscovered places and rare kills. Each has its own checklist.
 - **Before you go.** Type `/fc prep` and search for any world zone, or go straight to a destination with `/fc prep westfall`. Find quests that start elsewhere, check their pickup points and open the first unfinished step of a chain.
+- **Follow a story.** Try `/fc stories feralas` and follow the silithids into Tanaris and Un’Goro. The journal finds your chapter from active and turned-in quests. Reveal later chapters when you want to read ahead.
 - **Complete a collection.** Find missing pets, mounts, books, toys and tabards. Open their cards to check sources and map locations where available.
 - **Prepare for a run.** Check dungeon quests, keys, raid access and supplies for your spec before leaving town.
 - **Choose an alt.** Try `/fc alts` to see who is closest to finishing another zone. Open `/fc stats` to revisit quest turn-ins, XP and money.
@@ -135,7 +136,7 @@ Open **What’s left?** with **`/fc here`**. In the example below, the player ha
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.38.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.39.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Use `/fc language` to choose **English** or **Polski** for all characters. If an earlier version switched to Polish unexpectedly, select **English** once to restore it.
 

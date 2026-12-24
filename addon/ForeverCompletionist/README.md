@@ -2,7 +2,7 @@
 
 Brakuje Ci jednego questa do 100% strefy? Otwórz Kronikę, znajdź brakujące zadanie i sprawdź, gdzie je zacząć. Porównuj postępy swoich postaci, uzupełniaj kolekcje i zdobywaj osiągnięcia.
 
-Wersja 0.38.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja 0.39.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
 
 **Jak dotrzeć** podpowiada drogę w 105 zadaniach. W 102 z nich możesz zaznaczyć nowe punkty na mapie. W **The Twin Bears** (#92066) wybierz najpierw bramę w Azsharze, potem portal w tunelu. W **Deviate Hides** (#1486) karta wskaże górną grotę przy odbiorze i oddaniu zadania, a główne wejście podczas polowania. Po oddaniu zadania wskazówki znikną.
 
@@ -145,6 +145,8 @@ Select **What’s left? → Zone quests** to see the quests still needed in the 
 
 Use **`/fc here`** for the selected zone’s checklist and **`/fc explore`** to find missing places. Click a collection name to switch collections. Your character remembers the last one opened. Use **`/fc preview`** outside combat to test completion alerts. The alert and sound switches are in Settings.
 
+Open **Story journal** from **Zone → Guide**, **Zone story** in the Chronicle or `/fc stories`. Search 34 stories and 82 chapters by title, zone or linked quest ID. Try `/fc stories #2862`. **Started** includes stories with an active or turned-in quest on this character. The furthest chapter with a matching quest becomes your place to resume. Some stories cover both factions and optional branches. The chapter number shows where you are in the story. Select a hidden chapter to preview it, then use **Resume** to return. Copying a chapter leaves the other chapters out.
+
 Select **Before you go** in the zone picker or type **`/fc prep`**. Search all world zones by name or area ID, or use a shortcut such as **`/fc prep western plaguelands`**. The plan uses known pickups, objectives, item drops and turn-ins to find quests that begin outside your destination. When a chain has a clear order, click the row to open the first unfinished step. You can also select that step on the quest card. Switching destinations keeps your pinned zone and leaves zone progress unchanged.
 
 Results depend on Questie’s location data and your character’s progress. An empty plan means no matching quests were found for this character. Check the zone’s own quest list for completion.
@@ -216,7 +218,8 @@ Run `python addon/build_locales.py` from the repository root to regenerate the L
 - Kolejne 527 opisów obejmuje The Barrens, Stonetalon Mountains, Stranglethorn Vale, Duskwood i Eastern Plaguelands. Wśród nich są łańcuchy Venture Co., Kurzena i Yenniku, historia Darrowshire oraz warianty zadań Argent Dawn. [Dane questów z klienta](https://everfor.gg/quests/data/)
 - Elwynn Forest z Northshire oraz Darkshore mają łącznie 161 nowych opisów, od tropów Defias po dawne osady nocnych elfów.
 - Ostatnia partia dodaje 938 opisów w Ashenvale, Dun Morogh, Ironforge, Mount Hyjal, Orgrimmarze, Silithus, Stormwind i Zephras Isle. Przegląd dotychczasowych pakietów uzupełnił 75 dalszych wpisów, w tym zadania z Uldamanu w puli Badlands. [Dane questów z klienta](https://everfor.gg/quests/data/)
-- **Kronika wątków** ma 34 polskie historie z odnośnikami do questów i źródeł. Otworzysz je z przewodnika albo z karty powiązanego zadania. Odniesienia do książek Warcrafta sięgają do Przez Mroczny Portal włącznie.
+- **Dziennik opowieści** zawiera 34 historie i 82 rozdziały w obu językach. Otwórz **Strefa → Przewodnik**, **Historię krainy** w Kronice lub wpisz `/fc historie`. Szukaj po tytule, strefie lub ID powiązanego zadania, np. `/fc historie #2862`. Do opowieści trafisz też z karty zadania.
+- W **Rozpoczętych** zobaczysz historie z aktywnym lub oddanym zadaniem tej postaci. Otworzy się najdalszy potwierdzony rozdział. Numery rozdziałów wskazują miejsce w opowieści, która może obejmować poboczne zadania i obie frakcje. Odsłoń pojedynczy rozdział i wybierz **Wznów**, żeby wrócić. Kopiujesz wyłącznie czytany rozdział. Odniesienia do książek Warcrafta sięgają do Przez Mroczny Portal włącznie.
 
 Do wyświetlania katalogu tłumaczeń zainstaluj i włącz Forever Rosetta Stone z dołączonym polskim pakietem danych. Kronika odczytuje `plPL` nawet wtedy, gdy interfejs gry jest po angielsku. Wybierz `/frs api on` i `/reload`, jeśli chcesz używać Rosetta Stone jako samej bazy. [Forever Rosetta Stone v1.10.3](https://github.com/rphlmr/forever-rosetta-stone/releases/tag/v1.10.3) · [Dokumentacja API](https://github.com/rphlmr/forever-rosetta-stone/blob/main/docs/api.md)
 

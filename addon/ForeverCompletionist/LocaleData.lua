@@ -284,6 +284,226 @@ KH.LocaleBundles = {
             },
         },
         ["stories"] = {
+            ["1175"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "The racers need hands, parts and fresh ideas. The crews' requests tell you how things are going at the track. Finding a sponsor for Pozzik solves one problem and sends you to another continent.",
+                        ["title"] = "Racing on the salt flats",
+                    },
+                    {
+                        ["text"] = "Baron Revilgaz wants the new regulators fitted to Venture Co. machines. Foreman Cazzle has the plans by Lake Nazferiti. Take them back to Booty Bay and you will see what a jungle operation has to do with a rivalry on a desert racetrack.",
+                        ["title"] = "Venture Co. engineering",
+                    },
+                },
+                ["title"] = "A Sponsor for the Shimmering Flats",
+            },
+            ["1251"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "A few objects survived the fire at the Shady Rest Inn. The Black Shield follows one of them from witness to witness. The people who recognize it can tell you more than the ashes can.",
+                        ["title"] = "Clues by the road",
+                    },
+                    {
+                        ["text"] = "Jarl lives far from the settlements. His requests for spices and ingredients from local creatures give a glimpse of daily life in the marsh. His errands and the inn investigation sometimes take you down the same road.",
+                        ["title"] = "A household in the marsh",
+                    },
+                },
+                ["title"] = "Brackenwall, Jarl and the burned inn",
+            },
+            ["1367"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "Both centaur clans in Desolace want to turn newcomers against their rivals. Taking one side opens its quests and costs you favor with the other. Economic Warfare shows how much of this struggle is about supplies.",
+                        ["title"] = "An alliance of convenience",
+                    },
+                    {
+                        ["text"] = "Beyond the centaur camps the trail leads to outcasts, scattered bones and necromancy. The journey crosses a border here. Look under Shen’dralas for the next stretch of the road.",
+                        ["title"] = "Valley of Bones",
+                    },
+                    {
+                        ["text"] = "A journal and the people around the ruined gardens lead back to Eldre’Thalas and the Shen’dralar. Their story on the southern edge of Desolace predates the quarrel between the clans.",
+                        ["title"] = "Who tended the gardens?",
+                    },
+                },
+                ["title"] = "Magram, Gelkis and the road to Shen’dralas",
+            },
+            ["1450"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "In Tides of Darkness, Kurdran Wildhammer welcomes the Alliance to Aerie Peak and his riders take to the air. When Swiftwing’s offspring vanishes, the gryphon master’s search reaches far beyond the stronghold.",
+                        ["title"] = "Kurdran’s riders",
+                    },
+                    {
+                        ["text"] = "The Revantusk say the Wildhammer train gryphons to hunt trolls with help from the elves of Quel’Danil. Markhor wants a trophy from an old gryphon. Otho wants a warning delivered to the well at Aerie Peak.",
+                        ["title"] = "A message for the dwarves",
+                    },
+                },
+                ["title"] = "Aerie Peak and the Wildhammer gryphons",
+            },
+            ["1690"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "The Wastewander drove the water company's workers away from the wells. That explains Bilgewhizzle's orders, the bounty on Caliph and the reward for every recovered water pouch. In Gadgetzan, water can even buy a power supply for a research project.",
+                        ["title"] = "Who controls the wells?",
+                    },
+                    {
+                        ["text"] = "Thirst drives Marin to try the glands of desert creatures. When the local dew tastes awful, Sprinkle remembers a mushroom from the Hinterlands that used to save her sister's cooking. Now she needs someone to fetch the ingredient that might make the drink palatable.",
+                        ["title"] = "Marin Noggenfogger's drink",
+                    },
+                },
+                ["title"] = "Gadgetzan's Fight for Water",
+            },
+            ["2521"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "In Beyond the Dark Portal, Nethergarde is the first line of defense when the orcs return from Draenor. In Forever you can stand between the keep and the portal and see how little ground separated the garrison from the invasion.",
+                        ["title"] = "Nethergarde in the novels",
+                    },
+                    {
+                        ["text"] = "Kum'isha studies crystals and other objects scattered across the scorched ground. His errands let you handle some of the finds that have made the peculiarities of this place an obsession for him.",
+                        ["title"] = "What the land left behind",
+                    },
+                },
+                ["title"] = "The Fields by the Dark Portal",
+            },
+            ["2742"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "Nimboya accuses the Witherbark of betraying Thrall. The Revantusk have a grievance of their own with Ti’ik. Rin’ji knows a member of his clan needs something to offer before asking the Horde for a rescue.",
+                        ["title"] = "An old alliance",
+                    },
+                    {
+                        ["text"] = "The venom of ordinary spiders near Shadra’Alor is too weak to explain what is in the bottles. Lydon needs the trolls of Sen’jin to explain a Witherbark ritual. The discovery draws attention as far away as Undercity.",
+                        ["title"] = "The apothecaries’ bottles",
+                    },
+                },
+                ["title"] = "The Witherbark from Grom’gol to Shadra’s altar",
+            },
+            ["2862"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "The tauren of Camp Mojache face ever bolder Woodpaw raids. At Feathermoon the night elves are missing a courier, Raschal. The Horde intercepts the gnolls' plans while the Alliance investigates a knife and searches for packs. Both trails lead to the Zukk'ash hive.",
+                        ["title"] = "Two investigations in one forest",
+                    },
+                    {
+                        ["text"] = "In Tanaris the water company needs new wells for Gadgetzan. Water vanishes near the Centipaar hive and a surveyor disappears in the Gaping Chasm. Pestlezugg examines the samples. His report reaches the very people hearing about the silithids in Feralas.",
+                        ["title"] = "Wells running dry",
+                    },
+                    {
+                        ["text"] = "Gadgetzan wants to know how the colonies work together. In Un'Goro, Pestlezugg uses the workers' scent to lure out the Gorishi queen and gathers evidence to put before the leaders of both factions.",
+                        ["title"] = "A colony in the crater",
+                    },
+                },
+                ["title"] = "Silithids from Feralas to Un'Goro",
+            },
+            ["2866"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "The first elven scouts found Solarsal deserted. The arrival of the naga changes Shandris's assessment. With the stronghold to defend, she sends a small force under Latronicus to find out what the Hatecrest are after.",
+                        ["title"] = "Eyes on Feathermoon",
+                    },
+                    {
+                        ["text"] = "Troyas needs an old chronicle to identify a staff. Daryn will lend it in exchange for a photograph of a giant turtle in the Hinterlands. First, collect a camera from Curgle in Tanaris. Only then can Troyas investigate the staff and the fires still burning in Ravenwind.",
+                        ["title"] = "A book for a turtle photo",
+                    },
+                },
+                ["title"] = "Elven Relics of Solarsal and Ravenwind",
+            },
+            ["2872"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "Two bartenders make a wager and promise to send a bottle to Booty Bay. A stolen shipment leads to Cuergo and his crew. Cartel jobs at the same camp reveal how the pirates use shipping schedules to plan their raids.",
+                        ["title"] = "Whose rum is stronger?",
+                    },
+                    {
+                        ["text"] = "Fizzgrimble has a delivery for a sister port in Riverglades, another reason for Steamwheedle to keep the sea lanes safe. The Cartel also accepts materials for sails and weapons from those trying to regain its trust.",
+                        ["title"] = "The other end of the trade route",
+                    },
+                },
+                ["title"] = "Steamwheedle and the Pirates on the Booty Bay Run",
+            },
+            ["2973"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "Krueg wants to make a cloak for Korrin. When he hears about the tauren you met while collecting wings, he recognizes the Grimtotem and remembers Belgrom's bounty in Orgrimmar. Elsewhere in the forest, a Grimtotem ambush leaves Blaise able to communicate only in writing.",
+                        ["title"] = "Why Camp Mojache wants horns",
+                    },
+                    {
+                        ["text"] = "Kindal and Jer'kai discover dragon hatchlings in Grimtotem cages. They want the prisoners freed before anyone can move them. Later you learn how much care a single surviving egg needs once the fighting is over.",
+                        ["title"] = "Cages on the hillside",
+                    },
+                },
+                ["title"] = "The Grimtotem and the Dragons of Feralas",
+            },
+            ["299"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "Whelgar wants the finds from the wetlands back. In Forever, another trail leads through the thicket to the Dragonmaw. Open the Maw sends you to investigate the guards at the entrance and the orders they carry.",
+                        ["title"] = "A dig on disputed ground",
+                    },
+                    {
+                        ["text"] = "Elder Knowledge takes the relic all the way to Thunder Bluff. Earthen Echo brings it to Muln Earthfury in Mulgore. Digging it up was only the first step. Now someone has to work out what it is.",
+                        ["title"] = "Who can identify the find?",
+                    },
+                },
+                ["title"] = "Whelgar's Excavation and the Relic",
+            },
+            ["3367"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "Ironforge is looking for the Suntara stones. Dorius, badly wounded, has news from the dig. His letter describes a crew enslaved by magic and the work Lathoric forces them to do beneath the gorge.",
+                        ["title"] = "What the dig uncovered",
+                    },
+                    {
+                        ["text"] = "Freeing the archaeologists means finding the link between the altar and an artifact guarded by the Twilight's Hammer. Lathoric still commands the construct the crew labored over.",
+                        ["title"] = "The altar, the relic and Obsidion",
+                    },
+                },
+                ["title"] = "Suntara and Dorius's Last Letter",
+            },
+            ["3441"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "Windblade wants to break the Dark Iron defenses before the guards can react. Elementals and golems supply the flame, overseers’ weapons form the shaft and followers of Ragnaros hold the protective enchantment.",
+                        ["title"] = "A plan for four towers",
+                    },
+                    {
+                        ["text"] = "Squire Maltrake takes over once the torch is ready. Leave a fire inside each tower that the garrison cannot put out. A sealed chest awaits your return.",
+                        ["title"] = "From the forge to the towers",
+                    },
+                },
+                ["title"] = "Windblade’s torch and the watchtowers",
+            },
+            ["3445"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "Angelas wants news of the researcher who left Ratchet to study troll ruins. Memories of serpent statues in the Swamp of Sorrows help Marvon identify a symbol on a stone in his workshop. He also studies Sandfury ornaments he thinks were modeled on Gahz'rilla.",
+                        ["title"] = "The serpent on Marvon's stone",
+                    },
+                    {
+                        ["text"] = "Yeh'kinya asks for the essence of birds in Feralas to investigate their place in troll belief. The trail leads to a relic in Jintha'Alor and an envoy from Zandalar who knows the history of Hakkar.",
+                        ["title"] = "Screecher spirits and Yeh'kinya's prophecy",
+                    },
+                },
+                ["title"] = "Marvon, Yeh'kinya and the Sunken Temple",
+            },
+            ["527"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "In Tides of Darkness, Lothar and the survivors of Stormwind land at Southshore. Stand on the docks and look up the roads into Lordaeron. For the people who met those ships, the war in the south had just arrived at home.",
+                        ["title"] = "A harbor for refugees",
+                    },
+                    {
+                        ["text"] = "The Forsaken open the Battle of Hillsbrad by striking at the settlements that feed their enemies. The orders keep the same name as you move from farmhands and supplies to increasingly well defended positions.",
+                        ["title"] = "Orders from Tarren Mill",
+                    },
+                    {
+                        ["text"] = "Elixir of Agony begins with an ordinary list of ingredients. The intended use of the mixture connects the work of the apothecaries to the fighting in the fields.",
+                        ["title"] = "The apothecaries’ work",
+                    },
+                },
+                ["title"] = "Hillsbrad between Southshore and Tarren Mill",
+            },
             ["533"] = {
                 ["chapters"] = {
                     {
@@ -301,6 +521,19 @@ KH.LocaleBundles = {
                 },
                 ["title"] = "The Perenoldes and the Syndicate",
             },
+            ["544"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "A prisoner and the patrols in Alterac draw the Horde into Dalaran’s affairs. Prison Break In and Dalaran Patrols introduce the people who guard the border. Blood in the Streets raises the question of getting inside.",
+                        ["title"] = "Outside the gates",
+                    },
+                    {
+                        ["text"] = "Heart of Disruption opens a way underground. The arcane source, the cores left by constructs and a book about the founding of Dalaran offer three different lines of inquiry on the same expedition.",
+                        ["title"] = "Beneath the city",
+                    },
+                },
+                ["title"] = "Dalaran from the patrols to the sewers",
+            },
             ["583"] = {
                 ["chapters"] = {
                     {
@@ -317,6 +550,237 @@ KH.LocaleBundles = {
                     },
                 },
                 ["title"] = "Nesingwary and the three jungle trials",
+            },
+            ["629"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "Stories of old troll rituals lead out from Grom’gol to Vile Reef. Kin’weelay hopes to read the traces of the past. Others see a chance to take what the Gurubashi left behind.",
+                        ["title"] = "Kin’weelay’s search on the reef",
+                    },
+                    {
+                        ["text"] = "In the Drowned City you make rubbings so the inscriptions can travel without the stone. The Saltseers are collecting artifacts for their own purposes in the same ruins.",
+                        ["title"] = "The tablets of I’lalai",
+                    },
+                    {
+                        ["text"] = "The object entrusted to Mazu’kon follows a different route from Kin’weelay’s rubbings. Back at Grom’gol, A Tale Spun Around the Fire carries the story onward to Sen’jin Village.",
+                        ["title"] = "Where the finds go",
+                    },
+                },
+                ["title"] = "The drowned ruins of the Gurubashi",
+            },
+            ["663"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "It is easy to stick to the roads between Hammerfall and Stromgarde. Take the path down to the cove and you find the Blackwater crew, with people and cargo to retrieve beyond the reach of anyone on shore.",
+                        ["title"] = "Beyond the mountains",
+                    },
+                    {
+                        ["text"] = "Professor Phizzlethorpe leads an expedition into the cave. A gem sample later makes its way to Seahorn in Booty Bay. To the crew at the cove, those distant points on the map are stops on a familiar route.",
+                        ["title"] = "A return to Booty Bay",
+                    },
+                },
+                ["title"] = "Blackwater Business in Faldir's Cove",
+            },
+            ["7701"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "Maltorius left the Brotherhood for a post in a Dark Iron mine. Burninate suspects he traded the flux recipe for the job. A single trip into the Slag Pit can recover the plans and carry out Oilfist’s orders.",
+                        ["title"] = "The overseer who changed sides",
+                    },
+                    {
+                        ["text"] = "Recovering the recipe lets Burninate restart production. Deliveries keep the forge working, and expeditions into Blackrock Depths eventually supply residue for the mixture.",
+                        ["title"] = "Back at the forge",
+                    },
+                    {
+                        ["text"] = "When innkeepers on both sides hear about the enslaved workers, they find a use for newly enchanted hearthstones. Their errands begin with a more immediate shortage of food.",
+                        ["title"] = "Prisoners in the Slag Pit",
+                    },
+                },
+                ["title"] = "The Thorium Brotherhood’s stolen flux",
+            },
+            ["7839"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "The Revantusk hold the coast, the Witherbark their villages and the Vilebranch the temples around Jintha’Alor. Yayo’jin warns that shared ancestry offers the trolls on the beach little protection from Vilebranch raids.",
+                        ["title"] = "Three clans in the hills",
+                    },
+                    {
+                        ["text"] = "The Vilebranch kidnapped Elder Torntusk and killed Malkhor, Markhor’s brother and captain of the guard, in a single raid. The Revantusk need to free the elder, recover the captain’s remains and find someone to lead the guard.",
+                        ["title"] = "One night, two families",
+                    },
+                    {
+                        ["text"] = "Torntusk suspects the vessels in Hexx’s rituals are driving the Vilebranch to greater violence. In the same fortress, Yeh’kinya seeks a relic said to hold power over Hakkar’s essence.",
+                        ["title"] = "The priestess and her rituals",
+                    },
+                },
+                ["title"] = "The raid on the Revantusk",
+            },
+            ["81786"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "Korlian sends expeditions through the portal to the Emerald Dream’s versions of Skulk Rock, Shaol’watha and Agol’watha. Familiar landmarks guide you to the scouts and the places touched by the Nightmare.",
+                        ["title"] = "Familiar places in the Dream",
+                    },
+                    {
+                        ["text"] = "The scouts search for lost druids and belongings taken by creatures of the Dream. Korlian asks gatherers for plants, ore and shells whose magic could help reverse the damage.",
+                        ["title"] = "What can be reclaimed",
+                    },
+                },
+                ["title"] = "Beyond the portal at Seradane",
+            },
+            ["81855"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "Arunnel sends expeditions through the portal in the Dream Bough. The peaks and ruins are still good landmarks in the Dream. The children of Cenarius have fallen to the Nightmare. An egg lies in the pavilion at Oneiros, guarded by corrupted dragons.",
+                        ["title"] = "The Twin Colossals in the Dream",
+                    },
+                    {
+                        ["text"] = "A keeper's notes lie on the slopes. Alondrius still wanders between the peaks. Arunnel's search leads all the way to the ruins of Ravenwind, where Treemender sleeps as harpies close in.",
+                        ["title"] = "Missing druids and traces of the keepers",
+                    },
+                },
+                ["title"] = "The Emerald Dream Beyond the Dream Bough",
+            },
+            ["8555"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "Accounts of the opening of the gates of Ahn'Qiraj tell how Anachronos entrusted an adventurer with recovering the pieces of the scepter, each tied to a different dragonflight. It is one reason so many traces of the event lead back to Tanaris.",
+                        ["title"] = "Anachronos's charge",
+                    },
+                    {
+                        ["text"] = "Only Narain can decipher Azuregos's notes. He needs a manual that Doctor Weavil scattered across Azeroth in pieces. Once translated, the notes reveal plans for a buoy. Building it will take rare materials.",
+                        ["title"] = "A dragon's manuscript and a missing manual",
+                    },
+                },
+                ["title"] = "Chronicle of the Scepter of Ahn'Qiraj",
+            },
+            ["93786"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "Krom’rosh traces the human advance to the occupation of Meadowsbrook. He raids farms to feed his recruits. Across the river, Farholde depends on the sawmill’s lumber and the Wheelers’ hay to hold the fort.",
+                        ["title"] = "Farm, sawmill and garrison",
+                    },
+                    {
+                        ["text"] = "Cornelius watches the Horde move onto the plain. He wants to stop its poachers, recruits and supply lines. Neza is hunting a Farholde scout who keeps getting in the way of her own reconnaissance.",
+                        ["title"] = "The view from the tower",
+                    },
+                },
+                ["title"] = "Rog’mar and Farholde across the river",
+            },
+            ["93976"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "Kreza knows Friz from earlier deals. Farholde trades hides for her ammunition. When the Eastsea pirates start taking cargo, Friz and port manager Whizzbuzz each have a reason to strike back.",
+                        ["title"] = "A port with two customers",
+                    },
+                    {
+                        ["text"] = "The attack on Windstead lets the pirates push inland while reinforcements arrive by sea. Whizzbuzz plans to cut that route with their own powder. Friz has a message of her own for Captain Bentcoin.",
+                        ["title"] = "Windstead and the Eastsea ships",
+                    },
+                    {
+                        ["text"] = "Friz does business in Booty Bay and Steamwheedle Port. One deal brings a Bloodsail contract and trouble with the Venture Co. Another begins with a crate awaiting clearance and ends with a hunt for a debtor in Tanaris.",
+                        ["title"] = "Freight across the sea",
+                    },
+                },
+                ["title"] = "Powderfuse Port and the pirate trade",
+            },
+            ["94613"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "The Wheelers raise horses for the garrison. Turner replants the cleared woodland and Cassandra shares her surplus with his lumberjacks. The errands take you to the farms that sustain life inside the walls.",
+                        ["title"] = "Keeping the garrison supplied",
+                    },
+                    {
+                        ["text"] = "Rowland and Lowley tend the wounded and honor the fallen. When illness spreads among the soldiers, an investigation into the drinking water begins at the chapel.",
+                        ["title"] = "Chapel and infirmary",
+                    },
+                    {
+                        ["text"] = "The trail begins with a child in tears and a request for apples. Finding what Emma really misses takes you to the port inn, where you learn what keeps her father from coming home.",
+                        ["title"] = "Tessa, Gray and Emma",
+                    },
+                },
+                ["title"] = "The people of Farholde",
+            },
+            ["94744"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "Krom’rosh has lost contact with the party that left with his brother. Demar searches for Riftan’s patrol and Marshal Ryan. Both trails lead to Twilight’s Shroud, where a siege and a rescue reveal the reach of Kilgar’s power.",
+                        ["title"] = "Missing patrols",
+                    },
+                    {
+                        ["text"] = "Reports of cultists moving through caves at night lead to another Twilight’s Hammer stronghold. Krom’rosh and Demar want its commander overthrown. Tran’gul and Ashe seek records of the cult’s magic.",
+                        ["title"] = "A fortress beneath the mountains",
+                    },
+                    {
+                        ["text"] = "A mold recovered in Krol’dok goes back to the forge in your settlement. Several Alliance trophies still carry a strange energy that must be cleansed before anyone can use them.",
+                        ["title"] = "What comes home",
+                    },
+                },
+                ["title"] = "The western front and hidden Krol’dok",
+            },
+            ["95262"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "You can see Alcaz from the shore of Dustwallow. It takes The Secret Prison to explain what the island’s isolation conceals. Beyond the patrols, your party must find out who is being held and why.",
+                        ["title"] = "An island in plain sight",
+                    },
+                    {
+                        ["text"] = "No Orc Left Behind follows individual prisoners. The conversations that follow raise a wider question. Who in the Horde needs to know about Alcaz? The quest cards distinguish work on the island from the reports that follow.",
+                        ["title"] = "A report for the Horde",
+                    },
+                },
+                ["title"] = "An expedition to Alcaz",
+            },
+            ["95418"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "Clugfist and his fellow ogres left the Twilight’s Hammer. Tran’gul appeals to the old alliance between orcs and ogres, but strength earns respect in Bolder’ok. Na’zok keeps his place on their land by supplying roast meat from his farm.",
+                        ["title"] = "Life after the cult",
+                    },
+                    {
+                        ["text"] = "Jezap charges for bouts and conducts a little business on the side. The Horde enters the arena to earn the ogres’ respect. The Alliance sees the spectacle through the eyes of a captive scout, Dunston Willis.",
+                        ["title"] = "Jezap’s show",
+                    },
+                    {
+                        ["text"] = "Gobam knows Snufflesnout’s habits better than the promoter does. Hamur fits weapons for fighters smaller than an ogre. Bal and Mog share a body and disagree over what makes a fighter effective.",
+                        ["title"] = "Between bouts",
+                    },
+                },
+                ["title"] = "The Bolder’ok ogres and the Bloodmaster’s arena",
+            },
+            ["95983"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "Cornelius and Neza recognize the tooth marks on a skull. Both hunts use the cry of a wounded bird to lure out a lion. In the river, a second predator threatens Wheatley’s horses. Tan’jani offers a reward for Ghostmaw’s fang.",
+                        ["title"] = "Tracks on the plain",
+                    },
+                    {
+                        ["text"] = "Gelinda has found rock worth mining. She needs the dragons cleared out of the cave and a sample to show prospective partners. Both jobs serve the same venture.",
+                        ["title"] = "A mine on paper",
+                    },
+                    {
+                        ["text"] = "Sleebo hopes to power a machine with marsh gas. Argo wants to prove there really is a monster in the water. Both want a field test, though only one knows what to expect.",
+                        ["title"] = "Experiments by the water",
+                    },
+                },
+                ["title"] = "Hunters and inventors of Riverglades",
+            },
+            ["97884"] = {
+                ["chapters"] = {
+                    {
+                        ["text"] = "Sunnyglade appears in both campaigns of Warcraft: Orcs & Humans. Mirelle Tremayne remembers the fire that took the settlement and her family’s armory. She died in Lordaeron in the Second War. Now she sends you from Undercity to recover her family’s book.",
+                        ["title"] = "The old armory",
+                    },
+                    {
+                        ["text"] = "After the Twilight’s Hammer attack, Demar thinks of the refugees in Farholde. Tran’gul fears Rog’mar could be next. Both sides search the ruins for records that might identify the person directing the attacks.",
+                        ["title"] = "Both sides return",
+                    },
+                    {
+                        ["text"] = "Elbrim searches for loved ones and Fuzzle wants revenge for his time locked in the tower. Below ground, Clubtoe looks for his fellow ogres. Claire came from Farholde to study the dig, but Sunnyglade is also her hometown.",
+                        ["title"] = "Among the ruins",
+                    },
+                },
+                ["title"] = "Sunnyglade after two wars",
             },
         },
         ["strings"] = {
@@ -1221,6 +1685,39 @@ KH.LocaleBundles = {
             ["guide.zone_story_button"] = "Zone story",
             ["guide.zone_subtitle"] = "Guide   ·   WoW: Forever",
             ["instances.title"] = "Instances",
+            ["journal.active"] = "In log  ·  Chapter %d/%d",
+            ["journal.all"] = "All stories",
+            ["journal.back"] = "Back to journal",
+            ["journal.begin"] = "Read from the start",
+            ["journal.chapter"] = "Chapter %d of %d",
+            ["journal.combat"] = "Open the story journal after combat.",
+            ["journal.confirmed"] = "Turned in  ·  %s",
+            ["journal.copy"] = "Copy chapter",
+            ["journal.count"] = "Stories shown  %d / %d  ·  Quests in your log come first",
+            ["journal.empty"] = "No stories here yet. Select All stories to browse the journal.",
+            ["journal.log"] = "In your log  ·  %s",
+            ["journal.otherHide"] = "Hide other quests (%d)",
+            ["journal.otherShow"] = "Show other quests (%d)",
+            ["journal.preview"] = "Preview  ·  Chapter %d of %d",
+            ["journal.resume"] = "Resume at %d/%d",
+            ["journal.reveal"] = "Reveal chapter %d",
+            ["journal.search"] = "Search by story, zone or quest ID",
+            ["journal.source.alcaz"] = "WoW: Forever · The Secret Prison and No Orc Left Behind.",
+            ["journal.source.brackenwall"] = "WoW: Forever · The Black Shield, Soothing Spices and Jarl Needs Eyes.",
+            ["journal.source.dalaran"] = "WoW: Forever · Quest logs #544, #92434, #96984, #96987 and #96988.",
+            ["journal.source.desolace"] = "WoW: Forever · Valley of Bones, Forlorn Gardens and Tattered Journal.",
+            ["journal.source.faldir"] = "WoW: Forever · Deep Sea Salvage and the following quests in Faldir’s Cove.",
+            ["journal.source.gurubashi"] = "WoW: Forever · The Drowned City and A Tale Spun Around the Fire.",
+            ["journal.source.hillsbrad"] = "WoW: Forever · Battle of Hillsbrad and Elixir of Agony.",
+            ["journal.source.jungle"] = "WoW: Forever · Tiger Mastery, Panther Mastery, Raptor Mastery and The Green Hills of Stranglethorn.",
+            ["journal.source.kumisha"] = "WoW: Forever · To Serve Kum’isha and Kum’isha’s Endeavors.",
+            ["journal.source.portal"] = "Aaron Rosenberg and Christie Golden, Beyond the Dark Portal.",
+            ["journal.source.sponsor"] = "WoW: Forever · Goblin Sponsorship and the description of Fuel Regulator Blueprints.",
+            ["journal.source.sunnyglade"] = "Warcraft: Orcs & Humans · Sunnyglade mission briefings in the human and orc campaigns.",
+            ["journal.source.syndicate"] = "WoW: Forever · Infiltration, Lord Aliden Perenolde and Dark Council.",
+            ["journal.source.tides"] = "Aaron Rosenberg, Tides of Darkness.",
+            ["journal.started"] = "Started",
+            ["journal.title"] = "Story journal",
             ["keys.catalog"] = "Tracks keys acquired by this character. Visit the bank to update its contents.",
             ["keys.empty"] = "No keys match these filters.",
             ["keys.first.11000"] = "Start Dark Iron Legacy with Franclorn Forgewright in Blackrock Mountain.",
@@ -1381,14 +1878,14 @@ KH.LocaleBundles = {
             ["mounts.usable"] = "Can summon this mount.",
             ["mounts.waiting"] = "Waiting for the game to load your mounts.",
             ["news.again"] = "Type /fc news to see these notes again.",
-            ["news.chain"] = "Find your place in a chain",
-            ["news.chainBody"] = "Open Full quest chain to see a step in your log. If several are active, click In log to cycle through them.",
             ["news.close"] = "Close",
-            ["news.open"] = "Search quests",
-            ["news.pins"] = "Pick the right waypoint",
-            ["news.pinsBody"] = "105 quests have new directions under Getting there. On The Twin Bears (#92066), you can mark the gate to Blackmaw Hold and the portal inside the tunnel separately.",
-            ["news.step"] = "Keep your next step in sight",
-            ["news.stepBody"] = "Open a quest in the compact window or the Chronicle. Short directions stay at the top as you scroll through the card.",
+            ["news.journal"] = "34 stories across Azeroth",
+            ["news.journalBody"] = "Select Guide in Zone or Zone story in the Chronicle, then Story journal. You can also type /fc stories and search by title, zone or quest ID.",
+            ["news.open"] = "Open story journal",
+            ["news.resume"] = "Find your chapter",
+            ["news.resumeBody"] = "Follow the silithids from Feralas to Tanaris and Un’Goro. The journal opens at the furthest chapter with a quest in your log or one you turned in.",
+            ["news.reveal"] = "Read at your own pace",
+            ["news.revealBody"] = "Later chapters stay hidden until you choose to reveal one. Previewing a chapter leaves your place unchanged.",
             ["news.title"] = "What’s new",
             ["next.bank"] = "Take %s out of the bank.",
             ["next.celebras_ritual"] = "Speak to Celebras the Redeemed and take part in his ritual.",
@@ -3711,6 +4208,39 @@ KH.LocaleBundles = {
             ["guide.zone_story_button"] = "Historia krainy",
             ["guide.zone_subtitle"] = "Przewodnik   ·   WoW: Forever",
             ["instances.title"] = "Instancje",
+            ["journal.active"] = "W dzienniku  ·  Rozdział %d/%d",
+            ["journal.all"] = "Wszystkie",
+            ["journal.back"] = "Wróć do dziennika",
+            ["journal.begin"] = "Czytaj od początku",
+            ["journal.chapter"] = "Rozdział %d z %d",
+            ["journal.combat"] = "Dziennik opowieści otworzysz po walce.",
+            ["journal.confirmed"] = "Oddano  ·  %s",
+            ["journal.copy"] = "Kopiuj rozdział",
+            ["journal.count"] = "Opowieści  %d / %d  ·  Najpierw te z zadaniami w dzienniku",
+            ["journal.empty"] = "Tu nie ma jeszcze opowieści. Wybierz Wszystkie, żeby przejrzeć dziennik.",
+            ["journal.log"] = "W dzienniku  ·  %s",
+            ["journal.otherHide"] = "Ukryj pozostałe zadania (%d)",
+            ["journal.otherShow"] = "Pokaż pozostałe zadania (%d)",
+            ["journal.preview"] = "Podgląd  ·  Rozdział %d z %d",
+            ["journal.resume"] = "Wznów od %d/%d",
+            ["journal.reveal"] = "Odsłoń rozdział %d",
+            ["journal.search"] = "Szukaj po tytule, strefie lub ID zadania",
+            ["journal.source.alcaz"] = "WoW: Forever · The Secret Prison i No Orc Left Behind.",
+            ["journal.source.brackenwall"] = "WoW: Forever · The Black Shield, Soothing Spices i Jarl Needs Eyes.",
+            ["journal.source.dalaran"] = "WoW: Forever · dzienniki zadań #544, #92434, #96984, #96987 i #96988.",
+            ["journal.source.desolace"] = "WoW: Forever · Valley of Bones, Forlorn Gardens i Tattered Journal.",
+            ["journal.source.faldir"] = "WoW: Forever · Deep Sea Salvage oraz kolejne zadania Faldir’s Cove.",
+            ["journal.source.gurubashi"] = "WoW: Forever · tekst The Drowned City i A Tale Spun Around the Fire.",
+            ["journal.source.hillsbrad"] = "WoW: Forever · Battle of Hillsbrad i Elixir of Agony.",
+            ["journal.source.jungle"] = "WoW: Forever · Tiger Mastery, Panther Mastery, Raptor Mastery i The Green Hills of Stranglethorn.",
+            ["journal.source.kumisha"] = "WoW: Forever · To Serve Kum’isha i Kum’isha’s Endeavors.",
+            ["journal.source.portal"] = "Aaron Rosenberg i Christie Golden, Przez Mroczny Portal.",
+            ["journal.source.sponsor"] = "WoW: Forever · Goblin Sponsorship i tekst o Fuel Regulator Blueprints.",
+            ["journal.source.sunnyglade"] = "Warcraft: Orcs & Humans · odprawy misji Sunnyglade w kampaniach ludzi i orków.",
+            ["journal.source.syndicate"] = "WoW: Forever · Infiltration, Lord Aliden Perenolde i Dark Council.",
+            ["journal.source.tides"] = "Aaron Rosenberg, Fale Ciemności.",
+            ["journal.started"] = "Rozpoczęte",
+            ["journal.title"] = "Dziennik opowieści",
             ["keys.catalog"] = "Historia tej postaci. Otwórz bank, żeby odświeżyć jego zawartość.",
             ["keys.empty"] = "Brak kluczy pasujących do filtrów.",
             ["keys.first.11000"] = "Zacznij Dark Iron Legacy u Franclorna Forgewrighta w Blackrock Mountain.",
@@ -3871,14 +4401,14 @@ KH.LocaleBundles = {
             ["mounts.usable"] = "Możesz przywołać tego mounta.",
             ["mounts.waiting"] = "Czekam, aż gra wczyta wierzchowce.",
             ["news.again"] = "Wpisz /fc news, aby ponownie wyświetlić nowości.",
-            ["news.chain"] = "Odszukaj aktywny etap",
-            ["news.chainBody"] = "Otwórz pełny łańcuch, żeby zobaczyć etap z dziennika. Jeśli masz kilka aktywnych zadań, klikaj „W dzienniku”, aby przejść do kolejnych.",
             ["news.close"] = "Zamknij",
-            ["news.open"] = "Wyszukaj zadanie",
-            ["news.pins"] = "Wybierz punkt na mapie",
-            ["news.pinsBody"] = "105 zadań ma nowe wskazówki w sekcji Jak dotrzeć. Na karcie The Twin Bears (#92066) możesz osobno zaznaczyć bramę do Blackmaw Hold i portal w głębi tunelu.",
-            ["news.step"] = "Następny krok zawsze pod ręką",
-            ["news.stepBody"] = "Otwórz zadanie w małym oknie lub w Kronice. Krótka wskazówka zostanie u góry karty, gdy przewiniesz opis.",
+            ["news.journal"] = "34 opowieści z Azeroth",
+            ["news.journalBody"] = "Wybierz Przewodnik w Strefie albo Historię krainy w Kronice, a potem Dziennik opowieści. Wpisz /fc historie, żeby szukać po tytule, strefie lub ID zadania.",
+            ["news.open"] = "Otwórz dziennik opowieści",
+            ["news.resume"] = "Wróć do swojego rozdziału",
+            ["news.resumeBody"] = "Rusz tropem silithidów z Feralas przez Tanaris do Un’Goro. Dziennik otworzy najdalszy rozdział, z którego masz aktywne lub oddane zadanie.",
+            ["news.reveal"] = "Czytaj we własnym tempie",
+            ["news.revealBody"] = "Kolejne rozdziały pozostają ukryte. Kliknij, żeby podejrzeć wybrany rozdział. Dziennik zapamięta miejsce wynikające z zadań.",
             ["news.title"] = "Co nowego",
             ["next.bank"] = "Zabierz z banku: %s.",
             ["next.celebras_ritual"] = "Porozmawiaj z Celebrasem Odkupionym i weź udział w jego rytuale.",
