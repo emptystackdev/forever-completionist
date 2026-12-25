@@ -1,5 +1,19 @@
 # Forever Completionist
 
+## 0.40.0
+
+### English
+
+- **Resume Cozy Sleeping Bag.** Open **Chronicle → Progress → Secrets of Azeroth** or type `/fc secrets`. Your faction, quest log and past turn-ins determine the next step. A completed chain counts once, even if you no longer carry the reward.
+- **Find two treasures and four hidden books.** The Traveler’s Cache and Stone Key trails use recorded items. Books count when found or handed in. Check your bank for older items. Only confirmed discoveries count for this character.
+- **Choose how much to reveal.** Read up to three hints for each step. Reveal directions and use **Map** when you need a pin. Two extra leads stay outside the total. Visiting a spot alone grants no credit and secret progress leaves quest percentages unchanged.
+
+### Polski
+
+- **Wznów Cozy Sleeping Bag.** Otwórz **Kronika → Postęp → Sekrety Azeroth** lub wpisz `/fc sekrety`. Kolejny krok zależy od frakcji, dziennika i oddanych zadań. Ukończony wątek liczy się raz, nawet jeśli nie masz już śpiwora.
+- **Znajdź dwa skarby i cztery ukryte księgi.** Wątki Traveler’s Cache i Stone Key potwierdzają zdobyte przedmioty. Księgi liczą się po znalezieniu lub oddaniu. Otwórz bank, jeśli przechowujesz tam starsze znaleziska.
+- **Wybierz, ile chcesz wiedzieć.** Każdy etap ma trzy wskazówki. Możesz odsłonić drogę i ustawić znacznik przyciskiem **Mapa**. Dwa dodatkowe tropy pozostają poza licznikiem. Samo dotarcie na miejsce niczego nie zalicza. Sekrety nie zmieniają procentu ukończenia zadań.
+
 ## 0.39.0
 
 ### English

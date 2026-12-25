@@ -2,7 +2,7 @@
 
 Brakuje Ci jednego questa do 100% strefy? Otwórz Kronikę, znajdź brakujące zadanie i sprawdź, gdzie je zacząć. Porównuj postępy swoich postaci, uzupełniaj kolekcje i zdobywaj osiągnięcia.
 
-Wersja 0.39.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja 0.40.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
 
 **Jak dotrzeć** podpowiada drogę w 105 zadaniach. W 102 z nich możesz zaznaczyć nowe punkty na mapie. W **The Twin Bears** (#92066) wybierz najpierw bramę w Azsharze, potem portal w tunelu. W **Deviate Hides** (#1486) karta wskaże górną grotę przy odbiorze i oddaniu zadania, a główne wejście podczas polowania. Po oddaniu zadania wskazówki znikną.
 
@@ -76,6 +76,12 @@ Do postępu liczą się zabójstwa zaliczone Tobie lub Twojej grupie, potwierdzo
 
 **Kolekcje → Eksploracja** (`/fc eksploracja`) pokazuje odkryte miejsca według kryteriów Legacy. Wyszukaj strefę lub miejsce i otwórz kartę strefy. Przy nieodkrytych miejscach ze znanymi współrzędnymi możesz ustawić pinezkę.
 
+Otwórz **Kronika → Postęp → Sekrety Azeroth** lub wpisz `/fc sekrety`. **Cozy Sleeping Bag** prowadzi od bieżącego etapu. Horda zaczyna w The Barrens, a Sojusz w Westfall. Oddanie **This Must Be The Place** lub wykrycie śpiwora zalicza cały wątek jeden raz. Przy ukończonym wpisie znika przycisk mapy.
+
+Zdobądź **Torn Page** ze skrytki Traveler’s Cache oraz **Stone Key**. Każdy z tych przedmiotów potwierdza jedno odkrycie. Wcześniejsze klucze zmieniają wskazówki. W zakładce **Ukryte księgi** liczy się zdobycie lub oddanie każdej z czterech książek. Odsłaniaj po jednej z trzech wskazówek albo wyświetl drogę do celu i ustaw znacznik przyciskiem **Mapa**.
+
+Każda postać ma własny zapis. Liczą się również wcześniejsze oddania zadań z gry i dostępnej historii postaci. Jeśli nagroda leży w banku, otwórz bank. Przedmiotu wyrzuconego przed pierwszym zapisem czasem nie da się potwierdzić. **Tropy** opisują dwie dodatkowe tajemnice poza licznikiem. Samo odwiedzenie miejsca nie daje zaliczenia. Procent zadań i eksploracji Legacy pozostaje bez zmian.
+
 Kliknij **Co zostało?** lub wpisz `/fc tutaj`, aby sprawdzić questy, eksplorację i kolekcje ze znanymi źródłami w wybranej strefie. Jeżeli ręcznie wybierzesz inną strefę, wskazówki uwzględnią ten wybór. Eksploracja i przedmioty mają osobne liczniki.
 
 W ustawieniach postaci możesz wyłączyć powiadomienia o ukończeniu lub sam dźwięk. Poza walką wpisz `/fc preview`, aby przetestować włączone powiadomienia.
@@ -144,6 +150,12 @@ Use **`/fc rep`** or choose **Reputations** in **Chronicle → Progress**. Each 
 Select **What’s left? → Zone quests** to see the quests still needed in the selected zone and their requirements. Quest availability and locations come from Questie.
 
 Use **`/fc here`** for the selected zone’s checklist and **`/fc explore`** to find missing places. Click a collection name to switch collections. Your character remembers the last one opened. Use **`/fc preview`** outside combat to test completion alerts. The alert and sound switches are in Settings.
+
+Open **Chronicle → Progress → Secrets of Azeroth** or type `/fc secrets`. Follow the **Cozy Sleeping Bag** quest chain from your current step. Horde starts in the Barrens and Alliance in Westfall. If you already turned in **This Must Be The Place** or the addon finds your sleeping bag, the whole chain counts once. Completed entries have no return waypoint.
+
+Find the **Torn Page** in the Traveler’s Cache and collect the **Stone Key**. Each final item confirms a separate find. The keys needed along the way only advance your hints. **Hidden books** tracks four specific books through pickup or delivery. Progress is per character. Read one of three clues at a time or reveal the current location and use **Map** to set a waypoint.
+
+Earlier quest turn-ins count from the game and available character history. Open your bank if a reward is stored there. An item discarded before it was recorded may have no remaining evidence. **Leads** gives directions for two more mysteries outside the total. Visiting a location alone grants no credit. Quest and Legacy exploration totals stay unchanged.
 
 Open **Chronicle → Stories** or type `/fc stories`. Choose a story from the list on the left to see its chapters on the right. Search by title, zone or quest ID, for example `/fc stories #2862`. **In log** finds stories with active quests. **Unlocked** shows stories with at least one unlocked chapter. The **Stories** list has 34 authored stories with 82 chapters.
 

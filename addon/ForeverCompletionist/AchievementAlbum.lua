@@ -10,7 +10,7 @@ local tabs = {
     {"collections", "collections.tab", "books"}, {"professions", "profession.title", "professions"},
     {"sets", "sets.tab", "sets"}, {"earned", "status.done", "done"},
     {"reputations", "rep.title", "reputations"}, {"raids", "raid.title", "raids"},
-    {"bosses", "boss.title", "album"},
+    {"bosses", "boss.title", "album"}, {"secrets", "secret.title", "search"},
 }
 local categoryNames = {}
 for _, tab in ipairs(tabs) do categoryNames[tab[1]] = tab[2] end
@@ -364,15 +364,17 @@ function Album.Create(frame, text, button, collections)
         end
     end
     a.selectCategory = selectCategory
+    local tabPitch = math.floor((348 - 46) / #tabs)
     for i, spec in ipairs(tabs) do
         local key = spec[1]
-        local tab = button(menu, "", 7, -46 - (i - 1) * 27, 200, function()
+        local tab = button(menu, "", 7, -46 - (i - 1) * tabPitch, 200, function()
             if key == "reputations" then return UI.OpenReputations(frame) end
             if key == "raids" then return UI.OpenRaids() end
             if key == "bosses" then return UI.OpenBossJournal() end
+            if key == "secrets" then return UI.OpenSecrets() end
             selectCategory(key)
         end, "action")
-        tab:SetHeight(26)
+        tab:SetHeight(tabPitch - 1)
         tab.band = Skin.ListStrip(tab, .7)
         local icon = tab:CreateTexture(nil, "ARTWORK")
         icon:SetSize(18, 18)
@@ -467,7 +469,7 @@ function Album.Render(frame, reopening)
         tab.band:SetVertexColor(selected and 1 or .45, selected and .83 or .42, selected and .52 or .38)
         tab:SetEnabled(not selected or a.collection ~= nil)
     end
-    local embedded = a.category == "reputations" or a.category == "raids" or a.category == "bosses"
+    local embedded = a.category == "reputations" or a.category == "raids" or a.category == "bosses" or a.category == "secrets"
     local professions = a.category == "professions"
     local gear = a.category == "sets"
     a.list:SetShown(not embedded and not professions and not gear)
@@ -513,7 +515,9 @@ function Album.Render(frame, reopening)
         -- Returning to the album must preserve the selected detail page.
         local page = a.panel.page
         local refresh, render
-        if a.category == "bosses" then
+        if a.category == "secrets" then
+            refresh, render = page and page.refreshSecrets, UI.RenderSecrets
+        elseif a.category == "bosses" then
             refresh, render = page and page.refreshBossJournal, UI.RenderBossJournal
         elseif a.category == "raids" then
             refresh, render = page and page.refreshRaids, UI.RenderRaids
