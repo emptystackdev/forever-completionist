@@ -2428,7 +2428,7 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
     end
     f.refreshLibrary, f.collection, f.refreshChecklist = nil, previewData, nil
     f.refreshReputations, f.refreshRaids, f.refreshBossJournal = nil, nil, nil
-    f.refreshGearSet = nil
+    f.refreshGearSet, f.refreshSecrets = nil, nil
     local sidebar = presentation and presentation.sidebar
     local extra = sidebar and CARD_SIDEBAR_WIDTH or 0
     local width = (embedded and host:GetWidth() or CARD_WIDTH) + extra
@@ -5671,6 +5671,9 @@ local function createCollectionList(parent, view, locale, provider, paidPreferen
             collection.browse = checked
             reset()
         end)
+    elseif view == "exploration" then
+        collection.secrets = button(panel, L("secret.title"), INSET + 190, -166, CONTENT_WIDTH - 196,
+            function() UI.OpenSecrets() end, "standard", 12)
     elseif flights then
         collection.pins = preferenceCheck(panel, L("flights.pins"), INSET + 194, -193, CONTENT_WIDTH - 218, function(checked)
             KH.settings.flightPins = checked

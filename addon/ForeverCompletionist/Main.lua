@@ -230,6 +230,7 @@ local function init()
     KH.DungeonKeys.Scan()
     KH.Flights.Start()
     KH.UI.Create()
+    KH.Secrets.Start()
     KH.UI.RefreshMinimapButton()
     KH.LegacyExploration.Attach()
     refreshLibrary()
@@ -299,6 +300,7 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
             KH.UI.SetScale(n)
         else print(L("command.scale_help")) end
     elseif command == "strefa" or command == "zone" then KH.UI.OpenZones()
+    elseif command == "secrets" or command == "sekrety" then KH.UI.OpenSecrets()
     elseif command == "stories" or command == "historie" then
         KH.UI.OpenStoryJournal(value)
     elseif command == "prep" or command == "wyprawa" then

@@ -141,6 +141,12 @@ local function announce(key, title, name, icon, percent)
     Alerts.Play()
 end
 
+function Alerts.Discovery(name, icon, done, total)
+    if KH.settings.alerts == false then return end
+    queue[#queue + 1] = {title = L("secret.toast", done, total), name = name, icon = icon, percent = 100*done/total}
+    Alerts.Play()
+end
+
 function Alerts.Achievement(name, icon, points)
     if KH.settings.alerts == false then return end
     queue[#queue + 1] = {title = L("aw.toast", points), name = name, icon = icon, medal = true}

@@ -1,5 +1,19 @@
 # Forever Completionist
 
+## 0.40.0
+
+### English
+
+- **Discover 12 hidden places.** Open **Chronicle → Progress → Secrets of Azeroth** or type `/fc secrets`. There are six riddles on each continent. **Collections → Exploration** also opens the journal.
+- **Decide how much help you want.** Read up to three clues, one at a time. **Reveal location and coordinates** shows the route, then **Map** sets a waypoint. Returning to the list hides the solution.
+- **Keep a personal record.** Stand near the spot for a few seconds out of combat. Each character keeps their clues and visits. Turn on **Only missing** to plan the next trip. Discoveries leave quest and exploration percentages unchanged.
+
+### Polski
+
+- **Odkryj 12 ukrytych miejsc.** Wejdź w **Kronika → Postęp → Sekrety Azeroth** lub wpisz `/fc sekrety`. Na każdym kontynencie czeka sześć zagadek. Skrót znajdziesz też w **Kolekcje → Eksploracja**.
+- **Sam wybierz, ile chcesz wiedzieć.** Odsłaniaj po jednej z trzech wskazówek. Przycisk **Pokaż miejsce i współrzędne** wyświetla drogę do celu, a **Mapa** ustawia znacznik. Powrót do listy ukrywa rozwiązanie.
+- **Zbieraj odkrycia na każdej postaci.** Zatrzymaj się na kilka sekund w pobliżu celu poza walką. Każda postać zachowuje własne wskazówki i odkrycia. Filtr **Tylko brakujące** ułatwia wybór kolejnej wyprawy. Procent ukończenia zadań i eksploracji pozostaje bez zmian.
+
 ## 0.39.0
 
 ### English

@@ -152,7 +152,7 @@ Open **What’s left?** with **`/fc here`**. In the example below, the player ha
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.39.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.40.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Use `/fc language` to choose **English** or **Polski** for all characters. If an earlier version switched to Polish unexpectedly, select **English** once to restore it.
 
@@ -245,6 +245,12 @@ Open an **Explore** challenge in the game's Legacy panel. Click the pin beside a
 Coordinates are adapted from [OpenMap](https://github.com/openmap-world/openmap) and matched against Forever's exploration criteria from the [client tables](https://wago.tools/db2/Criteria?build=1.60.1.71309). The addon includes the [OpenMap MIT notice](addon/ForeverCompletionist/Licenses/OpenMap-MIT.txt). To update the data, run `python addon/build_exploration.py PATH_TO_OPENMAP_EXPLORE_LUA PATH_TO_DB2_CSVS`.
 
 The flight catalog uses OpenMap's Forever nodes and direct routes. Regenerate it with `python addon/build_flights.py PATH_TO_OPENMAP/Data/Forever/FlightData.lua`. Character progress comes from flight master visits and optional character records.
+
+## Secrets of Azeroth
+
+Open **Chronicle → Progress → Secrets of Azeroth** or type `/fc secrets`. Pick one of 12 riddles in Kalimdor or the Eastern Kingdoms. Each has three clues. Read them at your own pace or choose **Reveal location and coordinates** to see directions. **Map** sets a waypoint. Returning to the list hides the answer and remembers the clues you read.
+
+Spend a few seconds near the spot out of combat. The addon records visits on this character, even with the journal closed. It checks your position on the zone map, so it cannot tell which floor you are on. No item or quest is required. Visits from before 0.40 do not appear automatically. **Only missing** filters out discoveries. Quest and Legacy exploration totals stay the same.
 
 ## Library books
 

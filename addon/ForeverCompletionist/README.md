@@ -2,7 +2,7 @@
 
 Brakuje Ci jednego questa do 100% strefy? Otwórz Kronikę, znajdź brakujące zadanie i sprawdź, gdzie je zacząć. Porównuj postępy swoich postaci, uzupełniaj kolekcje i zdobywaj osiągnięcia.
 
-Wersja 0.39.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja 0.40.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
 
 **Jak dotrzeć** podpowiada drogę w 105 zadaniach. W 102 z nich możesz zaznaczyć nowe punkty na mapie. W **The Twin Bears** (#92066) wybierz najpierw bramę w Azsharze, potem portal w tunelu. W **Deviate Hides** (#1486) karta wskaże górną grotę przy odbiorze i oddaniu zadania, a główne wejście podczas polowania. Po oddaniu zadania wskazówki znikną.
 
@@ -76,6 +76,10 @@ Do postępu liczą się zabójstwa zaliczone Tobie lub Twojej grupie, potwierdzo
 
 **Kolekcje → Eksploracja** (`/fc eksploracja`) pokazuje odkryte miejsca według kryteriów Legacy. Wyszukaj strefę lub miejsce i otwórz kartę strefy. Przy nieodkrytych miejscach ze znanymi współrzędnymi możesz ustawić pinezkę.
 
+Otwórz **Kronika → Postęp → Sekrety Azeroth** lub wpisz `/fc sekrety`. Wybierz jedną z 12 zagadek na dwóch kontynentach. Każda ma trzy wskazówki. Możesz czytać je po kolei albo wybrać **Pokaż miejsce i współrzędne**, a potem **Mapa**, żeby ustawić znacznik. Po powrocie do listy odpowiedź zniknie, a przeczytane wskazówki zostaną.
+
+Zatrzymaj się na kilka sekund w pobliżu celu poza walką. Addon zapisuje wizytę dla tej postaci nawet przy zamkniętej Kronice. Sprawdza pozycję na mapie strefy, więc nie rozróżnia pięter. Nie potrzebujesz przedmiotu ani zadania. Miejsca odwiedzone przed instalacją 0.40 trzeba odwiedzić ponownie. Filtr **Tylko brakujące** ukrywa odkryte miejsca. Postęp zadań i eksploracji Legacy pozostaje bez zmian.
+
 Kliknij **Co zostało?** lub wpisz `/fc tutaj`, aby sprawdzić questy, eksplorację i kolekcje ze znanymi źródłami w wybranej strefie. Jeżeli ręcznie wybierzesz inną strefę, wskazówki uwzględnią ten wybór. Eksploracja i przedmioty mają osobne liczniki.
 
 W ustawieniach postaci możesz wyłączyć powiadomienia o ukończeniu lub sam dźwięk. Poza walką wpisz `/fc preview`, aby przetestować włączone powiadomienia.
@@ -144,6 +148,10 @@ Use **`/fc rep`** or choose **Reputations** in **Chronicle → Progress**. Each 
 Select **What’s left? → Zone quests** to see the quests still needed in the selected zone and their requirements. Quest availability and locations come from Questie.
 
 Use **`/fc here`** for the selected zone’s checklist and **`/fc explore`** to find missing places. Click a collection name to switch collections. Your character remembers the last one opened. Use **`/fc preview`** outside combat to test completion alerts. The alert and sound switches are in Settings.
+
+Open **Chronicle → Progress → Secrets of Azeroth** or type `/fc secrets`. Pick one of 12 riddles in Kalimdor or the Eastern Kingdoms. Each has three clues. Read them at your own pace or choose **Reveal location and coordinates** to see directions. **Map** sets a waypoint. Returning to the list hides the answer and remembers the clues you read.
+
+Spend a few seconds near the spot out of combat. The addon records visits on this character, even with the journal closed. It checks your position on the zone map, so it cannot tell which floor you are on. No item or quest is required. Visits from before 0.40 do not appear automatically. **Only missing** filters out discoveries. Quest and Legacy exploration totals stay the same.
 
 Open **Chronicle → Stories** or type `/fc stories`. Choose a story from the list on the left to see its chapters on the right. Search by title, zone or quest ID, for example `/fc stories #2862`. **In log** finds stories with active quests. **Unlocked** shows stories with at least one unlocked chapter. The **Stories** list has 34 authored stories with 82 chapters.
 
