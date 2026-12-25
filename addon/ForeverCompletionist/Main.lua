@@ -111,6 +111,7 @@ function KH.Refresh(forceOverall)
         KH.lastError = tostring(snapshot)
         KH.UI.Error(L("loading.log_error")); return
     end
+    KH.Secrets.Sync(snapshot)
     if KH.RecipeBook.SetActive(snapshot.professions) then
         alerts.Collection("recipes", true)
         KH.UI.RefreshCollection("recipes")
@@ -461,6 +462,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
             KH.Flights.Start()
             KH.Flights.RefreshMap()
             KH.DungeonKeys.Scan()
+            KH.Secrets.Items(false)
             alerts.Prime()
             KH.Achievements.Reputations(true)
             refreshLibrary()
@@ -482,6 +484,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
             KH.RaidPrep.BankEvent(event)
             KH.UI.RefreshRaids()
             local changed = KH.DungeonKeys.Scan(event)
+            if event ~= "PLAYER_EQUIPMENT_CHANGED" then KH.Secrets.Items(event == "BAG_UPDATE_DELAYED") end
             if changed then alerts.Collection("keys"); KH.UI.RefreshCollection("keys") end
             if event == "BAG_UPDATE_DELAYED" then KH.UI.RefreshBagSteps() end
             if event == "BAG_UPDATE_DELAYED" or event == "BANKFRAME_OPENED" then refreshLibrary() end
@@ -504,6 +507,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         end
         KH.Adapter.NoteTurnIn(...)
         KH.Books.NoteTurnIn(...)
+        if started then KH.Secrets.TurnIn(...) end
         if started and KH.DungeonKeys.Scan(event, ...) then
             alerts.Collection("keys")
             KH.UI.RefreshCollection("keys")
@@ -515,7 +519,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         KH.UI.RefreshRaids()
         if reputationsDirty then KH.QueueRefresh() end
         if next(dirty) then collectionChanged(next(dirty)) end
-        if started then alerts.Play(); KH.WhatsNew.Schedule() end
+        if started then KH.Secrets.Sync(); alerts.Play(); KH.WhatsNew.Schedule() end
         if pending then pending = false; KH.QueueRefresh() end
         KH.Books.RefreshMap()
         KH.Flights.RefreshMap()

@@ -248,9 +248,11 @@ The flight catalog uses OpenMap's Forever nodes and direct routes. Regenerate it
 
 ## Secrets of Azeroth
 
-Open **Chronicle → Progress → Secrets of Azeroth** or type `/fc secrets`. Pick one of 12 riddles in Kalimdor or the Eastern Kingdoms. Each has three clues. Read them at your own pace or choose **Reveal location and coordinates** to see directions. **Map** sets a waypoint. Returning to the list hides the answer and remembers the clues you read.
+Open **Chronicle → Progress → Secrets of Azeroth** or type `/fc secrets`. Follow the **Cozy Sleeping Bag** quest chain from your current step. Horde starts in the Barrens and Alliance in Westfall. If you already turned in **This Must Be The Place** or the addon finds your sleeping bag, the whole chain counts once. Completed entries have no return waypoint.
 
-Spend a few seconds near the spot out of combat. The addon records visits on this character, even with the journal closed. It checks your position on the zone map, so it cannot tell which floor you are on. No item or quest is required. Visits from before 0.40 do not appear automatically. **Only missing** filters out discoveries. Quest and Legacy exploration totals stay the same.
+Find the **Torn Page** in the Traveler’s Cache and collect the **Stone Key**. Each final item confirms a separate find. The keys needed along the way only advance your hints. **Hidden books** tracks four specific books through pickup or delivery. Progress is per character. Read one of three clues at a time or reveal the current location and use **Map** to set a waypoint.
+
+Earlier quest turn-ins count from the game and available character history. Open your bank if a reward is stored there. An item discarded before it was recorded may have no remaining evidence. **Leads** gives directions for two more mysteries outside the total. Visiting a location alone grants no credit. Quest and Legacy exploration totals stay unchanged.
 
 ## Library books
 

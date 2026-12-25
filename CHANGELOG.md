@@ -4,15 +4,15 @@
 
 ### English
 
-- **Discover 12 hidden places.** Open **Chronicle → Progress → Secrets of Azeroth** or type `/fc secrets`. There are six riddles on each continent. **Collections → Exploration** also opens the journal.
-- **Decide how much help you want.** Read up to three clues, one at a time. **Reveal location and coordinates** shows the route, then **Map** sets a waypoint. Returning to the list hides the solution.
-- **Keep a personal record.** Stand near the spot for a few seconds out of combat. Each character keeps their clues and visits. Turn on **Only missing** to plan the next trip. Discoveries leave quest and exploration percentages unchanged.
+- **Resume Cozy Sleeping Bag.** Open **Chronicle → Progress → Secrets of Azeroth** or type `/fc secrets`. Your faction, quest log and past turn-ins determine the next step. A completed chain counts once, even if you no longer carry the reward.
+- **Find two treasures and four hidden books.** The Traveler’s Cache and Stone Key trails use recorded items. Books count when found or handed in. Check your bank for older items. Only confirmed discoveries count for this character.
+- **Choose how much to reveal.** Read up to three hints for each step. Reveal directions and use **Map** when you need a pin. Two extra leads stay outside the total. Visiting a spot alone grants no credit and secret progress leaves quest percentages unchanged.
 
 ### Polski
 
-- **Odkryj 12 ukrytych miejsc.** Wejdź w **Kronika → Postęp → Sekrety Azeroth** lub wpisz `/fc sekrety`. Na każdym kontynencie czeka sześć zagadek. Skrót znajdziesz też w **Kolekcje → Eksploracja**.
-- **Sam wybierz, ile chcesz wiedzieć.** Odsłaniaj po jednej z trzech wskazówek. Przycisk **Pokaż miejsce i współrzędne** wyświetla drogę do celu, a **Mapa** ustawia znacznik. Powrót do listy ukrywa rozwiązanie.
-- **Zbieraj odkrycia na każdej postaci.** Zatrzymaj się na kilka sekund w pobliżu celu poza walką. Każda postać zachowuje własne wskazówki i odkrycia. Filtr **Tylko brakujące** ułatwia wybór kolejnej wyprawy. Procent ukończenia zadań i eksploracji pozostaje bez zmian.
+- **Wznów Cozy Sleeping Bag.** Otwórz **Kronika → Postęp → Sekrety Azeroth** lub wpisz `/fc sekrety`. Kolejny krok zależy od frakcji, dziennika i oddanych zadań. Ukończony wątek liczy się raz, nawet jeśli nie masz już śpiwora.
+- **Znajdź dwa skarby i cztery ukryte księgi.** Wątki Traveler’s Cache i Stone Key potwierdzają zdobyte przedmioty. Księgi liczą się po znalezieniu lub oddaniu. Otwórz bank, jeśli przechowujesz tam starsze znaleziska.
+- **Wybierz, ile chcesz wiedzieć.** Każdy etap ma trzy wskazówki. Możesz odsłonić drogę i ustawić znacznik przyciskiem **Mapa**. Dwa dodatkowe tropy pozostają poza licznikiem. Samo dotarcie na miejsce niczego nie zalicza. Sekrety nie zmieniają procentu ukończenia zadań.
 
 ## 0.39.0
 

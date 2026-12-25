@@ -1,179 +1,353 @@
 local _, KH = ...
 local L = KH.Locale.Text
+local UI, Cards = KH.UI, KH.UI.Cards
 local Secrets = {}
 KH.Secrets = Secrets
 
--- Outdoor coordinates on Forever maps. Stable keys are used in character saves.
--- Sources and precision notes are in docs/SECRETS.md. A visit is a 2D map
--- observation, not evidence that a container, quest or reward was available.
-local sites = {
-    {key="ashes",     land=1, map=1413, x=46.4, y=73.9, art="INV_Scroll_03"},
-    {key="engine",    land=1, map=1413, x=56.3, y=8.8,  art="INV_Gizmo_02"},
-    {key="stairs",    land=1, map=1439, x=59.7, y=22.3, art="INV_Misc_Rune_01"},
-    {key="camp",      land=1, map=1442, x=40.7, y=52.7, art="INV_Misc_Bag_10"},
-    {key="bridges",   land=1, map=1441, x=34.4, y=40.0, art="INV_Misc_StoneTablet_01"},
-    {key="volcano",   land=1, map=1449, x=52.2, y=49.6, art="INV_Torch_Lit"},
-    {key="wagon",     land=2, map=1436, x=37.4, y=50.7, art="INV_Letter_15"},
-    {key="crypt",     land=2, map=1431, x=16.7, y=28.5, art="INV_Misc_Bone_01"},
-    {key="wall",      land=2, map=1417, x=22.6, y=24.2, art="INV_Misc_Bag_08"},
-    {key="coast",     land=2, map=1434, x=14.4, y=27.2, art="INV_Misc_Map_01"},
-    {key="sleeper",   land=2, map=2548, x=26.6, y=45.6, art="INV_Misc_Key_10"},
-    {key="page",      land=2, map=1419, x=45.2, y=16.5, art="INV_Misc_Note_01"},
+-- Pins are directions only. Completion requires an actual quest turn-in or a
+-- recorded item on this character. Sources and limitations in docs/SECRETS.md.
+local points = {
+    ashes    = {1413,46.4,73.9},
+    wagon    = {1436,37.4,50.7},
+    litter   = {1442,40.6,52.4},
+    mound    = {1442,39.6,49.8},
+    eagle    = {1432,49.4,12.9},
+    wall     = {1417,22.6,24.2},
+    satchel  = {1417,22.6,24.2},
+    camp     = {1442,40.7,52.7},
+    coast    = {1434,14.4,27.2},
+    sewer    = {1458,22.9,36.2},
+    sleeper  = {2548,26.6,45.6,"Riverglades"},
+    volcano  = {1449,52.2,49.6,"Un'Goro Crater"},
+    page     = {1419,45.2,16.5},
 }
-local groups = {"flights.kalimdor", "flights.eastern"}
-local byMap, ticker = {}
-for _, site in ipairs(sites) do
-    site.art = "Interface\\Icons\\" .. site.art
-    byMap[site.map] = byMap[site.map] or {}
-    table.insert(byMap[site.map], site)
+-- The first turn-in reverses the two starts. Rekindle is optional.
+local chain = {
+    {horde=79007, alliance=79008, title="... and that note you found"},
+    {id=79192, title="Stepping Stones", target="litter"},
+    {id=79980, title="Scramble", target="mound"},
+    {id=79974, title="Wet Job", target="eagle"},
+    {id=79975, title="Eagle's Fist", target="wall"},
+    {id=79976, title="This Must Be The Place", target="satchel"},
+}
+local groups = {
+    {name="trails", entries={
+        {name="Cozy Sleeping Bag", quest=79976, item=211527, art="INV_Misc_Bag_10"},
+        {name="Traveler's Cache", item=281347, reward="Torn Page", key=221324, requires="Brittle Key",
+            start="camp", target="coast", art="INV_Misc_Map_01"},
+        {name="Stone Key", item=281358, reward="Stone Key", key=281350, requires="Keystone Fragment",
+            start="sewer", target="sleeper", art="INV_Misc_Key_10"},
+    }},
+    {name="books", entries={
+        {quest=78145, target="engine", art="INV_Gizmo_02"},
+        {quest=78124, target="stairs", art="INV_Misc_Rune_01"},
+        {quest=79947, target="bridges", art="INV_Misc_StoneTablet_01"},
+        {quest=78147, target="crypt", art="INV_Misc_Bone_01"},
+    }},
+    {name="leads", entries={
+        {name="Hidden Stash", target="volcano", art="INV_Torch_Lit"},
+        {name="Burnt Page", target="page", art="INV_Misc_Note_01"},
+    }},
+}
+
+local tracked, quests = {}, {[79007]=true, [79008]=true}
+for _, q in ipairs(chain) do if q.id then quests[q.id] = true end end
+for _, group in ipairs(groups) do
+    for _, entry in ipairs(group.entries) do
+        entry.group = group.name
+        entry.art = "Interface\\Icons\\" .. entry.art
+        if entry.group == "books" then
+            for _, book in ipairs(KH.LibraryData.books) do
+                if book.quest == entry.quest then
+                    local spot = book.spots[1]
+                    entry.name, entry.item = book.title, book.item
+                    points[entry.target] = {spot.map, spot.x, spot.y}
+                    break
+                end
+            end
+        end
+        if entry.quest then quests[entry.quest] = true end
+        if entry.item then tracked[#tracked+1] = entry end
+    end
 end
 
-local function title(site)
-    return L("secret." .. site.key .. ".title")
-end
-
-local function found(site)
-    return KH.settings.secretVisits[site.key] == true
+local function found(entry)
+    local s = KH.settings
+    return (entry.quest and s.secretTurnIns[entry.quest] == true)
+        or (entry.item and s.secretItems[entry.item] == true)
 end
 
 function Secrets.Progress()
     local n = 0
-    for _, site in ipairs(sites) do if found(site) then n = n + 1 end end
-    return n, #sites
+    for _, entry in ipairs(tracked) do if found(entry) then n = n + 1 end end
+    return n, #tracked
 end
 
-local function valid(n)
-    return not (issecretvalue and issecretvalue(n)) and type(n) == "number" and n > 0 and n <= 1
+local function read(fn, ...)
+    if not fn then return end
+    local ok, value = pcall(fn, ...)
+    if ok and not (issecretvalue and issecretvalue(value)) then return value end
 end
 
--- Don't request map positions for unrelated zones. Some client states withhold
--- coordinates entirely. Never substitute the pinned zone or last known position.
-local function nearby()
-    if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetPlayerMapPosition) then return end
-    local map = C_Map.GetBestMapForUnit("player")
-    if not map or not byMap[map] then return end
-    local remaining = false
-    for _, site in ipairs(byMap[map]) do
-        if not found(site) then remaining = true; break end
-    end
-    if not remaining then return end
-    if (IsInInstance and IsInInstance()) or (UnitOnTaxi and UnitOnTaxi("player"))
-        or (UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")) then return end
-    local pos = C_Map.GetPlayerMapPosition(map, "player")
-    if not pos or not pos.GetXY then return end
-    local x, y = pos:GetXY()
-    if not valid(x) or not valid(y) then return end
-    for _, site in ipairs(byMap[map]) do
-        local dx, dy = 100*x-site.x, 100*y-site.y
-        if not found(site) and dx*dx + dy*dy <= .5*.5 then return site end
-    end
-end
-
-function Secrets.Check()
-    if InCombatLockdown() then return end
-    local ok, site = pcall(nearby)
-    if not ok or not site then return end
-    KH.settings.secretVisits[site.key] = true
-    local done, total = Secrets.Progress()
-    if done == total and ticker then ticker:Cancel(); ticker = nil end
-    KH.Celebrations.Discovery(title(site), site.art, done, total)
-    local frame = KH.UI.chronicle
+local active, held, history = {}, {}, {}
+local ready, dirty
+local function refresh()
+    if InCombatLockdown() then dirty = true; return end
+    dirty = nil
+    local frame = UI.chronicle
     local page = frame and frame.album.panel.page
     if page and page.refreshSecrets and page:IsVisible() then page.refreshSecrets() end
-    return site.key
+end
+
+local function confirm(entry, live)
+    if live then
+        local done, total = Secrets.Progress()
+        KH.Celebrations.Discovery(entry.name, entry.art, done, total)
+    end
+end
+
+-- Cache positive evidence only. Never write into Questie, quest flags or statistics.
+local function record(id, live)
+    if not quests[id] or KH.settings.secretTurnIns[id] == true then return false end
+    local credit
+    for _, entry in ipairs(tracked) do
+        if entry.quest == id and not found(entry) then credit = entry; break end
+    end
+    KH.settings.secretTurnIns[id] = true
+    if credit then confirm(credit, live) end
+    return true
+end
+
+function Secrets.TurnIn(id)
+    if record(id, true) then refresh() end
+end
+
+-- Imported and live records can overlap. An ID is evidence once regardless
+-- of source. Only inspect new rows when the same character's log grows.
+local function import(rows, journey)
+    if type(rows) ~= "table" then return false end
+    local changed, n = false, history[rows] or 0
+    if n > #rows then n = 0 end
+    for i = n+1, #rows do
+        local row = rows[i]
+        if type(row) == "table" then
+            if journey then
+                if row.Event == "Quest" and row.SubType == "Complete" then
+                    changed = record(row.Quest) or changed
+                end
+            else
+                changed = record(row.id) or changed
+            end
+        end
+    end
+    history[rows] = #rows
+    return changed
+end
+
+function Secrets.Sync(snapshot)
+    local changed = dirty
+    local stats = KH.settings.statistics
+    local archive = stats and stats.archive
+    if archive then
+        changed = import(archive.live) or changed
+        changed = import(archive.questie) or changed
+    end
+    local char = Questie and Questie.db and Questie.db.char
+    if type(char) == "table" and type(char.guid) == "string" and char.guid ~= ""
+        and char.guid == read(UnitGUID, "player") then
+        changed = import(char.journey, true) or changed
+    end
+    local loaded = snapshot and snapshot.loaded or false
+    -- Before Questie is ready, the game may already have the full list even
+    -- when its individual flags still return false.
+    if not snapshot and not ready then
+        local ids = read(C_QuestLog and C_QuestLog.GetAllCompletedQuestIDs)
+        if type(ids) == "table" then
+            loaded = true
+            for _, id in ipairs(ids) do
+                if quests[id] then changed = record(id) or changed end
+            end
+        end
+    end
+    for id in pairs(quests) do
+        local flag = (snapshot and snapshot.completed[id]) or read(C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted, id)
+        if flag == true then changed = record(id) or changed end
+        if id == 79976 and type(flag) == "boolean" then loaded = true end
+        local on = (snapshot and snapshot.active[id]) or read(C_QuestLog and C_QuestLog.IsOnQuest, id)
+        if on == nil and snapshot then on = false end
+        if on ~= nil and active[id] ~= on then active[id] = on; changed = true end
+    end
+    if loaded and not ready then ready, changed = true, true end
+    if changed then refresh() end
+end
+
+local function location(id)
+    if KH.DungeonKeys.OnKeyring(id) then return "bags" end
+    local count = C_Item and C_Item.GetItemCount or GetItemCount
+    local carried = read(count, id, false)
+    if type(carried) == "number" and carried > 0 then return "bags" end
+    local total = read(count, id, true)
+    if type(total) == "number" and total > 0 then return "bank" end
+end
+
+function Secrets.Items(live)
+    local changed = dirty
+    for _, entry in ipairs(tracked) do
+        if not found(entry) then
+            local where = location(entry.item)
+            if where then
+                KH.settings.secretItems[entry.item] = true
+                confirm(entry, live and where == "bags")
+                changed = true
+            elseif entry.key then
+                local key = location(entry.key)
+                if held[entry.key] ~= key then held[entry.key] = key; changed = true end
+            end
+        end
+    end
+    if changed then refresh() end
 end
 
 function Secrets.Start()
+    -- r1 secretVisits recorded proximity, never proof of solving a secret.
     local s = KH.settings
-    if type(s.secretVisits) ~= "table" then s.secretVisits = {} end
-    if type(s.secretHints) ~= "table" then s.secretHints = {} end
-    if not ticker and C_Timer.NewTicker and Secrets.Progress() < #sites then
-        ticker = C_Timer.NewTicker(2, Secrets.Check)
+    for _, key in ipairs({"secretItems", "secretTurnIns", "secretHints"}) do
+        if type(s[key]) ~= "table" then s[key] = {} end
     end
+    active, held, history, ready, dirty = {}, {}, setmetatable({}, {__mode="k"}), false, false
+    Secrets.Sync()
+    Secrets.Items(false)
 end
 
-local UI, Cards = KH.UI, KH.UI.Cards
 local green, gold = {.37, .77, .44}, {.88, .61, .23}
-local function hintCount(site)
-    local count = KH.settings.secretHints[site.key]
+local function action(label, icon, run)
+    return {label=label, visual={icon=icon}, run=run}
+end
+
+local function bagStep()
+    local side = UnitFactionGroup("player")
+    if side ~= "Horde" and side ~= "Alliance" then return nil, L("secret.loading") end
+    local horde = side == "Horde"
+    local start, second = horde and "ashes" or "wagon", horde and "wagon" or "ashes"
+    local done = KH.settings.secretTurnIns
+    -- A later accepted quest also proves the preceding turn-ins, even if some
+    -- of their flags are unavailable. Never count the active quest itself.
+    for i = #chain, 1, -1 do
+        local q = chain[i]
+        local id = q.id or (horde and q.horde or q.alliance)
+        if done[id] == true and i < #chain then
+            return q.target or second, L("secret.accept", i+1, #chain, chain[i+1].title)
+        end
+        if active[id] then
+            return q.target or second, L("secret.turn", i, #chain, q.title)
+        end
+    end
+    if not ready then return nil, L("secret.loading") end
+    return start, L("secret.accept", 1, #chain, chain[1].title)
+end
+
+local function step(entry)
+    if found(entry) then
+        if entry.quest and KH.settings.secretTurnIns[entry.quest] == true then
+            return nil, L("secret.questDone", entry.quest == 79976 and chain[#chain].title or entry.name)
+        end
+        return nil, L("secret.itemDone", entry.reward or entry.name)
+    end
+    if entry.quest == 79976 then return bagStep() end
+    if entry.key then
+        local key = held[entry.key]
+        if key == "bank" then return nil, L("secret.bank", entry.requires) end
+        if key then return entry.target, L("secret.unlock", entry.requires, entry.reward) end
+        return entry.start, L("secret.key", entry.requires)
+    end
+    if entry.group == "books" then return entry.target, L("secret.book") end
+    return entry.target, L("secret.guide")
+end
+
+local function hintCount(key)
+    local count = KH.settings.secretHints[key]
     return (count == 2 or count == 3) and count or 1
 end
 
-local function status(site)
-    if found(site) then return L("secret.found") end
-    if hintCount(site) == 1 then return L("secret.start") end
-    return L("secret.hints", hintCount(site))
-end
-
-local function action(label, icon, run)
-    return {label = label, visual = {icon = icon}, run = run}
-end
-
--- Keep the solution in the current page only. The copy buffer is built from
--- these same sections. Neither changing hints nor opening a map awards a visit.
-local function detail(host, site, back, reveal)
+-- Pass the requested stage, never a global reveal flag. Advancing a quest
+-- while the page is open must hide the next solution and invalidate its pin.
+local function detail(host, entry, back, reveal)
     local sections, actions = {}, {}
-    local count, prefix = hintCount(site), "secret." .. site.key .. "."
-    local function redraw(show) detail(host, site, back, show) end
-    if reveal then
-        local zone = site.map == 1449 and "Un'Goro Crater" or site.map == 2548 and "Riverglades"
-            or KH.Books.ZoneName(site.map)
-        local label = ("%s  ·  %.1f, %.1f"):format(zone, site.x, site.y)
-        Cards.AddSection(sections, L("secret.solution"), L(prefix .. "where"))
-        Cards.AddLocation(sections, nil, label,
-            {{map=site.map, x=site.x, y=site.y, title=title(site)}}, host)
+    local key, status = step(entry)
+    local function redraw(show) detail(host, entry, back, show) end
+    local done = found(entry)
+    local lead = entry.group == "leads"
+    local label = done and "secret.found" or (lead and "secret.leads" or "secret.current")
+    if not key then
+        Cards.AddSection(sections, L(label), status, nil, {icon=done and "done" or "active", color=done and green or gold})
+    else
+        local count, prefix = hintCount(key), "secret." .. key .. "."
+        local shown = reveal == key
+        if shown then
+            local pin = points[key]
+            local zone = pin[4] or KH.Books.ZoneName(pin[1])
+            local text = ("%s  ·  %.1f, %.1f"):format(zone, pin[2], pin[3])
+            Cards.AddSection(sections, L("secret.solution"), L(prefix .. "where"))
+            Cards.AddLocation(sections, nil, text,
+                {{map=pin[1], x=pin[2], y=pin[3], title=entry.name}}, host)
+        end
+        for i = 1, count do
+            Cards.AddSection(sections, L("secret.hint", i), L(prefix .. i), nil,
+                i == 1 and {icon="search", color=gold} or nil)
+        end
+        if count < 3 then
+            actions[#actions+1] = action(L("secret.next", count+1), "books", function()
+                KH.settings.secretHints[key] = count+1
+                redraw(reveal)
+            end)
+        end
+        actions[#actions+1] = action(L(shown and "secret.hide" or "secret.reveal"), shown and "blocked" or "pin",
+            function() redraw(not shown and key or nil) end)
+        if count > 1 then
+            actions[#actions+1] = action(L("secret.reset"), "active", function()
+                KH.settings.secretHints[key] = nil
+                redraw()
+            end)
+        end
+        Cards.AddSection(sections, nil, nil, actions)
+        if entry.key then Cards.AddSection(sections, nil, L("secret.checkItems",entry.reward)) end
     end
-    for i = 1, count do
-        Cards.AddSection(sections, L("secret.hint", i), L(prefix .. i), nil,
-            i == 1 and {icon = "search", color = gold} or nil)
+    if entry.quest == 79976 and done then
+        local names = {}
+        for i, q in ipairs(chain) do names[i] = i .. ". " .. q.title end
+        Cards.AddSection(sections, L("secret.finished"), names)
     end
-    if count < 3 then
-        actions[#actions+1] = action(L("secret.next", count+1), "books", function()
-            KH.settings.secretHints[site.key] = count+1
-            redraw(reveal)
-        end)
-    end
-    actions[#actions+1] = action(L(reveal and "secret.hide" or "secret.reveal"), reveal and "blocked" or "pin",
-        function() redraw(not reveal) end)
-    if count > 1 then
-        actions[#actions+1] = action(L("secret.reset"), "active", function()
-            KH.settings.secretHints[site.key] = nil
-            redraw(false)
-        end)
-    end
-    Cards.AddSection(sections, nil, nil, actions)
-    local done = found(site)
-    Cards.AddSection(sections, nil, L(done and "secret.recorded" or "secret.visit"))
-    local card = Cards.Show(title(site), L(groups[site.land]) .. "  ·  " .. (done and L("secret.found") or L("secret.hints", count)),
-        sections, back, nil, nil, nil, nil, {host = host, embedded = true})
-    card.refreshSecrets = function() redraw(reveal) end
+    local card = Cards.Show(entry.name, key and status or L("secret." .. entry.group),
+        sections, back, nil, nil, nil, nil, {host=host, embedded=true})
+    card.refreshSecrets = function() redraw(key == reveal and key or nil) end
 end
 
-local function catalog(host, land, missing, scroll)
+local function catalog(host, group, missing, scroll)
     local done, total = Secrets.Progress()
     local sections, tabs, actions, card = {}, {}, {}
-    local function refresh() catalog(host, land, missing, card.scroll:GetVerticalScroll()) end
-    for i, key in ipairs(groups) do
-        local n, size = 0, 0
-        for _, site in ipairs(sites) do
-            if site.land == i then
-                size = size + 1
-                if found(site) then n = n + 1 end
-            end
+    local function refreshList() catalog(host, group, missing, card.scroll:GetVerticalScroll()) end
+    for i, g in ipairs(groups) do
+        local name = L("secret." .. g.name)
+        if g.name ~= "leads" then
+            local n = 0
+            for _, entry in ipairs(g.entries) do if found(entry) then n = n+1 end end
+            name = name .. ("  %d/%d"):format(n, #g.entries)
         end
-        tabs[i] = {label = L(key) .. ("  %d/%d"):format(n, size), icon = "zone", selected = land == i,
-            run = function() catalog(host, i, missing) end}
+        tabs[i] = {label=name, icon=i == 2 and "books" or "search", selected=group == g,
+            run=function() catalog(host, g, missing) end}
     end
-    for _, site in ipairs(sites) do
-        local visited = found(site)
-        if site.land == land and (not missing or not visited) then
+    local leads = group.name == "leads"
+    for _, entry in ipairs(group.entries) do
+        local doneHere = found(entry)
+        if leads or not missing or not doneHere then
             local function open()
                 local offset = card.scroll:GetVerticalScroll()
-                detail(host, site, function() catalog(host, land, missing, offset) end, false)
+                detail(host, entry, function() catalog(host, group, missing, offset) end)
             end
-            actions[#actions+1] = {label = title(site), run = open,
-                visual = {icon = visited and "done" or "search", bossArt = site.art,
-                    detail = status(site), color = visited and green or nil}}
+            local _, status = step(entry)
+            actions[#actions+1] = {label=entry.name, run=open,
+                visual={icon=doneHere and "done" or "search", bossArt=entry.art,
+                    detail=status, color=doneHere and green or nil}}
         end
     end
     if #actions == 0 then
@@ -181,24 +355,28 @@ local function catalog(host, land, missing, scroll)
     else
         Cards.AddSection(sections, nil, nil, actions)
     end
-    local filter = {label=L("pets.only_missing"), checked=missing,
-        change=function(value) catalog(host, land, value) end}
-    card = Cards.Show(L("secret.title"), L("secret.progress", done, total), sections, nil, nil, nil, nil, tabs,
-        {host=host, embedded=true, headerProgress=100*done/total, headerFilter=filter})
+    local presentation = {host=host, embedded=true}
+    if not leads then
+        presentation.headerProgress = 100*done/total
+        presentation.headerFilter = {label=L("pets.only_missing"), checked=missing,
+            change=function(value) catalog(host, group, value) end}
+    end
+    card = Cards.Show(L("secret.title"), leads and L("secret.untracked") or L("secret.progress", done, total),
+        sections, nil, nil, nil, nil, tabs, presentation)
     if scroll then card.scroll:SetVerticalScroll(math.min(scroll, card.scroll:GetVerticalScrollRange())) end
-    card.refreshSecrets = refresh
+    card.refreshSecrets = refreshList
 end
 
 function UI.RenderSecrets(frame)
-    local land = UnitFactionGroup("player") == "Alliance" and 2 or 1
-    catalog(frame.album.panel, land, false)
+    catalog(frame.album.panel, groups[1], false)
 end
 
 function UI.OpenSecrets()
     if InCombatLockdown() then print(KH.displayName .. " · " .. L("secret.combat")); return end
+    Secrets.Sync()
+    Secrets.Items(false)
     UI.OpenChronicle()
     local album = UI.chronicle.album
     if album.panel.page then album.panel.page:Hide() end
     album.selectCategory("secrets")
-    Secrets.Check()
 end

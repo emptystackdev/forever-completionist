@@ -10926,35 +10926,25 @@ do
     end)
 
     do
-        -- Simulated outdoor map API. Capturing the ticker keeps time deterministic
-        -- and makes it possible to assert that a completed character stops polling.
         local function expedition(language, faction, fn)
             session(language,function(login,state,prefs)
-                local map, clock, instance, taxi, dead, secret = C_Map, C_Timer.NewTicker, IsInInstance, UnitOnTaxi, UnitIsDeadOrGhost, issecretvalue
-                local area={id=1413,x=.5,y=.5,reads=0,starts=0}
+                local saved, oldActive, items, questDB = completedIDs, activeIDs, C_Item, Questie and Questie.db
+                local bag, bank, flags = {}, {}, {}
+                completedIDs,activeIDs = {1}, {[2]=true}
                 state.faction=faction
-                C_Map=setmetatable({
-                    GetBestMapForUnit=function(u) eq(u,"player");return area.id end,
-                    GetPlayerMapPosition=function(id,u)
-                        eq(id,area.id);eq(u,"player")
-                        area.reads=area.reads+1
-                        if area.fail then error("map loading") end
-                        if not area.x then return nil end
-                        return {GetXY=function()return area.x,area.y end}
-                    end,
-                }, {__index=map})
-                IsInInstance=function()return area.instance==true end
-                UnitOnTaxi=function()return area.taxi end
-                UnitIsDeadOrGhost=function()return area.dead end
-                issecretvalue=function(x)return x=="restricted" end
-                C_Timer.NewTicker=function(seconds,run)
-                    eq(seconds,2)
-                    area.tick,area.starts=run,area.starts+1
-                    return {Cancel=function()area.cancelled=true end}
+                local original=C_QuestLog.IsQuestFlaggedCompleted
+                C_QuestLog.IsQuestFlaggedCompleted=function(id)
+                    if flags[id]~=nil then return flags[id] end
+                    return original(id)
                 end
-                local a,send=login()
-                fn(a,area,send,prefs)
-                C_Map,C_Timer.NewTicker,IsInInstance,UnitOnTaxi,UnitIsDeadOrGhost,issecretvalue=map,clock,instance,taxi,dead,secret
+                C_Item=setmetatable({GetItemCount=function(id,include)
+                    return (bag[id] or 0) + (include and bank[id] or 0)
+                end},{__index=items or {}})
+                fn(login,state,bag,bank,flags,prefs)
+                drain()
+                if Questie then Questie.db=questDB end
+                C_QuestLog.IsQuestFlaggedCompleted=original
+                completedIDs,activeIDs,C_Item=saved,oldActive,items
             end)
         end
 
@@ -10965,188 +10955,296 @@ do
             error("Missing action "..label.." in "..card.copyText)
         end
 
-        test("Secrets hide solutions and map actions until requested in both languages and factions",function()
-            for _,language in ipairs({"plPL","enUS"}) do
-                for _,side in ipairs({"Horde","Alliance"}) do
-                    expedition(language,side,function(a,area)
-                        local ui,L=a.UI,a.Locale.Text
-                        ui.SetScale(side=="Horde" and .6 or 1)
-                        ui.ShowCompact("exploration")
-                        local list=ui.collections.exploration
-                        local b=list.secrets
-                        assert(b:IsVisible() and b.width>=b.caption:GetUnboundedStringWidth()+12)
-                        local left=bounds(list.missing.captionButton,ui.frame)
-                        assert(left.x+left.w+5<=bounds(b,ui.frame).x)
-                        b.scripts.OnClick()
-                        local frame=ui.chronicle
-                        local album=frame.album
-                        local page=album.panel.page
-                        eq(album.category,"secrets")
-                        assert(not album.tabs.secrets.enabled and album.tabs.secrets:IsVisible())
-                        local tab=bounds(album.tabs.secrets,frame)
-                        local above=bounds(album.tabs.bosses,frame)
-                        assert(tab.y>above.y+above.h and tab.y+tab.h<bounds(album.zoneMap,frame).y)
-                        assert(page:IsVisible() and page.headerMeter:IsVisible())
-                        assert(page.TitleText:GetUnboundedStringWidth()<page.TitleText:GetWidth())
-                        eq(page.headerMeter.value,0)
-                        local key=side=="Horde" and "ashes" or "wagon"
-                        eq(page.actions[1].text,L("secret."..key..".title"))
-                        local calls=0
-                        a.Compendium.OpenMap=function(points)
-                            eq(#points,1);calls=calls+1
-                            eq(points[1].map,side=="Horde" and 1413 or 1436)
-                            eq(points[1].x,side=="Horde" and 46.4 or 37.4)
-                            eq(points[1].y,side=="Horde" and 73.9 or 50.7)
-                            return true
-                        end
-                        local function hidden()
-                            assert(not page.copyText:find(L("secret."..key..".where"),1,true))
-                            assert(not page.copyText:find("%d+%.%d+,%s*%d+%.%d+"))
-                            for _,row in ipairs(page.actions) do assert(not row:IsVisible() or not row.mapIcon:IsShown()) end
-                        end
-                        hidden()
-                        page.actions[1].action()
-                        assert(page.back:IsVisible() and not page.headerFilter:IsVisible())
-                        for i=1,3 do
-                            if i>1 then choose(page,L("secret.next",i)) end
-                            for j=1,3 do eq(not not page.copyText:find(L("secret."..key.."."..j),1,true),j<=i) end
-                            hidden()
-                        end
-                        choose(page,L("secret.reveal"))
-                        eq(calls,0)
-                        local solution=assert(page.copyText:find(L("secret."..key..".where"),1,true))
-                        assert(solution<page.copyText:find(L("secret."..key..".1"),1,true))
-                        assert(page.actions[1].mapIcon:IsVisible());page.actions[1].action();eq(calls,1)
-                        eq(a.Secrets.Progress(),0)
-                        choose(page,L("secret.hide"));hidden()
-                        choose(page,L("secret.reveal"));page.previous();hidden()
-                        page.actions[1].action();hidden()
-                        assert(page.copyText:find(L("secret."..key..".3"),1,true))
-                        choose(page,L("secret.reset"));hidden()
-                        eq(a.settings.secretHints[key],nil)
-                        assert(not page.copyText:find(L("secret."..key..".2"),1,true))
-                        album.tabs.bosses.scripts.OnClick()
-                        assert(not page.refreshSecrets and page.refreshBossJournal)
-                        album.tabs.secrets.scripts.OnClick()
-                        eq(page.TitleText.text,L("secret.title"))
-                        assert(not page.refreshBossJournal and page.refreshSecrets)
-                        frame:Hide()
-                    end)
-                end
+        local function noPin(page)
+            assert(not page.copyText:find("%d+%.%d+,%s*%d+%.%d+"))
+            for _,row in ipairs(page.actions) do assert(not row:IsVisible() or not row.mapIcon:IsShown()) end
+        end
+
+        local function open(a)
+            SlashCmdList.FOREVERCOMPLETIONIST("secrets")
+            return a.UI.chronicle.album.panel.page
+        end
+
+        test("Secrets backfill the entire sleeping bag from the final quest and retire coordinate visits",function()
+            for _,lang in ipairs({"plPL","enUS"}) do
+                expedition(lang,"Horde",function(login,state,bag,bank,flags,prefs)
+                    completedIDs={1,79976}
+                    flags[79976]=false -- the list arrived before individual flags
+                    local settings={visible=false,alerts=true,secretVisits={ashes=true,wagon=true,camp=true,wall=true,engine=true}}
+                    local a,send=freshSession(settings)
+                    send("PLAYER_LOGIN");send("PLAYER_ENTERING_WORLD");drain()
+                    local n,total=a.Secrets.Progress()
+                    eq(n,1);eq(total,7)
+                    assert(not a.Celebrations.frame)
+                    local page=open(a)
+                    eq(page.actions[1].text,"Cozy Sleeping Bag")
+                    assert(page.copyText:find("This Must Be The Place",1,true))
+                    page.actions[1].action()
+                    noPin(page)
+                    assert(page.copyText:find("Eagle's Fist",1,true))
+                    assert(not page.copyText:find(a.Locale.Text("secret.reveal"),1,true))
+                    page.previous()
+                    page.headerFilter.check.captionButton.scripts.OnClick()
+                    eq(page.actions[1].text,"Traveler's Cache")
+                    assert(not page.copyText:find("Cozy Sleeping Bag",1,true))
+                    eq(prefs.secretTurnIns,nil);eq(prefs.secretItems,nil)
+                    a.UI.chronicle:Hide()
+                    completedIDs={1}
+                    local loaded,event=freshSession(settings)
+                    event("PLAYER_LOGIN");event("PLAYER_ENTERING_WORLD");drain()
+                    eq(loaded.Secrets.Progress(),1)
+                    assert(not loaded.Celebrations.frame)
+                    state.guid="Player-11-002"
+                    local alt=login()
+                    eq(alt.Secrets.Progress(),0)
+                end)
             end
         end)
 
-        test("Secrets require a real nearby player, reject unsupported states and never grant quest credit",function()
-            expedition("enUS","Horde",function(a,p,send,prefs)
-                local done,total=a.Secrets.Progress()
-                eq(done,0);eq(total,12)
-                a.Secrets.Start();eq(p.starts,1)
+        test("Secrets restore six Horde turn-ins as one reward and three library finds from a prior archive only",function()
+            expedition("plPL","Horde",function(login)
+                local a=login()
+                local ids={78145,79007,79192,79980,79974,79975,79976,79947,78147}
+                for _,id in ipairs(ids) do table.insert(a.settings.statistics.archive.questie,{id=id}) end
+                local loaded,send=freshSession(a.settings)
+                send("PLAYER_LOGIN");send("PLAYER_ENTERING_WORLD");drain()
+                local L=loaded.Locale.Text
+                local page=open(loaded)
+                eq(loaded.Secrets.Progress(),4)
+                eq(loaded.settings.secretItems[211527],nil)
+                eq(loaded.settings.secretTurnIns[79976],true)
+                assert(page.copyText:find(L("secret.questDone","This Must Be The Place"),1,true))
+                page.actions[1].action();noPin(page)
+                page.previous();page.headerFilter.check.captionButton.scripts.OnClick()
+                assert(not page.copyText:find("Cozy Sleeping Bag",1,true))
+                page.navigation[2].action()
+                eq(page.actions[1].text,"Nar'thalas Almanac, Vol. 74")
+                assert(not page.actions[2]:IsVisible())
+                loaded.UI.chronicle:Hide()
+            end)
+        end)
+
+        test("Secrets use character-specific Questie history, archive, bank reward or server flag without replaying alerts",function()
+            expedition("plPL","Horde",function(login,state,bag,bank,flags)
+                local a=login()
+                local announced=0
+                a.Celebrations.Discovery=function() announced=announced+1 end
                 local original=a.Adapter.Scan(17)
-                assert(original and original.total>0)
-                local reads=p.reads
-                p.id=1411;p.x=.464;p.y=.739;p.tick();eq(p.reads,reads)
-                p.id=nil;p.tick();p.id=1413
-                for _,k in ipairs({"instance","taxi","dead","fail"}) do
-                    p[k]=true;p.tick();p[k]=nil
-                end
-                inCombat=true;p.tick();inCombat=false
-                p.x=nil;p.tick()
-                for _,x in ipairs({0,0/0,math.huge,"restricted","0.464",.470}) do p.x=x;p.tick() end
-                p.x=.464;p.y=nil;p.tick();p.y=.739
-                eq(a.Secrets.Progress(),0);eq(next(a.settings.secretVisits),nil)
-                eq(p.tick(),"ashes");eq(p.tick(),nil)
-                eq(a.Secrets.Progress(),1)
-                assert(not a.Celebrations.frame)
-                eq(prefs.secretVisits,nil)
-                eq(a.settings.secretHints.ashes,nil)
+                local rows={{Event="Quest",SubType="Complete",Quest=79976,Timestamp=time()-1}}
+                Questie.db={char={guid="other",journey=rows}}
+                a.Secrets.Sync();eq(a.Secrets.Progress(),0)
+                Questie.db.char.guid=state.guid
+                rows[1].SubType="Accept"
+                a.Secrets.Sync();eq(a.Secrets.Progress(),0)
+                rows[2]={Event="Quest",SubType="Complete",Quest=79976,Timestamp=time()-1}
+                a.Secrets.Sync();eq(a.Secrets.Progress(),1)
+                a.settings.statistics.archive.questie={{id=79976},{id=78145}}
+                a.settings.statistics.archive.live={{id=78145},{id=78124}}
+                a.Secrets.Sync();eq(a.Secrets.Progress(),3)
                 local after=a.Adapter.Scan(17)
                 eq(original.done,after.done);eq(original.total,after.total)
-                eq(a.settings.firstTurnIns.ashes,nil)
-                p.x=.563;p.y=.088;eq(p.tick(),"engine")
-                eq(a.Secrets.Progress(),2)
-                local before=p.reads
-                eq(p.tick(),nil);eq(p.reads,before)
+                eq(announced,0)
+                Questie.db=nil
+                flags[79976]=true
+                local b=login();eq(b.Secrets.Progress(),1)
+                flags[79976]=false;bank[211527]=1
+                local c=login();eq(c.Secrets.Progress(),1)
+                local page=open(c);page.actions[1].action();noPin(page)
+                assert(page.copyText:find(c.Locale.Text("secret.itemDone","Cozy Sleeping Bag"),1,true))
+                c.UI.chronicle:Hide()
             end)
         end)
 
-        test("Secrets refresh the open card, respect missing filters and stop at twelve unique visits",function()
-            expedition("plPL","Horde",function(a,p)
-                local ui,L=a.UI,a.Locale.Text
-                SlashCmdList.FOREVERCOMPLETIONIST("sekrety")
-                local page=ui.chronicle.album.panel.page
-                page.headerFilter.check.captionButton.scripts.OnClick()
-                page.actions[1].action()
-                p.x=.464;p.y=.739;p.tick()
-                assert(page.copyText:find(L("secret.found"),1,true))
-                assert(not page.copyText:find("46.4",1,true))
-                page.previous()
-                assert(page.headerFilter.check:GetChecked())
-                eq(page.actions[1].text,L("secret.engine.title"))
-                local seen={}
-                for land=1,2 do
-                    if land==2 then page.navigation[2].action() end
-                    for i=1,(land==1 and 5 or 6) do
-                        page.actions[1].action()
-                        local name=page.TitleText.text
-                        assert(not seen[name] and not name:find("secret%."))
-                        seen[name]=true
-                        choose(page,L("secret.next",2));choose(page,L("secret.next",3))
-                        assert(not page.copyText:find("secret%."))
-                        assert(not page.copyText:find("%d+%.%d+,%s*%d+%.%d+"))
-                        choose(page,L("secret.reveal"))
-                        local pin
-                        a.Compendium.OpenMap=function(points)pin=points[1];return false end
-                        page.actions[1].action()
-                        assert(page.feedback:IsVisible() and pin and pin.title==name)
-                        assert(not page.copyText:find("secret%."))
-                        p.id,p.x,p.y=pin.map,pin.x/100,pin.y/100
-                        assert(p.tick());eq(p.tick(),nil)
-                        page.previous()
+        test("Secrets follow actual faction pickups, handoffs and turn-ins, with no route after the finale",function()
+            for _,side in ipairs({"Horde","Alliance"}) do
+                expedition(side=="Horde" and "plPL" or "enUS",side,function(login,state,bag)
+                    local a,send=login()
+                    local L=a.Locale.Text
+                    local h=side=="Horde"
+                    local ids={h and 79007 or 79008,79192,79980,79974,79975,79976}
+                    local spots={h and "ashes" or "wagon",h and "wagon" or "ashes","litter","mound","eagle","wall","satchel"}
+                    local maps={h and 1413 or 1436,h and 1436 or 1413,1442,1442,1432,1417,1417}
+                    local page=open(a);page.actions[1].action()
+                    local alerts=0
+                    a.Celebrations.Discovery=function(name,icon,n,total)
+                        eq(name,"Cozy Sleeping Bag");eq(n,1);eq(total,7);alerts=alerts+1
                     end
-                    assert(page.copyText:find(L("secret.complete"),1,true))
-                end
-                eq(a.Secrets.Progress(),12);eq(page.headerMeter.value,1)
-                assert(p.cancelled)
-                a.Secrets.Start();eq(p.starts,1)
-                page.headerFilter.check.captionButton.scripts.OnClick()
-                assert(page.actions[6]:IsVisible())
-                ui.chronicle:Hide()
+                    local pin
+                    a.Compendium.OpenMap=function(points)pin=points[1];return true end
+                    for i,id in ipairs(ids) do
+                        eq(a.Secrets.Progress(),0)
+                        noPin(page)
+                        assert(page.copyText:find(L("secret."..spots[i]..".1"),1,true))
+                        choose(page,L("secret.reveal"))
+                        page.actions[1].action();eq(pin.map,maps[i])
+                        activeIDs[id]=true
+                        send("QUEST_ACCEPTED",1,id);drain()
+                        noPin(page)
+                        assert(page.copyText:find(L("secret."..spots[i+1]..".1"),1,true))
+                        choose(page,L("secret.reveal"))
+                        assert(page.copyText:find(L("secret."..spots[i+1]..".where"),1,true))
+                        page.actions[1].action();eq(pin.map,maps[i+1])
+                        choose(page,L("secret.hide"))
+                        activeIDs[id]=nil
+                        send("QUEST_TURNED_IN",id,10,0);drain()
+                    end
+                    noPin(page)
+                    eq(alerts,1);eq(a.Secrets.Progress(),1)
+                    bag[211527]=1;send("BAG_UPDATE_DELAYED");send("QUEST_TURNED_IN",79976,10,0);drain()
+                    eq(alerts,1);eq(a.Secrets.Progress(),1)
+                    a.UI.chronicle:Hide()
+                end)
+            end
+        end)
+
+        test("Secrets resume a partial chain without earlier flags and never credit an active or abandoned finale",function()
+            expedition("enUS","Horde",function(login,state,bag,bank,flags)
+                flags[79008]=true;flags[80001]=true
+                local a,send=login()
+                local page=open(a)
+                local L=a.Locale.Text
+                page.actions[1].action();assert(page.copyText:find(L("secret.ashes.1"),1,true))
+                activeIDs[79974]=true;send("QUEST_LOG_UPDATE");drain()
+                assert(page.copyText:find(L("secret.eagle.1"),1,true))
+                activeIDs[79974]=nil;flags[79975]=true;activeIDs[79976]=true
+                send("QUEST_LOG_UPDATE");drain()
+                assert(page.copyText:find(L("secret.satchel.1"),1,true))
+                activeIDs[79976]=nil;send("QUEST_REMOVED",79976);drain()
+                assert(page.copyText:find(L("secret.wall.1"),1,true))
+                eq(a.Secrets.Progress(),0)
+                inCombat=true;send("QUEST_TURNED_IN",79976,10,0);eq(a.Secrets.Progress(),1)
+                inCombat=false;send("PLAYER_REGEN_ENABLED");drain()
+                assert(page.copyText:find(L("secret.found"),1,true));noPin(page)
+                a.UI.chronicle:Hide()
             end)
         end)
 
-        test("Secrets survive a reload, ignore stale IDs and celebrate once per character",function()
-            expedition("enUS","Horde",function(a,p,send,prefs)
+        test("Secrets keep copy and map spoiler-safe in the Chronicle, with separate unscored leads",function()
+            for _,lang in ipairs({"plPL","enUS"}) do
+                expedition(lang,"Horde",function(login)
+                    local a=login()
+                    local ui,L=a.UI,a.Locale.Text
+                    ui.SetScale(lang=="plPL" and .6 or 1)
+                    ui.ShowCompact("exploration")
+                    local list=ui.collections.exploration
+                    local b=list.secrets
+                    assert(b:IsVisible() and b.width>=b.caption:GetUnboundedStringWidth()+12)
+                    local left=bounds(list.missing.captionButton,ui.frame)
+                    assert(left.x+left.w+5<=bounds(b,ui.frame).x)
+                    b.scripts.OnClick()
+                    local frame=ui.chronicle
+                    local album=frame.album
+                    local page=album.panel.page
+                    eq(album.category,"secrets")
+                    assert(not album.tabs.secrets.enabled and album.tabs.secrets:IsVisible())
+                    local tab=bounds(album.tabs.secrets,frame)
+                    local above=bounds(album.tabs.bosses,frame)
+                    assert(tab.y>above.y+above.h and tab.y+tab.h<bounds(album.zoneMap,frame).y)
+                    assert(page:IsVisible() and page.headerMeter:IsVisible())
+                    assert(page.TitleText:GetUnboundedStringWidth()<page.TitleText:GetWidth())
+                    eq(page.headerMeter.value,0)
+                    for group,keys in ipairs({{"ashes","camp","sewer"},{"engine","stairs","bridges","crypt"},{"volcano","page"}}) do
+                        page.navigation[group].action()
+                        eq(page.headerFilter:IsVisible(),group~=3)
+                        eq(page.headerMeter:IsVisible(),group~=3)
+                        for i,key in ipairs(keys) do
+                            page.actions[i].action()
+                            assert(page.back:IsVisible() and not page.headerFilter:IsVisible())
+                            local prefix="secret."..key.."."
+                            for j=1,3 do
+                                if j>1 then choose(page,L("secret.next",j)) end
+                                for k=1,3 do eq(not not page.copyText:find(L(prefix..k),1,true),k<=j) end
+                                assert(not page.copyText:find(L(prefix.."where"),1,true))
+                                noPin(page)
+                            end
+                            choose(page,L("secret.reveal"))
+                            local solution=assert(page.copyText:find(L(prefix.."where"),1,true))
+                            assert(solution<page.copyText:find(L(prefix.."1"),1,true))
+                            assert(page.actions[1].mapIcon:IsVisible())
+                            assert(not page.copyText:find("secret%.[a-z]"),page.copyText)
+                            choose(page,L("secret.hide"));noPin(page)
+                            choose(page,L("secret.reveal"));page.previous();noPin(page)
+                            page.actions[i].action();noPin(page)
+                            assert(page.copyText:find(L(prefix.."3"),1,true))
+                            choose(page,L("secret.reset"));noPin(page)
+                            eq(a.settings.secretHints[key],nil)
+                            page.previous()
+                        end
+                    end
+                    eq(a.Secrets.Progress(),0)
+                    album.tabs.bosses.scripts.OnClick()
+                    assert(not page.refreshSecrets and page.refreshBossJournal)
+                    album.tabs.secrets.scripts.OnClick()
+                    eq(page.TitleText.text,L("secret.title"))
+                    assert(not page.refreshBossJournal and page.refreshSecrets)
+                    frame:Hide()
+                end)
+            end
+        end)
+
+        test("Secrets use character keyring items without adding them to dungeon key totals",function()
+            expedition("enUS","Horde",function(login)
+                local old=C_Container
+                local ring={221324,281358}
+                C_Container={GetContainerNumSlots=function()return #ring end,
+                    GetContainerItemID=function(_,i)return ring[i] end}
+                local a,send=login()
+                local page=open(a)
+                eq(a.Secrets.Progress(),1)
+                eq(a.settings.dungeonKeys.earned[281358],nil)
+                eq(a.settings.dungeonKeys.earned[221324],nil)
+                page.actions[2].action()
+                assert(page.copyText:find(a.Locale.Text("secret.coast.1"),1,true))
+                choose(page,a.Locale.Text("secret.reveal"))
+                ring={}
+                send("BAG_UPDATE_DELAYED");drain()
+                noPin(page)
+                assert(page.copyText:find(a.Locale.Text("secret.camp.1"),1,true))
+                eq(a.Secrets.Progress(),1)
+                C_Container=old
+                a.UI.chronicle:Hide()
+            end)
+        end)
+
+        test("Secrets require final items, advance on keys, distinguish bank and ignore stale position data",function()
+            expedition("plPL","Horde",function(login,state,bag,bank,flags)
+                local a,send=login()
                 local L=a.Locale.Text
-                a.settings.alerts=true
-                a.settings.secretVisits.obsolete=true
-                a.settings.secretHints.wagon=9
-                p.id,p.x,p.y=1436,.374,.507
-                eq(p.tick(),"wagon")
-                local toast=a.Celebrations.frame
-                assert(toast and toast:IsShown())
-                eq(toast.title.text,L("secret.toast",1,12))
-                eq(toast.name.text,L("secret.wagon.title"))
-                eq(p.tick(),nil)
-                a.settings.secretHints.ashes=2
-                local loaded,event=freshSession(a.settings)
-                event("PLAYER_LOGIN");event("PLAYER_ENTERING_WORLD");drain()
-                eq(p.tick(),nil);eq(loaded.Secrets.Progress(),1)
-                assert(not loaded.Celebrations.frame)
-                SlashCmdList.FOREVERCOMPLETIONIST("secrets")
-                local page=loaded.UI.chronicle.album.panel.page
-                page.actions[1].action()
-                assert(page.copyText:find(L("secret.ashes.2"),1,true))
-                assert(not page.copyText:find(L("secret.ashes.3"),1,true))
-                page.previous();page.navigation[2].action();page.actions[1].action()
-                assert(page.copyText:find(L("secret.wagon.1"),1,true) and not page.copyText:find(L("secret.wagon.2"),1,true))
-                loaded.UI.chronicle:Hide()
-                p.id=1411
-                local alt,login=freshSession({visible=false,secretHints=false,secretVisits="invalid"})
-                login("PLAYER_LOGIN");drain()
-                eq(alt.Secrets.Progress(),0);eq(next(alt.settings.secretHints),nil)
-                eq(a.Secrets.Progress(),1);eq(prefs.secretHints,nil)
-                inCombat=true;SlashCmdList.FOREVERCOMPLETIONIST("secrets");inCombat=false
-                assert(not alt.UI.ChronicleVisible())
+                local page=open(a)
+                local alerts=0
+                a.Celebrations.Discovery=function()alerts=alerts+1 end
+                for _,v in ipairs({{2,221324,281347,"camp","coast"},{3,281350,281358,"sewer","sleeper"}}) do
+                    local i,key,loot,start,goal=unpack(v)
+                    page.actions[i].action()
+                    assert(page.copyText:find(L("secret."..start..".1"),1,true))
+                    choose(page,L("secret.reveal"))
+                    bank[key]=1;send("BANKFRAME_OPENED");drain()
+                    noPin(page)
+                    assert(page.copyText:find("bank",1,true))
+                    bank[key]=0;bag[key]=1;send("BAG_UPDATE_DELAYED");drain()
+                    assert(page.copyText:find(L("secret."..goal..".1"),1,true))
+                    noPin(page)
+                    choose(page,L("secret.reveal"))
+                    eq(a.Secrets.Progress(),i-2)
+                    bag[loot]=1;bag[key]=0;send("BAG_UPDATE_DELAYED");drain()
+                    eq(a.Secrets.Progress(),i-1);eq(alerts,i-1);noPin(page)
+                    bag[loot]=nil;send("BAG_UPDATE_DELAYED");drain()
+                    eq(a.Secrets.Progress(),i-1);eq(alerts,i-1)
+                    page.previous()
+                end
+                page.navigation[2].action()
+                page.headerFilter.check.captionButton.scripts.OnClick()
+                bag[209847]=1;send("BAG_UPDATE_DELAYED");drain()
+                eq(a.Secrets.Progress(),3)
+                eq(page.actions[1].text,"Nar'thalas Almanac, Vol. 74")
+                send("QUEST_TURNED_IN",78145,10,0);drain()
+                eq(a.Secrets.Progress(),3);eq(alerts,3)
+                flags[78124]=true;flags[78147]=true;flags[79947]=true;flags[79976]=true
+                send("QUEST_LOG_UPDATE");drain()
+                eq(a.Secrets.Progress(),7);eq(page.headerMeter.value,1)
+                assert(page.copyText:find(L("secret.complete"),1,true))
+                eq(alerts,3)
+                a.UI.chronicle:Hide()
             end)
         end)
     end

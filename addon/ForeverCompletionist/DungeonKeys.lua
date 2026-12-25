@@ -19,6 +19,11 @@ local catalog = {
 
 local locations, bankOpen, scannedCharacter = {}, false, nil
 
+local keyring = {}
+function Keys.OnKeyring(id)
+    return keyring[id] == true
+end
+
 local function keyringItems()
     local bag = Enum and Enum.BagIndex
     local container = (bag and (bag.Keyring or bag.KeyRing)) or KEYRING_CONTAINER or -2
@@ -28,7 +33,7 @@ local function keyringItems()
     if slots and itemID then
         for slot = 1, (slots(container) or 0) do
             local id = itemID(container, slot)
-            if id and catalog[id] then result[id] = true end
+            if id then result[id] = true end
         end
     end
     return result
@@ -45,6 +50,7 @@ function Keys.Scan(event, turnIn)
     character.dungeonKeys = character.dungeonKeys or {earned = {}, bank = {}}
     local history = character.dungeonKeys
     local ring = keyringItems()
+    keyring = ring
     local count = C_Item and C_Item.GetItemCount or GetItemCount
     local completed = C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted or IsQuestFlaggedCompleted
     local changed = false
