@@ -12,7 +12,7 @@ This shaman has finished **9 of 10 zones** for **Well Travelled**. Open the meda
 
 ![Well Travelled with Durotar marked Closest at 54 of 55 quests and Desolace at 53 of 54](docs/images/achievement-requirements.png)
 
-The full catalog has **93 achievements across eight categories**, including three secrets, worth up to **2,000 points**. Your goals reflect the professions you know. The addon credits confirmed past progress when you first log in and celebrates new achievements as you earn them.
+The full catalog has **93 achievements across eight categories**, including three hidden medals, worth up to **2,000 points**. Your goals reflect the professions you know. The addon credits confirmed past progress when you first log in and celebrates new achievements as you earn them.
 
 ![Well Travelled unlock banner with a glint below the medal name and 15 points awarded](docs/images/achievement-banner.png)
 
@@ -27,6 +27,7 @@ Returning players see **What’s new** once per account after this update. Reope
 - **Finish a zone.** Use `/fc here` to see quests that count toward 100%, undiscovered places and rare kills. Each has its own checklist.
 - **Before you go.** Type `/fc prep` and search for any world zone, or go straight to a destination with `/fc prep westfall`. Find quests that start elsewhere, check their pickup points and open the first unfinished step of a chain.
 - **Read your story.** Open **Chronicle → Stories** or type `/fc stories`. Find a story by title, zone or quest ID.
+- **Follow a clue.** Type `/fc secrets` to pick up the Cozy Sleeping Bag trail or hunt for hidden books and treasures.
 - **Complete a collection.** Find missing pets, mounts, books, toys and tabards. Open their cards to check sources and map locations where available.
 - **Prepare for a run.** Check dungeon quests, keys, raid access and supplies for your spec before leaving town.
 - **Choose an alt.** Try `/fc alts` to see who is closest to finishing another zone. Open `/fc stats` to revisit quest turn-ins, XP and money.
@@ -48,6 +49,24 @@ Try `/fc stories feralas` or search by quest ID. **In log** finds stories with q
 Select a quest to see the next step beside the story list. **The Black Shield** shows both map pins, so you can mark the burned inn or find Krog in Brackenwall Village. **Back to stories** takes you back to the same spot in the chapter.
 
 ![The Black Shield beside the story list, with separate map buttons for pickup and turn-in in Dustwallow Marsh](docs/images/story-quest.png)
+
+## Secrets of Azeroth
+
+Open **Chronicle → Progress → Secrets of Azeroth** or type `/fc secrets`. You can also open the journal from **Collections → Exploration**. Each character has **seven discoveries** to make. One quest chain, two treasures and four hidden books count toward that total.
+
+![Secrets of Azeroth with four of seven discoveries confirmed and Cozy Sleeping Bag at step four of six](docs/images/secrets.png)
+
+**Already halfway through Cozy Sleeping Bag?** The journal checks your faction, quest log and past turn-ins. Horde starts in the Barrens and Alliance in Westfall. Here, the shaman has **Wet Job** in the quest log, so the journal opens at **step 4 of 6**.
+
+Read up to three clues, one at a time. If you want a waypoint, choose **Reveal location and coordinates**, then **Map**. The next step starts with its location hidden again.
+
+![Two clues for Wet Job, with the third clue and the location still hidden](docs/images/sleeping-bag.png)
+
+If you already turned in **This Must Be The Place** or the addon finds your sleeping bag, the whole chain counts once. Two extra **Leads** sit outside the seven discoveries. Your zone percentages and achievement points stay the same.
+
+The **Torn Page** from the Traveler’s Cache and the **Stone Key** each confirm one treasure. Keys you find along the way advance the clues. **Hidden books** tracks four specific books through pickup or delivery.
+
+Earlier turn-ins count when the game or your character history can confirm them. Open your bank to check for stored items. If you discarded an item before the addon recorded it, there may be no evidence left. Visiting a location alone grants no credit.
 
 ## Plan a trip
 
@@ -236,7 +255,7 @@ Open **Collections → Exploration** or type `/fc explore`. Search 43 zones by z
 
 Click **What’s left?** or use `/fc here` to check quests, exploration and collectibles with known sources in the selected zone. Each category has its own progress bar. If you have pinned another zone, the checklist and recipe directions follow that selection. Dungeon pages retain the quest checklist.
 
-![Exploration list and Felwood with five places left to find](docs/images/exploration.png)
+![Exploration with a shortcut to Secrets of Azeroth and five places left to find in Felwood](docs/images/exploration.png)
 
 Completion alerts appear when you finish the counted quests in a zone or dungeon, explore a whole zone, complete a collection or reach the next 5% milestone for your character’s quests. Alerts earned in combat wait until combat ends. Settings let you turn off alerts or just the sound for this character. Use `/fc preview` out of combat to test enabled alerts.
 
@@ -245,14 +264,6 @@ Open an **Explore** challenge in the game's Legacy panel. Click the pin beside a
 Coordinates are adapted from [OpenMap](https://github.com/openmap-world/openmap) and matched against Forever's exploration criteria from the [client tables](https://wago.tools/db2/Criteria?build=1.60.1.71309). The addon includes the [OpenMap MIT notice](addon/ForeverCompletionist/Licenses/OpenMap-MIT.txt). To update the data, run `python addon/build_exploration.py PATH_TO_OPENMAP_EXPLORE_LUA PATH_TO_DB2_CSVS`.
 
 The flight catalog uses OpenMap's Forever nodes and direct routes. Regenerate it with `python addon/build_flights.py PATH_TO_OPENMAP/Data/Forever/FlightData.lua`. Character progress comes from flight master visits and optional character records.
-
-## Secrets of Azeroth
-
-Open **Chronicle → Progress → Secrets of Azeroth** or type `/fc secrets`. Follow the **Cozy Sleeping Bag** quest chain from your current step. Horde starts in the Barrens and Alliance in Westfall. If you already turned in **This Must Be The Place** or the addon finds your sleeping bag, the whole chain counts once. Completed entries have no return waypoint.
-
-Find the **Torn Page** in the Traveler’s Cache and collect the **Stone Key**. Each final item confirms a separate find. The keys needed along the way only advance your hints. **Hidden books** tracks four specific books through pickup or delivery. Progress is per character. Read one of three clues at a time or reveal the current location and use **Map** to set a waypoint.
-
-Earlier quest turn-ins count from the game and available character history. Open your bank if a reward is stored there. An item discarded before it was recorded may have no remaining evidence. **Leads** gives directions for two more mysteries outside the total. Visiting a location alone grants no credit. Quest and Legacy exploration totals stay unchanged.
 
 ## Library books
 
