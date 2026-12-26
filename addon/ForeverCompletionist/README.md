@@ -2,7 +2,7 @@
 
 Brakuje Ci jednego questa do 100% strefy? Otwórz Kronikę, znajdź brakujące zadanie i sprawdź, gdzie je zacząć. Porównuj postępy swoich postaci, uzupełniaj kolekcje i zdobywaj osiągnięcia.
 
-Wersja 0.40.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja 0.41.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
 
 **Jak dotrzeć** podpowiada drogę w 105 zadaniach. W 102 z nich możesz zaznaczyć nowe punkty na mapie. W **The Twin Bears** (#92066) wybierz najpierw bramę w Azsharze, potem portal w tunelu. W **Deviate Hides** (#1486) karta wskaże górną grotę przy odbiorze i oddaniu zadania, a główne wejście podczas polowania. Po oddaniu zadania wskazówki znikną.
 
@@ -13,6 +13,10 @@ W oknie wyboru strefy kliknij **Przed wyprawą** lub wpisz `/fc wyprawa`. Wyszuk
 Lista zależy od danych o lokalizacjach w Questie oraz od stanu postaci. Brak podpowiedzi nie oznacza ukończenia strefy. Zadania w planie nie zwiększają liczby zadań wymaganych do 100%.
 
 Wpisz `/fc kronika`, żeby otworzyć Kronikę. Zakładka **Osiągnięcia** ma też własny skrót `/fc ach`. Poza walką możesz również użyć `/fc osiagniecia`.
+
+W **Kronice → Postęp → Przegląd** sprawdzisz liczbę ukończonych krain, dungeonów i kolekcji. Kliknij kafelek, by otworzyć listę. Poniżej zobaczysz do sześciu celów, które są najbliżej 100%.
+
+Wybierz **Kronika → Postęp → Krainy**. Rozwiń wiersz, w którym brakuje jednego zadania do 100%. Zobaczysz tytuł i następny krok, jeśli jest znany. Kliknij **Otwórz zadanie**, żeby sprawdzić szczegóły. Przycisk **Wróć do postępu** przywróci rozwinięty wiersz. Zielony haczyk oznacza ukończenie, a kreska w kolumnie procentów oznacza brak potwierdzonych danych.
 
 Przy wyniku sprawdzisz, ilu punktów brakuje do kolejnego progu. Pasek obok pokazuje odsetek zdobytych odznak. W menu po lewej sprawdzisz postęp każdej kategorii. Jeśli odznaka ma kilka warunków z mierzalnym postępem, szukaj etykiety **Najbliżej**. Przy odznace **Bywalec gościńców** wskazuje strefę z najwyższym odsetkiem ukończonych zadań spośród tych, które pozostały do zrobienia.
 

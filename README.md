@@ -18,6 +18,14 @@ The full catalog has **93 achievements across eight categories**, including thre
 
 *Interface previews use sample progress. Try the banner with `/fc preview ach` outside combat with alerts enabled.*
 
+## Which quest am I missing?
+
+Open **Chronicle → Progress → Overview**. The three counters show how many zones, dungeons and collections you’ve finished. Select one to open its list, or look below for up to six goals closest to 100%.
+
+Here, **Dustwallow Marsh** is at **28/29**. Expand the row to find the last quest, **The Black Shield**, and see where to pick it up. Choose **Open quest** to check the map, then **Back to progress** to return to the same row.
+
+![Progress Overview with nine completed zones, two dungeons and two collections. Dustwallow Marsh is expanded to show The Black Shield at 28 of 29 quests.](docs/images/progress-overview.png)
+
 ## Start exploring
 
 Install **Questie** and **QuestieDB** for WoW: Forever. Left-click the minimap book or type `/fc chronicle` to open the Chronicle. Right-click it or use `/fc` for the compact window. The interface and dungeon guides are available in English and Polish. The original `/aqc` command still works.
@@ -29,7 +37,7 @@ Returning players see **What’s new** once per account after this update. Reope
 - **Read your story.** Open **Chronicle → Stories** or type `/fc stories`. Find a story by title, zone or quest ID.
 - **Follow a clue.** Type `/fc secrets` to pick up the Cozy Sleeping Bag trail or hunt for hidden books and treasures.
 - **Complete a collection.** Find missing pets, mounts, books, toys and tabards. Open their cards to check sources and map locations where available.
-- **Prepare for a run.** Check dungeon quests, keys, raid access and supplies for your spec before leaving town.
+- **Prepare for a run.** Select a row in **Progress → Dungeons** to open its plan. Check dungeon quests and keys, or switch to **Raids** for attunements and supplies.
 - **Choose an alt.** Try `/fc alts` to see who is closest to finishing another zone. Open `/fc stats` to revisit quest turn-ins, XP and money.
 
 **What counts for achievements?** Collection goals follow your faction and exclude shop offers. Rare kills need confirmation for this character from Forever Completionist or Forever Dungeon Journal. Sightings and manual marks don’t award points.
@@ -171,7 +179,7 @@ Open **What’s left?** with **`/fc here`**. In the example below, the player ha
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.40.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.41.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Use `/fc language` to choose **English** or **Polski** for all characters. If an earlier version switched to Polish unexpectedly, select **English** once to restore it.
 
@@ -183,11 +191,11 @@ Drag the lower-right corner to resize the main window. The addon remembers the s
 
 ## Chronicle
 
-Click **Open Chronicle** beside the current zone, left-click the book beside the minimap or type `/fc chronicle`. The **Progress** tab shows your next milestone, the zones closest to 100% and the goals you’ve already finished. Expand a row to see which quests are left. Click a dungeon row to open its plan.
+Click **Open Chronicle** beside the current zone, left-click the minimap book or type `/fc chronicle`. Choose **Progress → Zones** to compare quest counts. A green check beside 100% marks a completed zone. A dash means the addon is still missing data.
 
 ![Chronicle navigation with six tabs, nine completed zones and one quest left in Durotar and Desolace](docs/images/achievement-chronicle.png)
 
-*Interface preview with sample progress. In the Zones list, expand Durotar or Desolace to see the last missing quest.*
+*Interface preview with sample progress. Expand Durotar or Desolace to see the last missing quest. Use **Quest list** to browse the zone.*
 
 Switch to **Character sheet** to see your current zone’s progress under the character model, turn-ins and available quests on the right, and your collections below them. Both tabs use the same progress bar. You can read zone histories and quest cards here, then use **Back** to return.
 

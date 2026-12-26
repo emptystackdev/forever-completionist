@@ -1,5 +1,19 @@
 # Forever Completionist
 
+## 0.41.0
+
+### English
+
+- **Chronicle → Progress → Overview.** See how many zones, dungeons and collections you’ve completed. Click a summary to open its list. Up to six unfinished goals appear below, closest to 100% first. The 12 categories have distinct icons and the active one has a gold edge.
+- **Compare progress across rows.** Bars, counts and percentages line up for zones, dungeons and collections. Browse 11 dungeons per page and click a row to open its plan. Framed icons stay visible at 100%, with a green check beside the percentage. A dash means the count is unconfirmed.
+- **Find the last quest.** Expand a zone with one quest left to see its title and the next step when known. **Open quest** takes you to the card. **Back to progress** returns to the expanded row. Use **Quest list** to browse the zone.
+
+### Polski
+
+- **Kronika → Postęp → Przegląd.** Sprawdź, ile krain, dungeonów i kolekcji masz na 100%. Kliknij kafelek, żeby otworzyć listę. Poniżej znajdziesz do sześciu celów, którym najmniej brakuje do 100%. Każda z 12 kategorii ma własną ikonę, a złota kreska wskazuje wybraną kategorię.
+- **Porównaj postępy.** Paski, liczniki i procenty w krainach, dungeonach i kolekcjach mają stałe kolumny. Na stronie mieści się 11 dungeonów. Kliknij wiersz, żeby otworzyć plan. Po ukończeniu ikona zostaje w ramce, a obok 100% pojawia się zielony haczyk. Kreska oznacza brak potwierdzonych danych.
+- **Znajdź ostatnie zadanie.** Rozwiń krainę, w której brakuje jednego zadania do 100%. Zobaczysz tytuł i następny krok, jeśli jest znany. Kliknij **Otwórz zadanie**, a z karty wybierz **Wróć do postępu**, żeby wrócić do rozwiniętego wiersza. Przycisk **Lista questów** nadal otwiera listę zadań krainy.
+
 ## 0.40.0
 
 ### English
