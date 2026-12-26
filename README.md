@@ -184,7 +184,7 @@ Drag the lower-right corner to resize the main window. The addon remembers the s
 
 ## Chronicle
 
-Click **Open Chronicle** beside the current zone, left-click the book beside the minimap or type `/fc chronicle`. The **Progress** tab shows your next milestone, the zones closest to 100% and the goals you’ve already finished. Expand a row to see which quests are left. Click a dungeon row to open its plan.
+Click **Open Chronicle** beside the current zone, left-click the book beside the minimap or type `/fc chronicle`. Open **Progress → Overview** for counts of completed zones, dungeons and collections. Click a tile to open its list. Below the tiles, check up to six goals closest to completion or open **View completed**. Expand a row to see which quests are left. Click a dungeon row to open its plan.
 
 ![Chronicle navigation with six tabs, nine completed zones and one quest left in Durotar and Desolace](docs/images/achievement-chronicle.png)
 

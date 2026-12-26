@@ -14,6 +14,8 @@ Lista zależy od danych o lokalizacjach w Questie oraz od stanu postaci. Brak po
 
 Wpisz `/fc kronika`, żeby otworzyć Kronikę. Zakładka **Osiągnięcia** ma też własny skrót `/fc ach`. Poza walką możesz również użyć `/fc osiagniecia`.
 
+W **Kronice → Postęp → Przegląd** sprawdzisz liczbę ukończonych krain, dungeonów i kolekcji. Kliknij kafelek, by otworzyć listę. Poniżej zobaczysz do sześciu celów, które są najbliżej 100%.
+
 Wybierz **Kronika → Postęp → Krainy**. Rozwiń wiersz, w którym brakuje jednego zadania do 100%. Zobaczysz tytuł i następny krok, jeśli jest znany. Kliknij **Otwórz zadanie**, żeby sprawdzić szczegóły. Przycisk **Wróć do postępu** przywróci rozwinięty wiersz. Zielony haczyk oznacza ukończenie, a kreska w kolumnie procentów oznacza brak potwierdzonych danych.
 
 Przy wyniku sprawdzisz, ilu punktów brakuje do kolejnego progu. Pasek obok pokazuje odsetek zdobytych odznak. W menu po lewej sprawdzisz postęp każdej kategorii. Jeśli odznaka ma kilka warunków z mierzalnym postępem, szukaj etykiety **Najbliżej**. Przy odznace **Bywalec gościńców** wskazuje strefę z najwyższym odsetkiem ukończonych zadań spośród tych, które pozostały do zrobienia.

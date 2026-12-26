@@ -4741,14 +4741,21 @@ test("Achievement album ranks goals, awards confirmed completions, pages and reo
     assert(not album.rows[1].panel:IsShown())
     refresh(false)
     assert(not album.rows[1].panel:IsShown())
-    album.rows[3].scripts.OnClick(album.rows[3])
-    eq(album.rows[3].percent.text,"100%")
-    assert(album.rows[3].panel:IsShown() and not album.rows[1].panel:IsShown())
-    assert(album.rows[3].check:IsShown() and not album.seal:IsShown())
-    eq(album.rows[3].goal.name, "Zul'Farrak")
+    eq(album.rows[3].goal.name, "Zone 5")
+    eq(album.rows[6].goal.name, "Zone 2")
+    assert(not album.rows[7]:IsVisible())
+    album.rows[6].scripts.OnClick(album.rows[6])
+    local expanded = bounds(album.rows[6].panel, frame)
+    assert(expanded.y + expanded.h < albumRight.y + albumRight.h)
+    album.overview.completed.scripts.OnClick()
+    eq(album.category, "earned")
+    album.rows[1].scripts.OnClick(album.rows[1])
+    eq(album.rows[1].percent.text,"100%")
+    assert(album.rows[1].panel:IsShown() and album.rows[1].check:IsShown() and not album.seal:IsShown())
+    eq(album.rows[1].goal.name, "Zul'Farrak")
     zones[7].done = 10
     refresh(false)
-    eq(album.rows[3].goal.name, "Zone 7")
+    eq(album.rows[1].goal.name, "Zone 7")
     assert(album.seal:IsShown() and album.seal.text:find("Zone 7", 1, true))
     zones[1].done = 10
     refresh(true)
@@ -5438,21 +5445,29 @@ test("Chronicle dungeon rows fit the pager, open in the same window and retain t
     local album = frame.album
     album.summary = {zones=zones,loaded=true}
     album.tabs.dungeons.scripts.OnClick()
-    eq(album.dungeonRows[1].percent:GetText(),"50%")
-    eq(album.dungeonRows[1].check:IsShown(),false)
-    for _, row in ipairs(album.dungeonRows) do
+    eq(album.heading.text, KH.Locale.Text("album.dungeon_quests"))
+    eq(album.pages.text, KH.Locale.Text("pagination.range", 1, 11, #zones))
+    eq(#album.rows, 11)
+    eq(album.rows[1].percent:GetText(),"50%")
+    eq(album.rows[1].check:IsShown(),false)
+    for _, row in ipairs(album.rows) do
         eq(row.bar.value, .5)
-        assert(row.caption.text:find(KH.Locale.Text("album.remaining",1),1,true))
+        assert(row:IsVisible() and row.toggle.plan:IsVisible())
+        assert(not row.toggle.down:IsVisible() and not row.panel:IsVisible())
+        eq(row.caption.text, "")
+        eq(row.height,32)
+        eq(row.iconRim.width,27)
         eq(row.count.text, KH.Locale.Text("chronicle.fraction", 1, 2))
         local name, bar = bounds(row.name, row), bounds(row.bar, row)
         assert(name.x + name.w < bar.x and bar.x + bar.w < bounds(row.count,row).x)
         eq(bar.x, bounds(album.rows[1].bar, album.rows[1]).x)
     end
-    local last = bounds(album.dungeonRows[#album.dungeonRows],frame)
+    local last = bounds(album.rows[#album.rows],frame)
     assert(last.y + last.h < bounds(album.before,frame).y)
     album.after.scripts.OnClick()
     eq(album.page,2)
-    local row = album.dungeonRows[1]
+    eq(album.pages.text, KH.Locale.Text("pagination.range", 12, math.min(22, #zones), #zones))
+    local row = album.rows[1]
     local selected = row.goal.id
     KH.Adapter.Scan = function(area)
         eq(area,selected)
@@ -5465,6 +5480,7 @@ test("Chronicle dungeon rows fit the pager, open in the same window and retain t
     frame.pageBack.scripts.OnClick(frame.pageBack)
     eq(album.category,"dungeons")
     eq(album.page,2)
+    eq(album.rows[1].goal.id,selected)
     eq(album:IsShown(),true)
     album.tabs.world.scripts.OnClick()
     eq(row:IsShown(),false)
@@ -11344,6 +11360,64 @@ do
             end)
         end)
 
+        test("Overview counts finished goals, separates unverified data and opens the three filtered lists", function()
+            progress(function(a, frame, album)
+                local L = a.Locale.Text
+                local zones = album.summary.zones
+                zones[4] = {zoneID=821,zoneName="Dungeon",category="dungeons",done=8,total=8}
+                zones[5] = {zoneID=822,zoneName="Other",category="other",done=10,total=10}
+                for _,tile in pairs(frame.collections) do tile.done,tile.total = 0,10 end
+                frame.collections.books.done = 10
+                frame.collections.keys.done = nil
+                album.selectCategory("overview")
+                local top = album.overview
+                local tiles = top.tiles
+                assert(top:IsVisible() and top.completed:IsVisible())
+                eq(album.heading.text,L("album.earned"))
+                eq(tiles.world.value.text,L("chronicle.fraction",1,3))
+                eq(tiles.world.pending.text,L("album.pending",1))
+                eq(tiles.world.bar.value,1/3)
+                eq(tiles.dungeons.value.text,L("chronicle.fraction",1,1))
+                eq(tiles.dungeons.bar.value,1)
+                eq(tiles.dungeons.pending.text,"")
+                eq(tiles.collections.pending.text,L("album.pending",1))
+                eq(album.rows[1].goal.id,812)
+                assert(album.rows[1].panel:IsVisible() and not album.rows[2]:IsVisible())
+                local right = 0
+                for _,key in ipairs({"world","dungeons","collections"}) do
+                    local tile = tiles[key]
+                    local r = bounds(tile,frame)
+                    assert(right < r.x and r.y + r.h < bounds(top.subtitle,frame).y)
+                    right = r.x + r.w
+                    click(tile)
+                    eq(album.category,key)
+                    assert(not top:IsVisible() and not top.completed:IsVisible())
+                    if key == "collections" then
+                        local n = 0
+                        for _,row in ipairs(album.rows) do if row:IsVisible() then n = n + 1 end end
+                        eq(tile.value.text,L("chronicle.fraction",1,n))
+                    end
+                    album.selectCategory("overview")
+                end
+                zones[3].unknown = 0
+                zones[3].done = zones[3].total
+                zones[4].loaded = false
+                a.AchievementAlbum.Render(frame)
+                eq(tiles.world.value.text,L("chronicle.fraction",2,3))
+                eq(tiles.world.pending.text,"")
+                eq(tiles.dungeons.value.text,"—")
+                assert(not tiles.dungeons.bar:IsVisible())
+                zones[2].done = 3
+                a.AchievementAlbum.Render(frame)
+                eq(top.subtitle.text,L("album.start"))
+                assert(not album.rows[1].check:IsVisible())
+                click(top.completed)
+                eq(album.category,"earned")
+                eq(album.rows[1].goal.id,812)
+                assert(not top:IsVisible())
+            end)
+        end)
+
         test("Framed art stays visible across completion, with a dedicated check column for zones and dungeons", function()
             progress(function(a, frame, album)
                 local function checkLayout(row, earned)
@@ -11360,6 +11434,9 @@ do
                     return mark.x
                 end
                 local first = album.rows[1]
+                local zoneHeight, zoneIcon = first.height, first.iconRim.width
+                local zoneFrame, zoneMark = first.iconRim.texture, first.check.texture
+                local zonePitch = bounds(album.rows[2],frame).y - bounds(first,frame).y
                 local x = checkLayout(first, true)
                 eq(checkLayout(album.rows[2], false), x)
                 eq(checkLayout(album.rows[3], false), x)
@@ -11368,17 +11445,26 @@ do
                     zones[#zones+1] = {zoneID=830+i, zoneName="Dungeon "..i, category="dungeons", done=2-i, total=1}
                 end
                 album.selectCategory("dungeons")
-                local dungeon = album.dungeonRows[1]
+                local dungeon = album.rows[1]
                 eq(checkLayout(dungeon, true), x)
-                eq(checkLayout(album.dungeonRows[2], false), x)
-                eq(dungeon.iconRim.texture, first.iconRim.texture)
-                eq(dungeon.check.texture, first.check.texture)
-                eq(bounds(dungeon.caption,dungeon).x, bounds(dungeon.name,dungeon).x)
+                eq(checkLayout(album.rows[2], false), x)
+                eq(album.heading.text, a.Locale.Current() == "plPL" and "Questy w dungeonach" or "Dungeon quests")
+                eq(album.tabs.dungeons.name.text, a.Locale.Text("dungeon.list"))
+                eq(dungeon.height,zoneHeight)
+                eq(dungeon.iconRim.width,zoneIcon)
+                eq(dungeon.iconRim.texture,zoneFrame)
+                eq(dungeon.check.texture,zoneMark)
+                eq(bounds(album.rows[2],frame).y - bounds(dungeon,frame).y, zonePitch)
+                assert(dungeon.toggle.plan:IsVisible() and not dungeon.toggle.down:IsVisible())
                 local art = dungeon.icon.texture
                 zones[4].done = 0
                 a.AchievementAlbum.Render(frame)
                 eq(checkLayout(dungeon, false), x)
                 eq(dungeon.icon.texture, art)
+                album.selectCategory("world")
+                assert(not first.toggle.plan:IsVisible() and first.toggle.down:IsVisible())
+                click(first)
+                assert(first.panel:IsVisible() and first.toggle.up:IsVisible())
             end)
         end)
 
