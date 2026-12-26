@@ -4718,10 +4718,12 @@ test("Achievement album ranks goals, awards confirmed completions, pages and reo
             eq(rect.y + rect.h / 2, middle)
         end
         local name, count, percent = bounds(row.name, row), bounds(row.count, row), bounds(row.percent, row)
-        -- The leading icon and completion check share a reserved gutter.
+        -- Even in a compact row, the full icon frame stays inside the title gutter.
         assert(name.x >= row:GetWidth() * .05 + 10)
         assert(name.x + name.w + 8 <= count.x and count.x + count.w <= percent.x)
-        assert(percent.x + percent.w < bounds(row.toggle, row).x)
+        local icon, check = bounds(row.iconRim, row), bounds(row.check, row)
+        assert(icon.y >= 0 and icon.y + icon.h <= row:GetHeight() and icon.x + icon.w < name.x)
+        assert(percent.x + percent.w < check.x and check.x + check.w < bounds(row.toggle, row).x)
         eq(row.count.justifyH, "RIGHT")
         eq(row.percent.justifyH, "RIGHT")
     end
@@ -11326,7 +11328,7 @@ do
                         assert(name.x + name.w < bar.x and bar.x + bar.w < bounds(row.count, row).x)
                     end
                 end
-                assert(done.check:IsVisible() and not done.icon:IsVisible())
+                assert(done.check:IsVisible() and done.icon:IsVisible() and done.iconRim:IsVisible())
                 eq(done.bar.value, 1)
                 assert(done.name:GetUnboundedStringWidth() <= done.name:GetWidth())
                 eq(near.bar.value, 2/3)
@@ -11339,6 +11341,44 @@ do
                 assert(not near.lastQuest)
                 click(pending)
                 assert(not pending.openQuest:IsVisible() and not pending.bar:IsVisible())
+            end)
+        end)
+
+        test("Framed art stays visible across completion, with a dedicated check column for zones and dungeons", function()
+            progress(function(a, frame, album)
+                local function checkLayout(row, earned)
+                    local rim, art = bounds(row.iconRim, row), bounds(row.icon, row)
+                    local title, percent = bounds(row.name, row), bounds(row.percent, row)
+                    local mark, arrow = bounds(row.check, row), bounds(row.toggle, row)
+                    assert(row.icon:IsVisible() and row.iconRim:IsVisible() and row.icon.texture)
+                    assert(rim.x < art.x and art.x + art.w < rim.x + rim.w)
+                    assert(rim.y >= 0 and rim.y + rim.h <= row.height and rim.x + rim.w < title.x)
+                    eq(row.name.justifyH, "LEFT")
+                    eq(row.check:IsVisible(), earned)
+                    assert(mark.x >= percent.x + percent.w + 4 and mark.x + mark.w + 4 <= arrow.x)
+                    eq(mark.y + mark.h / 2, row.height / 2)
+                    return mark.x
+                end
+                local first = album.rows[1]
+                local x = checkLayout(first, true)
+                eq(checkLayout(album.rows[2], false), x)
+                eq(checkLayout(album.rows[3], false), x)
+                local zones = album.summary.zones
+                for i = 1, 2 do
+                    zones[#zones+1] = {zoneID=830+i, zoneName="Dungeon "..i, category="dungeons", done=2-i, total=1}
+                end
+                album.selectCategory("dungeons")
+                local dungeon = album.dungeonRows[1]
+                eq(checkLayout(dungeon, true), x)
+                eq(checkLayout(album.dungeonRows[2], false), x)
+                eq(dungeon.iconRim.texture, first.iconRim.texture)
+                eq(dungeon.check.texture, first.check.texture)
+                eq(bounds(dungeon.caption,dungeon).x, bounds(dungeon.name,dungeon).x)
+                local art = dungeon.icon.texture
+                zones[4].done = 0
+                a.AchievementAlbum.Render(frame)
+                eq(checkLayout(dungeon, false), x)
+                eq(dungeon.icon.texture, art)
             end)
         end)
 

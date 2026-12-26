@@ -23,7 +23,7 @@ for _, tab in ipairs(tabs) do categoryNames[tab[1]] = tab[2] end
 local PAGE_WIDTH, PAGE_HEIGHT, PAGE_GAP = 864, 508, 12
 local CARD_WIDTH = 616
 -- Keep the same numeric columns even on rows with a single item or no data.
-local NAME_LEFT, METER_LEFT, COUNT_LEFT, COUNT_RIGHT, PERCENT_RIGHT = 42, 316, 452, 523, 577
+local NAME_LEFT, METER_LEFT, COUNT_LEFT, COUNT_RIGHT, PERCENT_RIGHT = 42, 316, 452, 519, 568
 local ROW_HEIGHT, ROW_GAP, DETAIL_HEIGHT = 32, 5, 92
 local LIST_TOP, PAGER_TOP = 48, 465
 local LIST_HEIGHT = PAGER_TOP - LIST_TOP - 6
@@ -202,13 +202,23 @@ local function previewText(frame, goal)
     return table.concat(names, "   ·   ")
 end
 
-local function progressColumns(row, text)
+local function progressColumns(row, text, iconSize)
+    -- The compact rows shrink when expanded. Center the whole frame and its artwork together.
+    local tile = CreateFrame("Frame", nil, row)
+    tile:SetSize(iconSize, iconSize)
+    tile:SetPoint("LEFT", row.titleLeft - iconSize - 7, 0)
+    row.icon, row.iconRim = Skin.FramedIcon(tile, 0, 0, iconSize)
     row.bar = Skin.SmallMeter(row, 0, 0, COUNT_LEFT - METER_LEFT - 14, 5)
     row.bar:ClearAllPoints()
     row.bar:SetPoint("LEFT", METER_LEFT, 0)
     row.bar:EnableMouse(false)
     row.count = rowLabel(text, row, "GameFontDisableSmall", COUNT_RIGHT, COUNT_RIGHT - COUNT_LEFT, 12, "RIGHT")
-    row.percent = rowLabel(text, row, "GameFontNormal", PERCENT_RIGHT, 48, 14, "RIGHT")
+    row.percent = rowLabel(text, row, "GameFontNormal", PERCENT_RIGHT, 45, 14, "RIGHT")
+    -- Reserve a separate slot between the percentage and the disclosure arrow.
+    row.check = row:CreateTexture(nil, "OVERLAY")
+    row.check:SetSize(18, 18)
+    row.check:SetPoint("LEFT", PERCENT_RIGHT + 4, 0)
+    Skin.SetIcon(row.check, "done")
 end
 
 local function showProgress(row, goal)
@@ -222,6 +232,7 @@ local function showProgress(row, goal)
     Skin.Progress(row.bar, earned)
     row.count:SetText(value and L("chronicle.fraction", goal.done, goal.total) or "")
     row.percent:SetText(value and (math.floor(value) .. "%") or "—")
+    setGoalIcon(row.icon, goal)
     row.check:SetShown(earned)
     row.name:SetWidth((meter and METER_LEFT or COUNT_LEFT) - row.titleLeft - 10)
     row.name:SetText(goal.name)
@@ -235,8 +246,6 @@ end
 local function paint(frame, row, goal, expanded)
     local value, earned = showProgress(row, goal)
     row.lastQuest = nil
-    row.icon:SetShown(not earned)
-    if not earned then setGoalIcon(row.icon, goal) end
     row.toggle.down:SetShown(not expanded)
     row.toggle.up:SetShown(expanded)
     row.accent:SetShown(expanded)
@@ -279,19 +288,12 @@ local function makeCard(body, frame, text, button)
     row.accent:SetPoint("TOPLEFT")
     row.accent:SetPoint("BOTTOMLEFT")
     row.accent:SetWidth(2)
-    row.icon = row:CreateTexture(nil, "ARTWORK")
-    row.icon:SetSize(19, 19)
-    row.icon:SetPoint("LEFT", 12, 0)
-    row.check = row:CreateTexture(nil, "OVERLAY")
-    row.check:SetSize(18, 18)
-    row.check:SetPoint("LEFT", 12, 0)
-    Skin.SetIcon(row.check, "done")
     row.titleLeft = NAME_LEFT
     row.name = rowLabel(text, row, "GameFontHighlight", row.titleLeft, nil, 14)
-    progressColumns(row, text)
+    progressColumns(row, text, 27)
     row.toggle = CreateFrame("Frame", nil, row)
     row.toggle:SetSize(16, 16)
-    row.toggle:SetPoint("RIGHT", -9, 0)
+    row.toggle:SetPoint("RIGHT", -6, 0)
     row.toggle.down = Skin.DownArrow(row.toggle)
     row.toggle.up = Skin.DownArrow(row.toggle, true)
     row.toggle.down:SetPoint("CENTER")
@@ -326,19 +328,13 @@ local function dungeonRow(body, frame, text, index)
     row:SetSize(CARD_WIDTH, DUNGEON_PITCH - ROW_GAP)
     row:SetPoint("TOPLEFT", 11, -LIST_TOP - (index - 1) * DUNGEON_PITCH)
     Skin.ListRow(row)
-    local tile = CreateFrame("Frame", nil, row)
-    tile:SetSize(44, 44)
-    tile:SetPoint("LEFT", 5, 0)
-    row.icon = Skin.FramedIcon(tile, 0, 0, 44)
     row.titleLeft = 55
-    row.name = text(row, "GameFontHighlight", row.titleLeft, -4, nil, 14)
-    row.caption = text(row, "GameFontDisableSmall", 56, -24, METER_LEFT - 70, 12)
-    progressColumns(row, text)
-    row.check = row:CreateTexture(nil, "OVERLAY")
-    row.check:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
-    row.check:SetSize(17, 17)
-    row.check:SetPoint("BOTTOMRIGHT", tile, 3, -1)
-    rowLabel(text, row, "GameFontDisableSmall", CARD_WIDTH - 22, 16, 16):SetText("›")
+    row.name = text(row, "GameFontHighlight", row.titleLeft, -4, METER_LEFT - row.titleLeft - 10, 14)
+    row.caption = text(row, "GameFontDisableSmall", row.titleLeft, -24, METER_LEFT - row.titleLeft - 10, 12)
+    progressColumns(row, text, 44)
+    row.toggle = rowLabel(text, row, "GameFontDisableSmall", CARD_WIDTH - 22, 16, 16)
+    row.toggle:SetJustifyH("CENTER")
+    row.toggle:SetText("›")
     local rim = Skin.Edge(row, "Interface\\Buttons\\WHITE8X8", 1)
     rim:SetBackdropBorderColor(.85, .65, .29, .9)
     rim:Hide()
@@ -353,7 +349,6 @@ local function paintDungeon(row, goal)
     local value = showProgress(row, goal)
     local state = value == 100 and L("status.done") or value and L("album.remaining", goal.total - goal.done)
     row.caption:SetText(state and (L("album.dungeon_quests") .. "   ·   " .. state) or L("loading.unavailable"))
-    UI.SetZoneArt(row.icon, goal.id, true)
     row:Show()
 end
 
