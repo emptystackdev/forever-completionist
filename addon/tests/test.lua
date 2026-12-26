@@ -4718,7 +4718,7 @@ test("Achievement album ranks goals, awards confirmed completions, pages and reo
             eq(rect.y + rect.h / 2, middle)
         end
         local name, count, percent = bounds(row.name, row), bounds(row.count, row), bounds(row.percent, row)
-        -- Leave the native strip's curved end and a text gutter clear, even without the check.
+        -- The leading icon and completion check share a reserved gutter.
         assert(name.x >= row:GetWidth() * .05 + 10)
         assert(name.x + name.w + 8 <= count.x and count.x + count.w <= percent.x)
         assert(percent.x + percent.w < bounds(row.toggle, row).x)
@@ -5438,6 +5438,14 @@ test("Chronicle dungeon rows fit the pager, open in the same window and retain t
     album.tabs.dungeons.scripts.OnClick()
     eq(album.dungeonRows[1].percent:GetText(),"50%")
     eq(album.dungeonRows[1].check:IsShown(),false)
+    for _, row in ipairs(album.dungeonRows) do
+        eq(row.bar.value, .5)
+        assert(row.caption.text:find(KH.Locale.Text("album.remaining",1),1,true))
+        eq(row.count.text, KH.Locale.Text("chronicle.fraction", 1, 2))
+        local name, bar = bounds(row.name, row), bounds(row.bar, row)
+        assert(name.x + name.w < bar.x and bar.x + bar.w < bounds(row.count,row).x)
+        eq(bar.x, bounds(album.rows[1].bar, album.rows[1]).x)
+    end
     local last = bounds(album.dungeonRows[#album.dungeonRows],frame)
     assert(last.y + last.h < bounds(album.before,frame).y)
     album.after.scripts.OnClick()
@@ -11249,15 +11257,190 @@ do
         end)
     end
 
-    test("Release notes appear once per account and open Secrets of Azeroth",function()
+    do
+        local function click(button) button.scripts.OnClick(button) end
+
+        local function progress(run)
+            for _, language in ipairs({"plPL", "enUS"}) do
+                session(language, function(login)
+                    local a = login()
+                    a.settings.chronicleView = "album"
+                    a.UI.OpenChronicle(); drain()
+                    local frame = a.UI.chronicle
+                    local album = frame.album
+                    local originalScan = a.Adapter.Scan
+                    local target = {id=2, name="Active", level=20, completed=false, active=true}
+                    local function scan()
+                        return a.Core.Summarize({
+                            {id=1, name="Done", completed=true},
+                            {id=4, name="Optional", completed=false, breadcrumb=3, reason="AVAILABLE"},
+                            {id=6, name="Already counted", active=true, repeatable=true, firstTurnIn=true, firstTurnInDone=true},
+                            target,
+                        })
+                    end
+                    local function refresh()
+                        album.snapshot = a.Adapter.Snapshot()
+                        album.summary = {loaded=true, zones={
+                            {zoneID=811, zoneName="Completed", category="world", done=42, total=42},
+                            {zoneID=812, zoneName="Nearly there", category="world", done=2, total=3},
+                            {zoneID=813, zoneName="Loading", category="world", done=0, total=7, unknown=1},
+                        }}
+                        a.AchievementAlbum.Render(frame)
+                    end
+                    a.Adapter.Scan = function(id, snapshot)
+                        if id == 812 then return scan() end
+                        return originalScan(id, snapshot)
+                    end
+                    album.selectCategory("world")
+                    refresh()
+                    run(a, frame, album, target, refresh, scan)
+                    a.Adapter.Scan = originalScan
+                    frame:Hide()
+                end)
+            end
+        end
+
+        test("Progress category art, selected edge, count and meter columns fit in both languages", function()
+            progress(function(a, frame, album)
+                local seen, count = {}, 0
+                for key, tab in pairs(album.tabs) do
+                    local art, name = bounds(tab.icon, tab), bounds(tab.name, tab)
+                    assert(tab.icon.texture:find("Interface\\Icons\\", 1, true))
+                    assert(not seen[tab.icon.texture])
+                    seen[tab.icon.texture], count = true, count + 1
+                    assert(art.x + art.w < name.x and name.x + name.w < tab.width)
+                    assert(tab.name:GetUnboundedStringWidth() <= name.w, tab.name.text)
+                    eq(tab.accent:IsVisible(), key == "world")
+                    eq(tab.band:IsVisible(), key == "world")
+                end
+                eq(count, 12)
+                album.summary.zones[1].zoneName = "The Valley of the Ancient Giants"
+                a.AchievementAlbum.Render(frame)
+                local done, near, pending = unpack(album.rows, 1, 3)
+                for _, row in ipairs({done, near, pending}) do
+                    for _, part in ipairs({"bar", "count", "percent", "toggle"}) do
+                        eq(bounds(row[part], row).x, bounds(done[part], done).x)
+                    end
+                    if row.bar:IsVisible() then
+                        local name, bar = bounds(row.name, row), bounds(row.bar, row)
+                        assert(name.x + name.w < bar.x and bar.x + bar.w < bounds(row.count, row).x)
+                    end
+                end
+                assert(done.check:IsVisible() and not done.icon:IsVisible())
+                eq(done.bar.value, 1)
+                assert(done.name:GetUnboundedStringWidth() <= done.name:GetWidth())
+                eq(near.bar.value, 2/3)
+                assert(not pending.bar:IsVisible() and pending.percent.text == "—")
+                click(near)
+                assert(near.toggle.up:IsVisible() and not near.toggle.down:IsVisible())
+                click(done)
+                assert(not near.openQuest:IsVisible() and not done.openQuest:IsVisible())
+                assert(near.toggle.down:IsVisible() and not near.toggle.up:IsVisible())
+                assert(not near.lastQuest)
+                click(pending)
+                assert(not pending.openQuest:IsVisible() and not pending.bar:IsVisible())
+            end)
+        end)
+
+        test("The last counted quest shows its live objective, opens inside Progress and returns to the expanded zone", function()
+            progress(function(a, frame, album, target)
+                local objectives = C_QuestLog.GetQuestObjectives
+                local text = "0/2 Herbs"
+                C_QuestLog.GetQuestObjectives = function(id)
+                    if id == 2 then return {{text="1/1 Complete",finished=true},{text=text,finished=false}} end
+                end
+                local row = album.rows[2]
+                click(row)
+                eq(row.detail.text, a.Locale.Text("album.last", target.name))
+                eq(row.preview.text, text)
+                eq(row.lastQuest.id, 2)
+                assert(row.openQuest:IsVisible() and row.action:IsVisible())
+                local hint, card, list = bounds(row.preview,row.panel), bounds(row.openQuest,row.panel), bounds(row.action,row.panel)
+                assert(hint.y + hint.h < card.y and card.y + card.h < row.panel.height)
+                assert(card.x + card.w < list.x and list.x + list.w < row.panel.width)
+                text = "1/2 Herbs"
+                a.AchievementAlbum.Render(frame)
+                eq(row.preview.text, text)
+                inCombat = true; click(row.openQuest); inCombat = false
+                assert(album:IsVisible())
+                click(row.openQuest)
+                assert(frame.page:IsVisible() and frame.pageBack:IsVisible() and not album:IsVisible())
+                assert(frame.pageBack.text:find(a.Locale.Text("album.back_progress"),1,true))
+                click(frame.pageBack)
+                eq(album.category, "world")
+                assert(row.panel:IsVisible() and row.openQuest:IsVisible())
+                eq(row.preview.text, text)
+                C_QuestLog.GetQuestObjectives = objectives
+            end)
+        end)
+
+        test("Progress returns to page two, then clears the last quest when a different goal is expanded", function()
+            progress(function(a, frame, album)
+                local zones = album.summary.zones
+                for i = 1, 10 do
+                    zones[#zones+1] = {zoneID=900+i, zoneName="Done "..i, category="world", done=1, total=1}
+                end
+                a.AchievementAlbum.Render(frame)
+                click(album.after)
+                local row = album.rows[1]
+                eq(row.goal.id, 812)
+                click(row)
+                click(row.openQuest)
+                click(frame.pageBack)
+                eq(album.page, 2)
+                assert(row.openQuest:IsVisible() and row.lastQuest.id == 2)
+                click(album.before)
+                click(row)
+                assert(not row.lastQuest and not row.openQuest:IsVisible() and row.check:IsVisible())
+                click(album.after)
+                eq(row.goal.id, 812)
+                assert(not row.panel:IsVisible())
+            end)
+        end)
+
+        test("Progress follows pickup, turn-in and level requirements without guessing from stale scans", function()
+            progress(function(a, frame, album, target, refresh, scan)
+                local row, L = album.rows[2], a.Locale.Text
+                local original = a.Adapter.Details
+                a.Adapter.Details = function(q)
+                    if q.id == 2 then return {start={"Scout"},finish={"Captain"},goals={},prerequisites={}} end
+                    return original(q)
+                end
+                target.readyForTurnIn = true
+                click(row)
+                eq(row.preview.text, L("next.turn_in","Captain"))
+                target.readyForTurnIn, target.active, target.reason = nil, false, "AVAILABLE"
+                refresh()
+                eq(row.preview.text, L("next.pick_up","Scout"))
+                target.reason, target.requiredLevel = "LEVEL_TOO_LOW", 60
+                refresh()
+                eq(row.preview.text, L("next.level",60))
+                a.Adapter.Scan = function() local z = scan(); z.loaded = false; return z end
+                refresh()
+                assert(not row.lastQuest and not row.openQuest:IsVisible() and row.action:IsVisible())
+                eq(row.preview.text, L("loading.unavailable"))
+                a.Adapter.Scan = function() return scan() end
+                target.completed = true
+                refresh()
+                assert(not row.lastQuest and not row.openQuest:IsVisible())
+                album.summary.zones[2].done = 3
+                a.AchievementAlbum.Render(frame)
+                assert(row.check:IsVisible() and not row.openQuest:IsVisible())
+                eq(row.percent.text, "100%")
+                a.Adapter.Details = original
+            end)
+        end)
+    end
+
+    test("Release notes appear once per account and open Progress at Zones",function()
         for _,language in ipairs({"plPL","enUS"}) do
             session(language,function(login,state,prefs)
-                prefs.lastNews="0.39.0"
+                prefs.lastNews="0.40.0"
                 local a,send=login()
                 local f=a.UI.news
                 assert(f and f:IsShown())
-                eq(prefs.lastNews,"0.40.0")
-                assert(f.TitleText.text:find("0.40.0",1,true))
+                eq(prefs.lastNews,"0.41.0")
+                assert(f.TitleText.text:find("0.41.0",1,true))
                 f.dismiss.scripts.OnClick()
                 send("PLAYER_ENTERING_WORLD");drain();assert(not f:IsShown())
                 state.guid="Player-11-002"
@@ -11271,9 +11454,11 @@ do
                 assert(not manual:IsShown())
                 assert(not alt.UI.questCard:IsShown())
                 local album = alt.UI.chronicle.album
-                assert(album:IsVisible() and album.panel.page:IsVisible())
-                eq(album.category,"secrets")
-                eq(album.panel.page.TitleText.text,alt.Locale.Text("secret.title"))
+                assert(album:IsVisible() and album.list:IsVisible())
+                eq(album.category,"world")
+                eq(album.heading.text,alt.Locale.Text("album.zones"))
+                assert(album.tabs.world.accent:IsShown())
+                assert(not album.tabs.overview.accent:IsShown())
             end)
         end
     end)
@@ -11291,7 +11476,7 @@ do
             a.WhatsNew.Schedule();inCombat=true;drain()
             eq(prefs.lastNews,"0.34.1");assert(not a.UI.news:IsShown())
             inCombat=false;send("PLAYER_REGEN_ENABLED");drain()
-            assert(a.UI.news:IsShown());eq(prefs.lastNews,"0.40.0")
+            assert(a.UI.news:IsShown());eq(prefs.lastNews,"0.41.0")
         end)
     end)
 
@@ -11342,7 +11527,7 @@ do
             assert(not a.UI.news:IsShown() and prefs.lastNews==nil)
             a.UI.questCard:Hide();drain()
             assert(a.UI.news:IsShown())
-            eq(prefs.lastNews,"0.40.0")
+            eq(prefs.lastNews,"0.41.0")
             assert(not login().UI.news)
         end)
     end)

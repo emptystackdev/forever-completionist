@@ -5,19 +5,25 @@ KH.AchievementAlbum = Album
 
 local ICON = "Interface\\Icons\\"
 local tabs = {
-    {"overview", "album.overview", "overall"}, {"world", "album.zones", "zone"},
-    {"dungeons", "dungeon.list", "dungeon"}, {"other", "overview.other_categories", "quests"},
-    {"collections", "collections.tab", "books"}, {"professions", "profession.title", "professions"},
-    {"sets", "sets.tab", "sets"}, {"earned", "status.done", "done"},
-    {"reputations", "rep.title", "reputations"}, {"raids", "raid.title", "raids"},
-    {"bosses", "boss.title", "album"}, {"secrets", "secret.title", "search"},
+    {"overview", "album.overview", "INV_Misc_Book_09"},
+    {"world", "album.zones", "INV_Misc_Map_01"},
+    {"dungeons", "dungeon.list", "INV_Misc_Key_10"},
+    {"other", "overview.other_categories", "INV_Misc_Note_01"},
+    {"collections", "collections.tab", "INV_Box_04"},
+    {"professions", "profession.title", "Trade_BlackSmithing"},
+    {"sets", "sets.tab", "INV_Chest_Chain_03"},
+    {"earned", "status.done", "Achievement_Quests_Completed_08"},
+    {"reputations", "rep.title", "INV_Banner_02"},
+    {"raids", "raid.title", "INV_Helmet_74"},
+    {"bosses", "boss.title", "INV_Misc_Head_Dragon_01"},
+    {"secrets", "secret.title", "INV_Misc_Key_15"},
 }
 local categoryNames = {}
 for _, tab in ipairs(tabs) do categoryNames[tab[1]] = tab[2] end
 local PAGE_WIDTH, PAGE_HEIGHT, PAGE_GAP = 864, 508, 12
 local CARD_WIDTH = 616
--- The curved left cap takes up about 5% of the stretched category texture.
-local NAME_LEFT, COUNT_RIGHT = 46, 501
+-- Keep the same numeric columns even on rows with a single item or no data.
+local NAME_LEFT, METER_LEFT, COUNT_LEFT, COUNT_RIGHT, PERCENT_RIGHT = 42, 316, 452, 523, 577
 local ROW_HEIGHT, ROW_GAP, DETAIL_HEIGHT = 32, 5, 92
 local LIST_TOP, PAGER_TOP = 48, 465
 local LIST_HEIGHT = PAGER_TOP - LIST_TOP - 6
@@ -156,7 +162,7 @@ local function previewText(frame, goal)
             return table.concat(places, "  ·  ")
         end
         if goal.entry.book then return goal.entry.zone or KH.Books.ZoneName(goal.entry.book.spots[1].map) end
-        return UI.collections[goal.view].provider.SourceText(goal.entry)
+        return (UI.collections[goal.view].provider.SourceText(goal.entry))
     end
     local names = {}
     if goal.category == "collections" then
@@ -173,7 +179,20 @@ local function previewText(frame, goal)
             a.previewID, a.previewSummary = goal.id, a.summary
             a.previewSnapshot = a.snapshot
             local zone = KH.Adapter.Scan(goal.id, a.snapshot)
+            a.previewZone, a.previewDetail = zone, nil
             a.previewQuests = zone and zone.loaded ~= false and KH.Core.Filter(zone, "remaining") or {}
+        end
+        -- The overall scan is asynchronous. Do not mix a stale total with a
+        -- different quest list, or count optional quests towards the last one.
+        local zone = a.previewZone
+        if not zone or zone.loaded == false or zone.done ~= goal.done or zone.total ~= goal.total
+            or (zone.unknown or 0) > 0 then return L("loading.unavailable") end
+        if goal.category == "world" and goal.total - goal.done == 1 and #a.previewQuests == 1 then
+            local q = a.previewQuests[1]
+            -- Keep static quest data for this scan. NextStep reads live objective progress.
+            a.previewDetail = a.previewDetail or KH.Adapter.Details(q)
+            local step = KH.NextStep.Quest(q, a.previewDetail, a.snapshot)
+            return step or L("status." .. q.status), q
         end
         for i = 1, math.min(2, #a.previewQuests) do
             local q = a.previewQuests[i]
@@ -183,28 +202,59 @@ local function previewText(frame, goal)
     return table.concat(names, "   ·   ")
 end
 
-local function paint(frame, row, goal, expanded)
+local function progressColumns(row, text)
+    row.bar = Skin.SmallMeter(row, 0, 0, COUNT_LEFT - METER_LEFT - 14, 5)
+    row.bar:ClearAllPoints()
+    row.bar:SetPoint("LEFT", METER_LEFT, 0)
+    row.bar:EnableMouse(false)
+    row.count = rowLabel(text, row, "GameFontDisableSmall", COUNT_RIGHT, COUNT_RIGHT - COUNT_LEFT, 12, "RIGHT")
+    row.percent = rowLabel(text, row, "GameFontNormal", PERCENT_RIGHT, 48, 14, "RIGHT")
+end
+
+local function showProgress(row, goal)
     row.goal = goal
     local value = percent(goal)
     local earned = value == 100
-    row.name:SetText(goal.name)
-    setGoalIcon(row.icon, goal)
-    local category = goal.detail or L(goal.category == "world" and "album.world_quests"
-        or goal.category == "dungeons" and "album.dungeon_quests" or categoryNames[goal.category])
-    -- Exploration and rare rows show zone totals.
-    row.count:SetWidth(goal.entry and not goal.entry.total and 40 or 92)
+    -- Give individual recipes and books the whole title column.
+    local meter = value ~= nil and (not goal.entry or goal.entry.total ~= nil)
+    row.bar:SetShown(meter)
+    row.bar:SetValue(value and goal.done / goal.total or 0)
+    Skin.Progress(row.bar, earned)
     row.count:SetText(value and L("chronicle.fraction", goal.done, goal.total) or "")
     row.percent:SetText(value and (math.floor(value) .. "%") or "—")
     row.check:SetShown(earned)
-    row.toggle:SetTexture(expanded and 130821 or 130838) -- UI-MinusButton-UP / UI-PlusButton-UP
-    Skin.Label(row.name, earned and "GameFontNormal" or "GameFontHighlight")
+    row.name:SetWidth((meter and METER_LEFT or COUNT_LEFT) - row.titleLeft - 10)
+    row.name:SetText(goal.name)
+    for size = 14, 12, -1 do
+        row.name:SetFont(Skin.FontPath(goal.name), size, "")
+        if row.name:GetUnboundedStringWidth() <= row.name:GetWidth() then break end
+    end
+    return value, earned
+end
+
+local function paint(frame, row, goal, expanded)
+    local value, earned = showProgress(row, goal)
+    row.lastQuest = nil
+    row.icon:SetShown(not earned)
+    if not earned then setGoalIcon(row.icon, goal) end
+    row.toggle.down:SetShown(not expanded)
+    row.toggle.up:SetShown(expanded)
+    row.accent:SetShown(expanded)
+    Skin.Label(row.name, (expanded or earned) and "GameFontNormal" or "GameFontHighlight")
     row.panel:SetShown(expanded)
     if expanded then
+        local category = goal.detail or L(goal.category == "world" and "album.world_quests"
+            or goal.category == "dungeons" and "album.dungeon_quests" or categoryNames[goal.category])
         local state = earned and L("status.done") or value and L("album.remaining", goal.total - goal.done)
-        row.detail:SetText(goal.detail or (category .. "   ·   " .. (state or L("loading.unavailable"))))
-        row.preview:SetText(previewText(frame, goal))
-        row.bar:SetValue(value and value / 100 or 0)
-        Skin.Progress(row.bar, earned)
+        local preview, quest = previewText(frame, goal)
+        row.lastQuest = quest
+        setGoalIcon(row.art, goal)
+        row.detail:SetText(quest and L("album.last", quest.name) or goal.detail
+            or (category .. "   ·   " .. (state or L("loading.unavailable"))))
+        row.preview:SetText(preview)
+        row.openQuest:SetShown(quest ~= nil)
+        row.action:ClearAllPoints()
+        row.action:SetPoint("TOPLEFT", row.panel, "TOPLEFT", quest and 242 or 75, -61)
         row.action:SetText(L(goal.entry and "album.open_card" or goal.category == "collections" and "album.open_collection"
             or goal.category == "dungeons" and "guide.dungeon_button" or "chronicle.quest_list"))
     end
@@ -223,30 +273,51 @@ local function makeCard(body, frame, text, button)
         Album.Render(frame)
     end, "action")
     row:SetHeight(ROW_HEIGHT)
-    Skin.ListStrip(row, .82)
-    row.count = rowLabel(text, row, "GameFontDisableSmall", COUNT_RIGHT, 92, 12, "RIGHT")
-    row.name = rowLabel(text, row, "GameFontHighlight", NAME_LEFT, nil, 15)
-    row.name:SetPoint("RIGHT", row.count, "LEFT", -10, 0)
-    row.percent = rowLabel(text, row, "GameFontNormal", 573, 65, 15, "RIGHT")
-    row.toggle = row:CreateTexture(nil, "ARTWORK")
-    row.toggle:SetSize(20, 20)
-    row.toggle:SetPoint("RIGHT", -8, 0)
+    Skin.CardAction(row)
+    row.accent = Skin.Selected(row)
+    row.accent:ClearAllPoints()
+    row.accent:SetPoint("TOPLEFT")
+    row.accent:SetPoint("BOTTOMLEFT")
+    row.accent:SetWidth(2)
+    row.icon = row:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(19, 19)
+    row.icon:SetPoint("LEFT", 12, 0)
     row.check = row:CreateTexture(nil, "OVERLAY")
-    row.check:SetSize(15, 15)
-    row.check:SetPoint("LEFT", 5, 0)
-    row.check:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+    row.check:SetSize(18, 18)
+    row.check:SetPoint("LEFT", 12, 0)
+    Skin.SetIcon(row.check, "done")
+    row.titleLeft = NAME_LEFT
+    row.name = rowLabel(text, row, "GameFontHighlight", row.titleLeft, nil, 14)
+    progressColumns(row, text)
+    row.toggle = CreateFrame("Frame", nil, row)
+    row.toggle:SetSize(16, 16)
+    row.toggle:SetPoint("RIGHT", -9, 0)
+    row.toggle.down = Skin.DownArrow(row.toggle)
+    row.toggle.up = Skin.DownArrow(row.toggle, true)
+    row.toggle.down:SetPoint("CENTER")
+    row.toggle.up:SetPoint("CENTER")
     local panel = CreateFrame("Frame", nil, row)
     row.panel = panel
     panel:SetPoint("TOPLEFT", row, "BOTTOMLEFT", 0, 0)
     panel:SetSize(CARD_WIDTH, DETAIL_HEIGHT)
     Skin.Page(panel)
     Skin.Band(panel, "Parchment-Horizontal", .28)
-    row.icon = Skin.FramedIcon(panel, 9, -7, 60)
-    row.detail = text(panel, "GameFontHighlightSmall", 75, -9, 524, 13)
-    row.bar = Skin.SmallMeter(panel, 75, -31, 522, 6)
-    row.preview = text(panel, "GameFontHighlightSmall", 75, -45, 523, 12)
-    row.action = button(panel, "", 74, -64, 158, function() openGoal(frame, row.goal) end, "standard", 12)
-    row.action:SetHeight(23)
+    row.art = Skin.FramedIcon(panel, 8, -8, 60)
+    row.detail = text(panel, "GameFontNormal", 75, -6, 526, 13)
+    row.preview = text(panel, "GameFontHighlightSmall", 75, -25, 526, 12)
+    row.preview:SetWordWrap(true)
+    row.preview:SetHeight(32)
+    row.preview:SetJustifyV("TOP")
+    row.openQuest = button(panel, L("album.open_quest"), 75, -61, 158, function()
+        local q = row.lastQuest
+        if not q then return end
+        if InCombatLockdown() then print(KH.displayName .. " · " .. L("quest.open_after_combat")); return end
+        UI.QuestDetails(KH.Adapter.CardQuest(q.id) or q, function() KH.Chronicle.ShowDashboard(frame) end,
+            nil, frame, L("album.back_progress"))
+    end, "standard", 12)
+    row.action = button(panel, "", 75, -61, 158, function() openGoal(frame, row.goal) end, "standard", 12)
+    row.openQuest:SetHeight(25)
+    row.action:SetHeight(25)
     return row
 end
 
@@ -259,9 +330,10 @@ local function dungeonRow(body, frame, text, index)
     tile:SetSize(44, 44)
     tile:SetPoint("LEFT", 5, 0)
     row.icon = Skin.FramedIcon(tile, 0, 0, 44)
-    row.name = text(row, "GameFontHighlight", 55, -4, CARD_WIDTH - 171, 15)
-    row.count = text(row, "GameFontDisableSmall", 56, -24, CARD_WIDTH - 171, 12)
-    row.percent = rowLabel(text, row, "GameFontNormal", CARD_WIDTH - 37, 69, 16, "RIGHT")
+    row.titleLeft = 55
+    row.name = text(row, "GameFontHighlight", row.titleLeft, -4, nil, 14)
+    row.caption = text(row, "GameFontDisableSmall", 56, -24, METER_LEFT - 70, 12)
+    progressColumns(row, text)
     row.check = row:CreateTexture(nil, "OVERLAY")
     row.check:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
     row.check:SetSize(17, 17)
@@ -278,12 +350,9 @@ local function dungeonRow(body, frame, text, index)
 end
 
 local function paintDungeon(row, goal)
-    row.goal = goal
-    row.name:SetText(goal.name)
-    local value = percent(goal)
-    row.count:SetText(value and L("dungeon.quest_count", goal.done, goal.total) or L("loading.unavailable"))
-    row.percent:SetText(value and (math.floor(value) .. "%") or "—")
-    row.check:SetShown(value == 100)
+    local value = showProgress(row, goal)
+    local state = value == 100 and L("status.done") or value and L("album.remaining", goal.total - goal.done)
+    row.caption:SetText(state and (L("album.dungeon_quests") .. "   ·   " .. state) or L("loading.unavailable"))
     UI.SetZoneArt(row.icon, goal.id, true)
     row:Show()
 end
@@ -343,7 +412,7 @@ function Album.Create(frame, text, button, collections)
     local body = CreateFrame("Frame", nil, panel)
     body:SetAllPoints()
     a.panel, a.list = panel, body
-    text(menu, "GameFontNormal", 13, -15, 185, 16):SetText(L("album.catalog"))
+    text(menu, "GameFontNormal", 13, -10, 185, 16):SetText(L("album.catalog"))
     a.tabs = {}
     local function selectCategory(key, profession)
         if key == "sets" then
@@ -364,10 +433,10 @@ function Album.Create(frame, text, button, collections)
         end
     end
     a.selectCategory = selectCategory
-    local tabPitch = math.floor((348 - 46) / #tabs)
+    local tabTop, tabPitch = 36, 26
     for i, spec in ipairs(tabs) do
         local key = spec[1]
-        local tab = button(menu, "", 7, -46 - (i - 1) * tabPitch, 200, function()
+        local tab = button(menu, "", 7, -tabTop - (i - 1) * tabPitch, 200, function()
             if key == "reputations" then return UI.OpenReputations(frame) end
             if key == "raids" then return UI.OpenRaids() end
             if key == "bosses" then return UI.OpenBossJournal() end
@@ -375,13 +444,17 @@ function Album.Create(frame, text, button, collections)
             selectCategory(key)
         end, "action")
         tab:SetHeight(tabPitch - 1)
-        tab.band = Skin.ListStrip(tab, .7)
-        local icon = tab:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(18, 18)
-        icon:SetPoint("LEFT", 10, 0)
-        Skin.SetIcon(icon, spec[3])
-        tab.icon = icon
-        rowLabel(text, tab, "GameFontHighlightSmall", 38, 153, 14):SetText(L(spec[2]))
+        Skin.CardAction(tab)
+        tab.band = Skin.Band(tab, "Parchment-Horizontal", .48)
+        tab.accent = Skin.Selected(tab)
+        tab.accent:ClearAllPoints()
+        tab.accent:SetPoint("LEFT", 0, 0)
+        tab.accent:SetSize(2, tabPitch - 3)
+        tab.icon = Skin.FramedIcon(tab, 5, 0, tabPitch - 1)
+        tab.icon:SetTexture(ICON .. spec[3])
+        tab.icon:SetTexCoord(.07, .93, .07, .93)
+        tab.name = rowLabel(text, tab, "GameFontHighlightSmall", 35, 159, 13)
+        tab.name:SetText(L(spec[2]))
         a.tabs[key] = tab
     end
     Skin.Divider(menu, 13, -348, 188)
@@ -466,7 +539,9 @@ function Album.Render(frame, reopening)
 
     for key, tab in pairs(a.tabs) do
         local selected = a.category == key
-        tab.band:SetVertexColor(selected and 1 or .45, selected and .83 or .42, selected and .52 or .38)
+        tab.band:SetShown(selected)
+        tab.accent:SetShown(selected)
+        Skin.Label(tab.name, selected and "GameFontNormal" or "GameFontHighlightSmall")
         tab:SetEnabled(not selected or a.collection ~= nil)
     end
     local embedded = a.category == "reputations" or a.category == "raids" or a.category == "bosses" or a.category == "secrets"

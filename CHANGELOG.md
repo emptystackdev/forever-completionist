@@ -1,5 +1,19 @@
 # Forever Completionist
 
+## 0.41.0
+
+### English
+
+- **Find a category in Chronicle → Progress.** Each of the 12 categories has its own icon. A gold line marks the selected category. The button in `/fc news` opens **Zones**.
+- **Compare progress across rows.** Bars, counts and percentages line up for zones, dungeons and collections. Each dungeon shows how many quests remain. A green check marks completion. A dash means the count is unconfirmed.
+- **Find the last quest.** Expand a zone with one quest left to see its title and the next step when known. **Open quest** takes you to the card. **Back to progress** returns to the expanded row. Use **Quest list** to browse the zone.
+
+### Polski
+
+- **Znajdź kategorię w Kronice.** W zakładce **Postęp** każda z 12 kategorii ma własną ikonę. Złota kreska wskazuje wybraną kategorię. Przycisk w oknie `/fc news` otwiera **Krainy**.
+- **Porównaj postępy.** Paski, liczniki i procenty w krainach, dungeonach i kolekcjach mają stałe kolumny. Pod nazwą dungeonu sprawdzisz, ile zadań zostało. Zielony haczyk oznacza ukończony cel, a kreska brak potwierdzonych danych.
+- **Znajdź ostatnie zadanie.** Rozwiń krainę, w której brakuje jednego zadania do 100%. Zobaczysz tytuł i następny krok, jeśli jest znany. Kliknij **Otwórz zadanie**, a z karty wybierz **Wróć do postępu**, żeby wrócić do rozwiniętego wiersza. Przycisk **Lista questów** nadal otwiera listę zadań krainy.
+
 ## 0.40.0
 
 ### English

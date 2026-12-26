@@ -24,6 +24,7 @@ Install **Questie** and **QuestieDB** for WoW: Forever. Left-click the minimap b
 
 Returning players see **What’s new** once per account after this update. Reopen it with `/fc news`.
 
+- **Find the last quest.** Open **Chronicle → Progress → Zones**. Expand a row with one quest left to see its name and the next step when known. Choose **Open quest** for the full card, then **Back to progress** to return to the expanded row.
 - **Finish a zone.** Use `/fc here` to see quests that count toward 100%, undiscovered places and rare kills. Each has its own checklist.
 - **Before you go.** Type `/fc prep` and search for any world zone, or go straight to a destination with `/fc prep westfall`. Find quests that start elsewhere, check their pickup points and open the first unfinished step of a chain.
 - **Read your story.** Open **Chronicle → Stories** or type `/fc stories`. Find a story by title, zone or quest ID.
@@ -171,7 +172,7 @@ Open **What’s left?** with **`/fc here`**. In the example below, the player ha
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.40.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.41.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Use `/fc language` to choose **English** or **Polski** for all characters. If an earlier version switched to Polish unexpectedly, select **English** once to restore it.
 
