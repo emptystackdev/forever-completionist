@@ -2568,7 +2568,8 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
     f.dungeonRun = nil
     local showBack = previous ~= nil and (not host or embedded)
     if showBack then
-        f.back:SetText(visit and ("‹  " .. (presentation.backLabel or L("journal.back"))) or L("panel.back"))
+        local label = embedded and presentation.backLabel or visit and L("journal.back")
+        f.back:SetText(label and ("‹  " .. label) or L("panel.back"))
     end
     f.back:SetShown(showBack)
     if quest then

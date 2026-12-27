@@ -276,9 +276,20 @@ function Panel.Render(p)
     for key, tab in pairs(p.nav) do
         showCategory(tab, book.categories[key], p.group == key, item ~= nil)
     end
-    p.detail:SetShown(item ~= nil)
+    -- Only the right pane changes when inspecting a boss or a discovery.
+    -- Live updates may refresh the score and sidebar while the card is open.
+    local page = p.body.page
+    if page and not item then page:Hide() end
+    local reading = page and page:IsShown()
+    p.detail:SetShown(item ~= nil and not reading)
     p.overview:SetShown(not item and p.group == "overview")
     p.list:SetShown(not item and p.group ~= "overview")
+    if reading then
+        p.prev:Hide()
+        p.next:Hide()
+        p.pageText:Hide()
+        return
+    end
     if item then details(p, item, book.byID); return end
     if p.group == "overview" then overview(p, book.rows); return end
     local shown = {}
@@ -385,6 +396,14 @@ function Panel.Create(frame, text, button)
     p.info:SetScript("OnHide", UI.HideTooltip)
 
     local body = page(p, 238, -152, 646, 528, true)
+    p.body = body
+    local function backToMedal()
+        body.page:Hide()
+        Panel.Render(p)
+    end
+    p:SetScript("OnHide", function()
+        if body.page then body.page:Hide() end
+    end)
     local function card(container, y)
         local b = button(container, "", 12, y, 622, function(self)
             if not self.row or self.row.hidden then return end
@@ -446,9 +465,11 @@ function Panel.Create(frame, text, button)
             local view, item = self.step.view, self.step.item
             local function back() KH.Chronicle.ShowDashboard(frame) end
             if view == "encounter" then
-                UI.ShowMedalBoss(frame, item, self.step.done < self.step.total, back)
+                UI.ShowMedalBoss(body, item, self.step.done < self.step.total, backToMedal)
+                Panel.Render(p)
             elseif view == "discovery" then
-                UI.ShowMedalSecret(frame, item, back)
+                UI.ShowMedalSecret(body, item, backToMedal)
+                Panel.Render(p)
             elseif view == "profession" then
                 frame.album.selectCategory("professions", item)
             elseif view == "world" or view == "dungeons" then

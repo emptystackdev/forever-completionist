@@ -11012,6 +11012,55 @@ do
             button.scripts.OnClick(button)
         end
 
+        local function medalPane(f)
+            local p=f.achievements
+            local page=p.body.page
+            assert(p:IsVisible() and p.score:IsVisible() and p.nav[p.group].accent:IsVisible())
+            assert(page:IsVisible() and page.back:IsVisible() and page.parent==p.body)
+            assert(not f.pageBack:IsShown() and not f.pageTrail:IsShown() and not (f.page and f.page:IsShown()))
+            assert(not p.list:IsShown() and not p.detail:IsShown() and not p.overview:IsShown())
+            assert(not p.prev:IsShown() and not p.next:IsShown() and not p.pageText:IsShown())
+            local card,side,hero=bounds(page,f),bounds(p.nav[p.group],f),bounds(p.bar,f)
+            assert(card.x>side.x+side.w and card.y>hero.y+hero.h)
+            eq(card.w,p.body:GetWidth());eq(card.h,p.body:GetHeight())
+            local title,back=bounds(page.TitleText,page),bounds(page.back,page)
+            assert(title.x+title.w<back.x and back.x+back.w<=card.w)
+            return page
+        end
+
+        test("Baron Rivendare stays next to the medal sidebar through refresh, Back and category changes",function()
+            for _,language in ipairs({"plPL","enUS"}) do
+                expedition(language,"Horde",function(login)
+                    local a=login()
+                    a.AchievementPanel.Open("instance")
+                    local f=a.UI.chronicle
+                    local p=f.achievements
+                    medalClick(p.list.filters.missing)
+                    medalClick(p.list.cards[2]);eq(p.selected,"plaguelands_all")
+                    local baron=p.detail.lines[2]
+                    eq(baron.step.item.boss,"Baron Rivendare")
+                    medalClick(baron)
+                    local page=medalPane(f)
+                    eq(page.TitleText.text,"Baron Rivendare")
+                    assert(page.bossProfile:IsVisible())
+                    eq(page.back.text,"‹  "..a.Locale.Text("aw.back_medal"))
+                    local wins=a.settings.bossJournal.wins
+                    wins[#wins+1]={instance="Stratholme",boss="Baron Rivendare",t=1700000000}
+                    a.BossJournal.Start();a.Achievements.Bosses(true);a.UI.RefreshBossJournal(true)
+                    eq(medalPane(f),page);eq(page.TitleText.text,"Baron Rivendare")
+                    medalClick(page.back);eq(p.selected,"plaguelands_all");eq(p.filter,"missing")
+                    assert(p.detail:IsVisible() and not page:IsShown())
+                    eq(p.detail.lines[3].step.item.boss,"Baron Rivendare");assert(p.detail.lines[3].check:IsVisible())
+                    medalClick(p.detail.lines[3]);medalClick(p.nav.world)
+                    eq(p.group,"world");assert(p.list:IsVisible() and not page:IsShown())
+                    medalClick(p.list.cards[1]);medalClick(p.detail.lines[1]);eq(medalPane(f),page)
+                    assert(not page.bossProfile:IsShown());noPin(page)
+                    medalClick(p.nav.world);assert(p.list:IsVisible() and not page:IsShown())
+                    f:Hide()
+                end)
+            end
+        end)
+
         test("Discovery medals open a protected clue, preserve Back and combine the live award with the discovery",function()
             for _,side in ipairs({"Horde","Alliance"}) do
                 expedition(side=="Horde" and "plPL" or "enUS",side,function(login,state,bag)
@@ -11027,17 +11076,18 @@ do
                         if b.step and b.step.name=="Cozy Sleeping Bag" then line=b end
                     end
                     medalClick(line)
-                    local page=f.page
+                    local page=medalPane(f)
                     assert(page:IsVisible());eq(page.TitleText.text,"Cozy Sleeping Bag");noPin(page)
-                    eq(f.pageBack.text,"‹  "..L("aw.back_medal"))
+                    eq(page.back.text,"‹  "..L("aw.back_medal"))
                     choose(page,L("secret.reveal"))
                     assert(page.actions[1].mapIcon:IsShown())
                     eq(ids.discoveries_1,nil);eq(a.Secrets.Progress(),0)
-                    medalClick(f.pageBack)
+                    medalClick(page.back)
                     assert(p.detail:IsVisible());eq(p.selected,"discoveries_1")
                     medalClick(line);noPin(page)
                     a.Celebrations.Toggle(true)
                     send("QUEST_TURNED_IN",79976,0,0);drain()
+                    eq(medalPane(f),page);eq(page.back.text,"‹  "..L("aw.back_medal"))
                     assert(page.copyText:find(L("secret.found"),1,true));noPin(page)
                     assert(ids.discoveries_1>0)
                     local toast=a.Celebrations.frame
@@ -11048,7 +11098,7 @@ do
                     bag[211527]=1;send("BAG_UPDATE_DELAYED");send("QUEST_TURNED_IN",79976,0,0);drain()
                     toast.scripts.OnUpdate(toast,8)
                     assert(not toast:IsShown());eq(a.Achievements.Read().byID.discoveries_3.done,1)
-                    medalClick(f.pageBack)
+                    medalClick(page.back)
                     eq(p.selected,"discoveries_1");assert(p.detail.medal.row.earned)
                     f:Hide()
                 end)
@@ -11074,26 +11124,30 @@ do
                     local line=p.detail.lines[1]
                     eq(line.step.name,"Ragefire Chasm");eq(line.step.done,2);eq(line.step.total,4)
                     medalClick(line)
-                    local page=f.page
+                    local page=medalPane(f)
                     assert(page.headerFilter.check:GetChecked());eq(prefs.onlyMissingBosses,nil)
                     eq(page.actions[1].caption.text,"Jergosh the Invoker")
                     local back="‹  "..a.Locale.Text("aw.back_medal")
-                    eq(f.pageBack.text,back)
-                    page.actions[1].action();assert(f.pageBack.text~=back)
-                    medalClick(f.pageBack)
-                    eq(f.pageBack.text,back);assert(page.headerFilter.check:GetChecked())
+                    eq(page.back.text,back)
+                    page.actions[1].action();eq(medalPane(f),page);assert(page.back.text~=back)
+                    medalClick(page.back)
+                    eq(page.back.text,back);assert(page.headerFilter.check:GetChecked())
                     page.headerFilter.check.captionButton.scripts.OnClick()
                     eq(prefs.onlyMissingBosses,nil);assert(not page.headerFilter.check:GetChecked())
-                    medalClick(f.pageBack);eq(p.selected,"clears_1")
+                    medalClick(page.back);eq(p.selected,"clears_1")
+                    assert(p.detail:IsVisible() and p.next:IsVisible() and not page:IsVisible())
+                    medalClick(p.next);eq(p.criteriaPage,2);medalClick(line);eq(medalPane(f),page)
+                    medalClick(page.back);eq(p.criteriaPage,2)
+                    medalClick(p.prev)
                     addWin("Jergosh the Invoker")
                     eq(line.step.item.boss,"Taragaman the Hungerer")
                     medalClick(line);eq(page.TitleText.text,"Taragaman the Hungerer")
-                    medalClick(f.pageBack);eq(p.selected,"clears_1")
+                    medalClick(page.back);eq(p.selected,"clears_1")
                     addWin("Taragaman the Hungerer");eq(a.settings.achievements.clears_1,0)
                     medalClick(p.detail.back);medalClick(p.list.cards[2])
                     eq(p.selected,"plaguelands_all");eq(line.step.item.boss,"Balnazzar")
-                    medalClick(line);eq(page.TitleText.text,"Balnazzar");eq(f.pageBack.text,back)
-                    medalClick(f.pageBack);eq(p.selected,"plaguelands_all")
+                    medalClick(line);eq(page.TitleText.text,"Balnazzar");eq(page.back.text,back)
+                    medalClick(page.back);eq(p.selected,"plaguelands_all")
                     f:Hide()
                 end)
             end

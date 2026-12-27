@@ -105,8 +105,8 @@ local function refresh()
     dirty = nil
     local frame = UI.chronicle
     if not frame then return end
-    local page = frame.page
-    if not (page and page:IsVisible()) then page = frame.album.panel.page end
+    local awards = frame.achievements
+    local page = awards and awards:IsVisible() and awards.body.page or frame.album.panel.page
     if page and page.refreshSecrets and page:IsVisible() then page.refreshSecrets() end
 end
 
@@ -283,10 +283,10 @@ end
 
 -- Pass the requested stage, never a global reveal flag. Advancing a quest
 -- while the page is open must hide the next solution and invalidate its pin.
-local function detail(host, entry, back, reveal)
+local function detail(host, entry, back, reveal, backLabel)
     local sections, actions = {}, {}
     local key, status = step(entry)
-    local function redraw(show) detail(host, entry, back, show) end
+    local function redraw(show) detail(host, entry, back, show, backLabel) end
     local done = found(entry)
     local lead = entry.group == "leads"
     local label = done and "secret.found" or (lead and "secret.leads" or "secret.current")
@@ -330,14 +330,13 @@ local function detail(host, entry, back, reveal)
         Cards.AddSection(sections, L("secret.finished"), names)
     end
     local card = Cards.Show(entry.name, key and status or L("secret." .. entry.group),
-        sections, back, nil, nil, nil, nil, {host=host, embedded=host ~= UI.chronicle,
-            backLabel=host == UI.chronicle and L("aw.back_medal") or nil})
+        sections, back, nil, nil, nil, nil, {host=host, embedded=true, backLabel=backLabel})
     card.refreshSecrets = function() redraw(key == reveal and key or nil) end
 end
 
-function UI.ShowMedalSecret(frame, entry, back)
+function UI.ShowMedalSecret(panel, entry, back)
     -- Never carry a previously revealed answer into an achievement link.
-    detail(frame, entry, back)
+    detail(panel, entry, back, nil, L("aw.back_medal"))
 end
 
 local function catalog(host, group, missing, scroll)

@@ -212,11 +212,13 @@ local function render(host, embedded, view, instance, boss, previous, index, off
         scroll = card.scroll:GetVerticalScroll()
         reopen()
     end
-    if embedded and UI.chronicle.album.category == "raids" then card.refreshRaids = card.refreshBossJournal end
+    if embedded and host == UI.chronicle.album.panel and UI.chronicle.album.category == "raids" then
+        card.refreshRaids = card.refreshBossJournal
+    end
 end
 
-function UI.ShowMedalBoss(frame, item, missing, previous)
-    render(frame, false, "recent", item.instance, item.boss, previous, 1, nil, nil, missing)
+function UI.ShowMedalBoss(panel, item, missing, previous)
+    render(panel, true, "recent", item.instance, item.boss, previous, 1, nil, nil, missing)
 end
 
 function UI.ShowGearBoss(host, instance, boss, previous)
@@ -254,6 +256,8 @@ function UI.RefreshBossJournal(changed)
     if UI.ChronicleVisible() then
         refresh(UI.chronicle.page)
         refresh(UI.chronicle.album.panel.page)
+        local awards = UI.chronicle.achievements
+        if awards then refresh(awards.body.page) end
         local gear = UI.chronicle.album.gear
         if gear then refresh(gear.page) end
     end
