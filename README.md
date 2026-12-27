@@ -144,6 +144,8 @@ Open **Supplies** to see a suggested packing list. Keep **Auto** to use your tal
 
 ## Rares
 
+In **Achievements → Rare hunting**, select a zone on a medal, then a rare to inspect its model and map locations. **Back to zone** restores your place in the list. **Back to medal** returns to the same page of requirements.
+
 Open **Collections → Rares** or type **`/fc rares`**. Find your current zone at the top, search for a rare by name or NPC ID and filter the list to show only missing kills. Open a card for a model preview, possible spawn locations, patrol areas or a dungeon entrance. The zone checklist (`/fc here`) and Chronicle track rare kills separately from quests and exploration.
 
 **Green** entries count for this character. **Blue** means RareScanner recorded a kill somewhere on the account. **Yellow** means you saw the rare alive. **Grey** means there is no record. The preview below uses sample progress.

@@ -11028,6 +11028,81 @@ do
             return page
         end
 
+        test("Rare medals keep Alterac, creature models, map pins and live credit beside the category list",function()
+            local oldIDs,oldQuery,scanner=qdb.NPCPointers,qdb.QueryNPCSingle,RareScannerDB
+            local area,map=C_Map.GetAreaInfo,zoneDB.GetUiMapIdByAreaId
+            C_Map.GetAreaInfo=function(id) if id==36 then return "Alterac Mountains" end return area(id) end
+            zoneDB.GetUiMapIdByAreaId=function(self,id) if id==36 then return 1416 end return map(self,id) end
+            local records={}
+            qdb.NPCPointers={}
+            local function add(id,zone,name)
+                records[id]={name=name,zoneID=zone,rank=4,spawns={[zone]={{34,52}}}}
+                qdb.NPCPointers[id]=true
+            end
+            for i,name in ipairs({"Araga","Cranky Benj","Gravis Slipknot","Jimmy the Bleeder",
+                "Lo’Grosh","Narillasanz","Skhowl","Stone Fury"}) do add(8000+i,36,name) end
+            for _,zone in ipairs({17,14,8,33,357,440,10,12}) do add(9000+zone,zone,"Another rare") end
+            qdb.QueryNPCSingle=function(id,key) return records[id] and records[id][key] end
+            RareScannerDB={global={npc_counters={[8004]=2}}}
+            for _,language in ipairs({"plPL","enUS"}) do
+                expedition(language,"Horde",function(login,_,_,_,_,prefs)
+                    local a,send=login()
+                    local L=a.Locale.Text
+                    prefs.onlyMissingRares=true
+                    a.AchievementPanel.Open("rare")
+                    local f=a.UI.chronicle
+                    local p=f.achievements
+                    medalClick(p.list.filters.missing)
+                    medalClick(p.list.cards[2]);eq(p.selected,"rares_10")
+                    local function alterac()
+                        for _,line in ipairs(p.detail.lines) do
+                            if line.step and line.step.item.id==36 then return line end
+                        end
+                    end
+                    local line=assert(alterac())
+                    medalClick(line)
+                    local page=medalPane(f)
+                    eq(page.TitleText.text,"Alterac Mountains");eq(page.meta.text,L("rares.fraction",0,8,0))
+                    eq(page.back.text,"‹  "..L("aw.back_medal"))
+                    assert(page.copyText:find("RareScanner × 2",1,true))
+                    local offset=math.min(28,page.scroll:GetVerticalScrollRange())
+                    assert(offset>0);page.scroll:SetVerticalScroll(offset)
+                    choose(page,"Jimmy the Bleeder")
+                    eq(medalPane(f),page);eq(page.collectionPreview.model.creatureID,8004)
+                    eq(page.collectionPreview:GetWidth(),page.textWidth)
+                    eq(page.back.text,"‹  "..L("aw.back_zone"))
+                    local pin
+                    a.Compendium.OpenMap=function(points) pin=points[1];return true end
+                    page.actions[1].action();eq(pin.map,1416);eq(pin.x,34);eq(pin.y,52)
+                    choose(page,L("rares.mark"));eq(medalPane(f),page)
+                    eq(page.collection.entry.status,"manual");eq(a.Rares.Zone(36).done,1)
+                    assert(page.copyText:find(L("aw.rare_credit"),1,true))
+                    medalClick(page.back);eq(medalPane(f),page)
+                    eq(page.meta.text,L("rares.fraction",0,8,0));eq(page.scroll:GetVerticalScroll(),offset)
+                    assert(page.copyText:find(L("rares.remaining",8),1,true))
+                    assert(not page.collectionPreview:IsShown())
+                    choose(page,"Jimmy the Bleeder");choose(page,L("rares.undo"))
+                    eq(page.collection.entry.status,"account")
+                    send("PARTY_KILL","player","Creature-0-1-2-3-8004-ABC");drain()
+                    eq(medalPane(f),page);eq(page.collection.entry.status,"kill")
+                    medalClick(page.back);eq(page.meta.text,L("rares.fraction",1,8,12))
+                    send("PARTY_KILL","player","Creature-0-1-2-3-8001-ABC");drain()
+                    eq(medalPane(f),page);eq(page.meta.text,L("rares.fraction",2,8,25))
+                    medalClick(page.back);eq(p.selected,"rares_10");eq(p.filter,"missing")
+                    eq(alterac().step.done,2);assert(p.detail:IsVisible() and not page:IsShown())
+                    medalClick(p.next);eq(p.criteriaPage,2);medalClick(p.detail.lines[1]);eq(medalPane(f),page)
+                    medalClick(page.back);eq(p.criteriaPage,2)
+                    medalClick(p.detail.lines[1]);medalClick(p.nav.instance)
+                    assert(p.list:IsVisible() and not page:IsShown());eq(prefs.onlyMissingRares,true)
+                    medalClick(p.list.cards[2]);medalClick(p.detail.lines[1])
+                    eq(medalPane(f),page);assert(page.bossProfile:IsVisible() and not page.collectionPreview:IsShown())
+                    f:Hide()
+                end)
+            end
+            qdb.NPCPointers,qdb.QueryNPCSingle,RareScannerDB=oldIDs,oldQuery,scanner
+            C_Map.GetAreaInfo,zoneDB.GetUiMapIdByAreaId=area,map
+        end)
+
         test("Baron Rivendare stays next to the medal sidebar through refresh, Back and category changes",function()
             for _,language in ipairs({"plPL","enUS"}) do
                 expedition(language,"Horde",function(login)

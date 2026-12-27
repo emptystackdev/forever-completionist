@@ -1310,6 +1310,8 @@
     "aw.verify": "Czekamy na potwierdzenie postępów.",
     "aw.day": "Najlepszy zapisany dzień",
     "aw.combat": "Otwórz Osiągnięcia po walce.",
+    "aw.back_zone": "Wróć do strefy",
+    "aw.rare_credit": "Ręczne oznaczenie uzupełni kolekcję. Do odznaki liczą się tylko zabójstwa zarejestrowane na tej postaci.",
     "aw.back_medal": "Wróć do odznaki",
     "aw.back": "‹  Wstecz",
     "aw.date": "Zdobyto %s",

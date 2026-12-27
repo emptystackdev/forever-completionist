@@ -276,7 +276,7 @@ function Panel.Render(p)
     for key, tab in pairs(p.nav) do
         showCategory(tab, book.categories[key], p.group == key, item ~= nil)
     end
-    -- Only the right pane changes when inspecting a boss or a discovery.
+    -- Requirement cards share the right pane and leave the medal list state intact.
     -- Live updates may refresh the score and sidebar while the card is open.
     local page = p.body.page
     if page and not item then page:Hide() end
@@ -397,6 +397,7 @@ function Panel.Create(frame, text, button)
 
     local body = page(p, 238, -152, 646, 528, true)
     p.body = body
+    body.medalPane = true
     local function backToMedal()
         body.page:Hide()
         Panel.Render(p)
@@ -469,6 +470,9 @@ function Panel.Create(frame, text, button)
                 Panel.Render(p)
             elseif view == "discovery" then
                 UI.ShowMedalSecret(body, item, backToMedal)
+                Panel.Render(p)
+            elseif view == "rares" then
+                UI.OpenRareZone(item, backToMedal, body)
                 Panel.Render(p)
             elseif view == "profession" then
                 frame.album.selectCategory("professions", item)

@@ -20,8 +20,6 @@ local FULL_HEIGHT, COMPACT_HEIGHT = 758 + HEADER_EXTRA, 324 + HEADER_EXTRA
 local COLUMN_WIDTH = (CONTENT_WIDTH - 24) / 2
 local CARD_WIDTH, CARD_HEIGHT, CARD_SIDEBAR_WIDTH = 584, 584, 207
 local CARD_INSET, CARD_BOTTOM, CARD_PAGE_MARGIN = 24, 65, 15
-local CARD_PAGE_WIDTH = CARD_WIDTH - 2 * CARD_INSET - 22
-local CARD_TEXT_WIDTH = CARD_PAGE_WIDTH - 2 * CARD_PAGE_MARGIN
 local CARD_TITLE_SIZE, CARD_META_SIZE, COLLECTION_PREVIEW_HEIGHT = 28, 14, 225
 local QUEST_ISSUE_URL = "https://github.com/emptystackdev/forever-completionist/issues/new?template=quest-report.yml"
 local ADDON_ISSUE_URL = "https://github.com/emptystackdev/forever-completionist/issues/new?template=addon-report.yml"
@@ -1657,9 +1655,9 @@ local function sizeCollectionModel(model)
     model:SetPoint("TOP", 0, -4)
 end
 
-local function createCollectionPreview(parent)
+local function createCollectionPreview(parent, width)
     local preview = CreateFrame("Frame", nil, parent)
-    preview:SetSize(CARD_TEXT_WIDTH, COLLECTION_PREVIEW_HEIGHT)
+    preview:SetSize(width, COLLECTION_PREVIEW_HEIGHT)
     preview:SetPoint("TOPLEFT", CARD_PAGE_MARGIN, -15)
     Skin.Field(preview)
     preview.icon = preview:CreateTexture(nil, "ARTWORK")
@@ -1763,7 +1761,7 @@ local function renderCollectionPreview(card, previewData)
         if card.collectionPreview then card.collectionPreview:Hide() end
         return 0
     end
-    local preview = card.collectionPreview or createCollectionPreview(card.content)
+    local preview = card.collectionPreview or createCollectionPreview(card.content, card.textWidth)
     card.collectionPreview = preview
     local model = preview.model
     local entry = previewData.entry
@@ -5110,28 +5108,43 @@ local rareIndicators = {
     unknown = {"search", {.40, .37, .33}},
 }
 local rareDone = {"done", {.34, .68, .43}}
+local function rareIndicator(row, medal)
+    if medal and row.status == "manual" then return rareIndicators.seen end
+    return rareIndicators[row.status] or rareDone
+end
 
 function UI.OpenRareZone(entry, previous, host)
     local rares = KH.Rares
-    local zone = rares.Zone(entry.id, entry.onlyMissing, entry.query)
+    local medal = host and host.medalPane
+    local zone = medal and rares.Zone(entry.id) or rares.Zone(entry.id, entry.onlyMissing, entry.query)
     if not zone then return end
     local sections, missing, done = {}, {}, {}
-    local function back() UI.OpenRareZone(zone, previous, host) end
+    local card
+    local function inspect(member)
+        local offset = card.scroll:GetVerticalScroll()
+        UI.OpenRare(member, function()
+            local list = UI.OpenRareZone(zone, previous, host)
+            if list then list.scroll:SetVerticalScroll(math.min(offset, list.scroll:GetVerticalScrollRange())) end
+        end, host)
+    end
     table.sort(zone.mobs, function(a, b)
         if a.name ~= b.name then return a.name < b.name end
         return a.id < b.id
     end)
     for _, row in ipairs(zone.mobs) do
         local member = row
-        local dest = row.done and done or missing
-        local indicator = rareIndicators[row.status] or rareDone
+        local credited = row.done and (not medal or KH.Achievements.CountsForRareMedal(row.status))
+        local dest = credited and done or missing
+        local indicator = rareIndicator(row, medal)
         dest[#dest + 1] = {
             label = row.name,
             visual = {icon = indicator[1], color = indicator[2],
                 detail = rares.Level(row.rare) .. "  ·  " .. rares.SourceText(row)},
-            run = function() UI.OpenRare(member, back, host) end,
+            run = function() inspect(member) end,
         }
     end
+    -- This is a fresh, unfiltered zone snapshot when opened from a medal.
+    if medal then zone.done = #done end
     if zone.done == zone.total then
         addSection(sections, L("rares.complete"), zone.name, nil, {icon = "done"})
     end
@@ -5141,8 +5154,10 @@ function UI.OpenRareZone(entry, previous, host)
         addSection(sections, L("rares.tab"), L("search.no_matches"))
     end
     local preview = {entry = zone, collection = UI.collections.rares}
-    showCard(zone.name, rares.SourceText(zone), sections, previous or function() UI.questCard:Hide() end,
-        nil, nil, preview, nil, {host = host, backLabel = L("album.back")})
+    card = showCard(zone.name, rares.SourceText(zone), sections, previous or function() UI.questCard:Hide() end,
+        nil, nil, preview, nil, {host = host, embedded = medal,
+            backLabel = L(medal and "aw.back_medal" or "album.back")})
+    return card
 end
 
 function UI.OpenRare(entry, previous, host)
@@ -5150,7 +5165,8 @@ function UI.OpenRare(entry, previous, host)
     local sections, actions = {}, {}
     local label = rares.SourceText(entry)
     local description = L("rares.info." .. entry.status)
-    local indicator = rareIndicators[entry.status] or rareDone
+    local medal = host and host.medalPane
+    local indicator = rareIndicator(entry, medal)
     addSection(sections, label, description, nil, {icon = indicator[1]})
     local points, dungeon, patrol = rares.Points(mob)
     for _, point in ipairs(points) do
@@ -5163,7 +5179,7 @@ function UI.OpenRare(entry, previous, host)
     addSection(sections, L("rares.find"), hint, actions)
     if not entry.done or entry.status == "manual" then
         local undo = entry.status == "manual"
-        addSection(sections, L("rares.history"), nil, {{
+        addSection(sections, L("rares.history"), medal and L("aw.rare_credit") or nil, {{
             label = L(undo and "rares.undo" or "rares.mark"),
             visual = {icon = undo and "active" or "done"},
             run = function() rares.Manual(entry.id) end,
@@ -5172,7 +5188,8 @@ function UI.OpenRare(entry, previous, host)
     entry.icon = Skin.CollectionIcon("rares")
     local subtitle = KH.Adapter.ZoneName(mob.area) .. "  ·  " .. rares.Level(mob) .. "  ·  #" .. mob.id
     showCard(mob.name, subtitle, sections, previous or function() UI.questCard:Hide() end, nil, nil,
-        {entry = entry, collection = UI.collections.rares}, nil, {host = host, backLabel = L("album.back")})
+        {entry = entry, collection = UI.collections.rares}, nil, {host = host, embedded = medal,
+            backLabel = L(medal and "aw.back_zone" or "album.back")})
 end
 
 function UI.OpenExploration(entry, previous, host)
@@ -5854,16 +5871,20 @@ local function refreshCollectionCard(card, view, host)
     end
     if view == "rares" then
         local old = preview.entry
+        local offset = card.scroll:GetVerticalScroll()
         if old.rareZone then
             UI.OpenRareZone(old, card.previous, host)
         else
             local zone = KH.Rares.Zone(old.rare.area)
+            if not zone then return end
             for _, mob in ipairs(zone.mobs) do
                 if mob.id == old.id and (mob.status ~= old.status or mob.value ~= old.value) then
                     UI.OpenRare(mob, card.previous, host)
+                    break
                 end
             end
         end
+        card.scroll:SetVerticalScroll(math.min(offset, card.scroll:GetVerticalScrollRange()))
         return
     end
     local rows = preview.collection.provider.List(true, false, tostring(preview.entry.id),
@@ -5905,7 +5926,13 @@ function UI.RefreshCollection(view)
     KH.Chronicle.RefreshCollections(host, view)
     if KH.settings.view == view and UI.frame and UI.frame:IsShown() then UI.RenderCollections() end
     refreshCollectionCard(UI.questCard, view)
-    if host and host:IsShown() then refreshCollectionCard(host.page, view, host) end
+    if host and host:IsShown() then
+        refreshCollectionCard(host.page, view, host)
+        if view == "rares" and host.achievements and host.achievements:IsVisible() then
+            local body = host.achievements.body
+            refreshCollectionCard(body.page, view, body)
+        end
+    end
     UI.RefreshChecklist()
 end
 

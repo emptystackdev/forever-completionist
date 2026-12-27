@@ -227,6 +227,11 @@ local function collectionTotals()
     measure("collections", completed, #detail, detail)
 end
 
+-- The collection accepts manual marks. A medal requires a recorded kill.
+function Awards.CountsForRareMedal(status)
+    return status == "kill" or status == "journal"
+end
+
 -- The achievement totals use the character's faction and exclude shop-only
 -- entries regardless of the account-wide and paid toggles on collection lists.
 function Awards.Collection(view, rows, done, total, silent)
@@ -275,7 +280,7 @@ function Awards.Collection(view, rows, done, total, silent)
             for _, row in ipairs(rows) do
                 local kills = 0
                 for _, mob in ipairs(row.mobs) do
-                    if mob.status == "kill" or mob.status == "journal" then kills = kills + 1 end
+                    if Awards.CountsForRareMedal(mob.status) then kills = kills + 1 end
                 end
                 done = done + kills
                 local r = entry(row.name, kills, row.total, view, row)

@@ -2090,6 +2090,8 @@
     "aw.verify": "Waiting for confirmed progress.",
     "aw.day": "Best recorded day",
     "aw.combat": "Open Achievements after combat.",
+    "aw.back_zone": "Back to zone",
+    "aw.rare_credit": "Manual marks update your collection. Only recorded kills on this character count toward medals.",
     "aw.back_medal": "Back to medal",
     "aw.back": "‹  Back",
     "aw.date": "Earned on %s",
