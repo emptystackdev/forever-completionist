@@ -16,6 +16,10 @@ KH.AchievementCatalog = {
     {"quest", "streak", 7, 15, "INV_Letter_09"},
     {"quest", "streak", 30, 25, "INV_Misc_Book_10"},
 
+    {"world", "discoveries", 1, 5, "INV_Scroll_03", true},
+    {"world", "discoveries", 3, 20, "INV_Misc_Key_07"},
+    {"world", "discoveries", 0, 50, "INV_Misc_Gem_Diamond_01", true},
+
     {"world", "exploration", 25, 5, "INV_Misc_Map_01"},
     {"world", "exploration", 100, 10, "INV_Boots_05"},
     {"world", "exploration", 250, 15, "INV_Misc_Map02"},
@@ -36,6 +40,14 @@ KH.AchievementCatalog = {
     {"world", "westFlights", 0, 20, "Ability_Mount_Wyvern_01"},
     {"world", "eastFlights", 0, 20, "Ability_Mount_Gryphon_01"},
     {"world", "flights", 0, 45, "Spell_Nature_FarSight", true},
+
+    {"instance", "bosses", 1, 5, "INV_Misc_MonsterClaw_04", true},
+    {"instance", "plaguelands", 0, 25, "Spell_Shadow_DeathCoil"},
+    {"instance", "raidBoss", 1, 15, "INV_Misc_Head_Dragon_Red"},
+    {"instance", "clears", 1, 10, "INV_Sword_04", true},
+    {"instance", "clears", 5, 25, "INV_Misc_Key_08"},
+    {"instance", "bosses", 25, 15, "INV_Misc_MonsterFang_01"},
+    {"instance", "bosses", 100, 30, "INV_Misc_Bone_01"},
 
     {"instance", "dungeons", 1, 5, "INV_Torch_Lit", true},
     {"instance", "dungeons", 10, 15, "INV_Pick_02"},

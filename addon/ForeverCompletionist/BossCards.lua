@@ -65,7 +65,7 @@ end
 
 -- The same detail view fits the album, a standalone plan and a Chronicle page.
 -- Back keeps the caller's page, filter and scroll position.
-local function render(host, embedded, view, instance, boss, previous, index, offset, query)
+local function render(host, embedded, view, instance, boss, previous, index, offset, query, medalFilter)
     local data = Journal.Snapshot()
     local zone = instance and data.byName[instance]
     query = query or ""
@@ -74,6 +74,8 @@ local function render(host, embedded, view, instance, boss, previous, index, off
     local record = zone and zone.byName[encounter and encounter.name or boss]
     local canFilter = not boss and (zone and zone.total > 0 or not zone and (view == "dungeons" or view == "raids"))
     local onlyMissing = canFilter and KronikaAzerothPreferences.onlyMissingBosses == true
+    -- A medal opens its own checklist without changing the journal preference.
+    if canFilter and medalFilter ~= nil then onlyMissing = medalFilter end
     local list = record and record.wins or boss and {}
         or searching and Journal.Search(data, view, zone, onlyMissing, query)
         or entries(data, view, zone, onlyMissing)
@@ -82,28 +84,29 @@ local function render(host, embedded, view, instance, boss, previous, index, off
     index = math.max(1, math.min(index or 1, pages))
     local card, scroll
     local function reopen()
-        local reset = canFilter and onlyMissing ~= (KronikaAzerothPreferences.onlyMissingBosses == true)
-        render(host, embedded, view, instance, boss, previous, reset and 1 or index, not reset and scroll, query)
+        local reset = canFilter and medalFilter == nil and onlyMissing ~= (KronikaAzerothPreferences.onlyMissingBosses == true)
+        render(host, embedded, view, instance, boss, previous, reset and 1 or index, not reset and scroll, query, medalFilter)
     end
     local function drill(name, target)
         scroll = card.scroll:GetVerticalScroll()
         render(host, embedded, view, name, target, reopen)
     end
     local function change(delta)
-        render(host, embedded, view, instance, boss, previous, index + delta, nil, query)
+        render(host, embedded, view, instance, boss, previous, index + delta, nil, query, medalFilter)
     end
     local filter, search
     if not boss then
         search = {label = L("boss.search"), text = query, count = searching and L("boss.results", #list),
             change = function(text)
-                render(host, embedded, view, instance, nil, previous, 1, nil, text)
+                render(host, embedded, view, instance, nil, previous, 1, nil, text, medalFilter)
             end}
     end
     if canFilter then
         filter = {label = L((zone or searching) and "boss.onlyMissing" or "overview.hide_completed"), checked = onlyMissing,
             change = function(checked)
-                KronikaAzerothPreferences.onlyMissingBosses = checked
-                render(host, embedded, view, instance, nil, previous, 1, nil, query)
+                if medalFilter ~= nil then medalFilter = checked
+                else KronikaAzerothPreferences.onlyMissingBosses = checked end
+                render(host, embedded, view, instance, nil, previous, 1, nil, query, medalFilter)
             end}
     end
     local title, subtitle, sections, navigation, percent = L("boss.title"), "", {}, nil, nil
@@ -202,13 +205,18 @@ local function render(host, embedded, view, instance, boss, previous, index, off
     end
     card = show(title, subtitle, sections, previous, {index = index, total = pages, change = change}, nil, nil,
         navigation, {host = host, embedded = embedded, bossProfile = profile, headerProgress = percent,
-            headerFilter = filter, search = search})
+            headerFilter = filter, search = search,
+            backLabel = medalFilter ~= nil and L("aw.back_medal") or nil})
     if offset then card.scroll:SetVerticalScroll(math.min(offset, card.scroll:GetVerticalScrollRange())) end
     card.refreshBossJournal = function()
         scroll = card.scroll:GetVerticalScroll()
         reopen()
     end
     if embedded and UI.chronicle.album.category == "raids" then card.refreshRaids = card.refreshBossJournal end
+end
+
+function UI.ShowMedalBoss(frame, item, missing, previous)
+    render(frame, false, "recent", item.instance, item.boss, previous, 1, nil, nil, missing)
 end
 
 function UI.ShowGearBoss(host, instance, boss, previous)

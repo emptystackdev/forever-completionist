@@ -12,7 +12,7 @@ This shaman has finished **9 of 10 zones** for **Well Travelled**. Open the meda
 
 ![Well Travelled with Durotar marked Closest at 54 of 55 quests and Desolace at 53 of 54](docs/images/achievement-requirements.png)
 
-The full catalog has **93 achievements across eight categories**, including three hidden medals, worth up to **2,000 points**. Your goals reflect the professions you know. The addon credits confirmed past progress when you first log in and celebrates new achievements as you earn them.
+The full catalog has **103 achievements across eight categories**, including three hidden medals, worth up to **2,200 points**. Your goals reflect the professions you know. The addon credits confirmed past progress when you first log in and celebrates new achievements as you earn them. Open a boss medal to see which encounters you still need. Discovery medals give you a clue and let you decide when to reveal the location.
 
 ![Well Travelled unlock banner with a glint below the medal name and 15 points awarded](docs/images/achievement-banner.png)
 
@@ -179,7 +179,7 @@ Open **What’s left?** with **`/fc here`**. In the example below, the player ha
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.41.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.42.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Use `/fc language` to choose **English** or **Polski** for all characters. If an earlier version switched to Polish unexpectedly, select **English** once to restore it.
 

@@ -2,7 +2,7 @@
 
 Brakuje Ci jednego questa do 100% strefy? Otwórz Kronikę, znajdź brakujące zadanie i sprawdź, gdzie je zacząć. Porównuj postępy swoich postaci, uzupełniaj kolekcje i zdobywaj osiągnięcia.
 
-Wersja 0.41.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja 0.42.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
 
 **Jak dotrzeć** podpowiada drogę w 105 zadaniach. W 102 z nich możesz zaznaczyć nowe punkty na mapie. W **The Twin Bears** (#92066) wybierz najpierw bramę w Azsharze, potem portal w tunelu. W **Deviate Hides** (#1486) karta wskaże górną grotę przy odbiorze i oddaniu zadania, a główne wejście podczas polowania. Po oddaniu zadania wskazówki znikną.
 
@@ -20,7 +20,9 @@ Wybierz **Kronika → Postęp → Krainy**. Rozwiń wiersz, w którym brakuje je
 
 Przy wyniku sprawdzisz, ilu punktów brakuje do kolejnego progu. Pasek obok pokazuje odsetek zdobytych odznak. W menu po lewej sprawdzisz postęp każdej kategorii. Jeśli odznaka ma kilka warunków z mierzalnym postępem, szukaj etykiety **Najbliżej**. Przy odznace **Bywalec gościńców** wskazuje strefę z najwyższym odsetkiem ukończonych zadań spośród tych, które pozostały do zrobienia.
 
-Katalog zawiera **93 osiągnięcia za łącznie 2000 punktów** w ośmiu kategoriach. Limit postaci zależy od znanych profesji. Odznaki za porzuconą profesję zostają w zapisie. Wrócą do wyniku, gdy postać znów spełni warunki dostępu. Na początku zobaczysz odznaki, do których niewiele brakuje, i ostatnio zdobyte. Otwórz odznakę, żeby sprawdzić warunki. Kliknij nieukończoną strefę, aby przejść do listy brakujących questów.
+Katalog zawiera **103 osiągnięcia za łącznie 2200 punktów** w ośmiu kategoriach. Limit postaci zależy od znanych profesji. Odznaki za porzuconą profesję zostają w zapisie. Wrócą do wyniku, gdy postać znów spełni warunki dostępu. Na początku zobaczysz odznaki, do których niewiele brakuje, i ostatnio zdobyte. Otwórz odznakę, żeby sprawdzić warunki. Kliknij nieukończoną strefę, aby przejść do listy brakujących questów.
+
+W kategorii **Dungeony i rajdy** otwórz **Ostatnie namaszczenie**, a potem wybierz bossa. W odznakach za komplet bossów kliknij dungeon, żeby zobaczyć, kogo jeszcze brakuje. Każdy boss z dziennika liczy się raz na postać. Możesz wracać do dungeonu wielokrotnie. W kategorii **Świat** kliknij sekret, żeby dostać wskazówkę bez lokalizacji. Odkrycie potwierdza oddane zadanie lub zdobyty przedmiot. Przy logowaniu wcześniejsze odkrycia i zwycięstwa zaliczają się bez banerów. Dotychczasowe punkty i odznaki zostają.
 
 Addon po cichu zalicza potwierdzone wcześniejsze postępy. Datę zapisuje tylko przy nowych osiągnięciach. Kolekcje uwzględniają frakcję postaci i pomijają oferty sklepu. W łowach liczą się zabicia potwierdzone dla tej postaci przez addon lub dziennik. Przy włączonych powiadomieniach sprawdź baner poleceniem `/fc preview ach`. Podgląd nie przyznaje punktów.
 
@@ -112,7 +114,9 @@ The additional profession catalog uses **SkillUp Forever 1.23.3** recipe and tra
 
 On a quest card, short directions stay at the top while you scroll. Each map button identifies its destination, including entrances, objectives and turn-ins. Open **Full quest chain** to find a quest from your log. If several branches are active, click **In log** to cycle through them. Use **Selected step** to return to the original row.
 
-Open **Chronicle → Achievements** or type `/fc ach` outside combat. The catalog contains **93 achievements worth 2,000 points** across eight categories. Your maximum depends on your current professions. Earned medals stay saved when you switch professions and count again when eligible. The overview highlights medals within reach and recent unlocks. Open a medal to check its requirements. Select an unfinished zone to see the quests you still need.
+Open **Chronicle → Achievements** or type `/fc ach` outside combat. The catalog contains **103 achievements worth 2,200 points** across eight categories. Your maximum depends on your current professions. Earned medals stay saved when you switch professions and count again when eligible. The overview highlights medals within reach and recent unlocks. Open a medal to check its requirements. Select an unfinished zone to see the quests you still need.
+
+Under **Dungeons & raids**, open **Last Rites** and select a boss. For dungeon clears, select a dungeon to see who is left. Each listed boss counts once per character, even across multiple visits. Under **World**, select a discovery for a clue without the location. A recorded quest turn-in or item confirms the discovery. Previous discoveries and confirmed wins count silently at login. Your existing points and medals carry over.
 
 The header shows your next point milestone and the percentage of available medals earned. Each category has its own progress bar. When a medal has several requirements and partial progress is available, **Closest** highlights the unfinished one with the highest percentage. Medals that require other achievements show progress toward each of them.
 
