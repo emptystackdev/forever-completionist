@@ -7404,6 +7404,8 @@ do
             local journal=addon.BossJournal
             local s=journal.Snapshot()
             eq(s.unique,3);eq(s.imported,4);eq(#s.recent,4)
+            eq(addon.settings.achievements.bosses_1,0)
+            eq(addon.Achievements.Read().byID.bosses_25.done,3)
             eq(s.recent[1].instance,"Scarlet Monastery");eq(s.recent[1].wing,"Scarlet Monastery: Library")
             eq(s.byName.Gnomeregan.count,0)
             eq(s.byName.Uldaman.count,3)
@@ -7436,7 +7438,14 @@ do
             send("PARTY_KILL",nil,"Creature-0-0-0-0-1-0000")
             local j=addon.BossJournal
             eq(#j.Snapshot().recent,0)
+            local awards=addon.settings.achievements
+            eq(awards.bosses_1,nil)
+            local alerts=0
+            addon.Celebrations.Achievement=function(_,_,points)
+                alerts=alerts+1;eq(points,alerts==1 and 5 or 15)
+            end
             send("BOSS_KILL",5,"Archaedas")
+            eq(awards.bosses_1,stamp);eq(alerts,1)
             stamp=stamp+1
             j.Start()
             send("ENCOUNTER_END",5,"Another locale",1,5,1)
@@ -7453,6 +7462,8 @@ do
             name,kind,map="New instance","party",50000
             send("BOSS_KILL",5,"Archaedas")
             eq(j.Snapshot().unique,3)
+            eq(alerts,2);eq(awards.raidBoss_1,stamp);eq(awards.clears_1,nil)
+            eq(addon.Achievements.Read().byID.bosses_25.done,2)
             ForeverDungeonJournalCharacterDB={runLog={runs={{dungeon="Uldaman",kills={
                 {b="Archaedas",t=1800000000},{b="Archaedas",t=1800000501},{b="Revelosh",t=1790000000}}}}}}
             j.Start()
@@ -9434,7 +9445,7 @@ do
             assert(b.Active(164) and b.Active(186) and b.Active(185))
             eq(b.Active(171),false)
             local score=a.Achievements.Read()
-            eq(score.total,92);eq(score.maximum,1975)
+            eq(score.total,102);eq(score.maximum,2175)
             eq(score.byID.collections_all.total,10)
             assert(score.byID.recipes_all and score.byID.chef_all and score.byID.picnic_all)
             eq(score.byID.workshop_2,nil)
@@ -9461,7 +9472,7 @@ do
             GetProfessions=function() return nil,2943,nil,2942 end
             send("SKILL_LINES_CHANGED");drain()
             score=a.Achievements.Read()
-            eq(score.total,82);eq(score.maximum,1765)
+            eq(score.total,92);eq(score.maximum,1965)
             eq(score.byID.trade_25.details[1].item,129)
             eq(score.byID.trade_75,nil)
             eq(score.byID.collections_all.total,9)
@@ -9534,7 +9545,7 @@ do
             send("SKILL_LINES_CHANGED");drain()
             complete()
             local score=a.Achievements.Read()
-            eq(score.total,81);eq(score.maximum,1760)
+            eq(score.total,91);eq(score.maximum,1960)
             eq(score.byID.collections_all.done,9);eq(score.byID.collections_all.total,9)
             eq(score.byID.collections_all.earned,0)
             eq(#score.byID.collections_all.details,9)
@@ -9544,13 +9555,13 @@ do
         end)
     end)
 
-    test("Achievement catalog has 93 stable medals, unique icons, translations and three secrets", function()
+    test("Achievement catalog has 103 stable medals, unique icons, translations and three secrets", function()
         local before = KH.Locale.Current()
         for _, lang in ipairs({"enUS", "plPL"}) do
             KH.Locale.Set(lang)
             local _, model = medalModel()
             local book = model.Read()
-            eq(book.total,93);eq(book.maximum,2000);eq(book.points,0)
+            eq(book.total,103);eq(book.maximum,2200);eq(book.points,0)
             local ids, icons, hidden = {}, {}, 0
             for i, row in ipairs(book.rows) do
                 local spec = KH.AchievementCatalog[i]
@@ -9746,7 +9757,7 @@ do
                         until false
                     end
                 end
-                eq(visited,93)
+                eq(visited,103)
                 eq(model.Read().points,points)
             end)
         end
@@ -9797,6 +9808,8 @@ do
                 verify(1950,1975,91,92,1975)
                 verify(1975,1975,92,92,nil)
                 verify(1975,2000,92,93,2000)
+                verify(2195,2200,102,103,2200)
+                verify(2200,2200,103,103,nil)
                 verify(2000,2000,93,93,nil)
             end)
         end
@@ -9986,7 +9999,7 @@ do
                 assert(not p.list.cards[1].enabled and not p.list.cards[1].bar:IsShown())
                 a.Achievements.Quests(medalSummary())
                 click(p.nav.world);click(p.next)
-                local card=p.list.cards[2]
+                local card=p.list.cards[5]
                 eq(card.row.id,"world_10")
                 click(card);eq(p.detail.lines[1].label.text,"Durotar")
                 local target
@@ -10013,7 +10026,7 @@ do
         end
     end)
 
-    test("All 93 medals and 2000 points are reachable without making The Forever Completionist depend on secrets",function()
+    test("All original 93 medals and 2000 points are reachable independently of bosses and world discoveries",function()
         session("enUS",function(_,state)
             local a,m,ids,notices=medalModel()
             local s = {loaded=true,done=2399,total=2400,unknown=0,zones={},rows={},raidFlags={[6602]=true,[97252]=true}}
@@ -10058,7 +10071,10 @@ do
             m.TurnIn(1);m.Quests(s)
             local full=m.Read()
             eq(full.earned,93);eq(full.points,2000);eq(#notices,1)
-            for _, row in ipairs(full.rows) do assert(row.earned and row.ratio==1,row.id) end
+            local extra={bosses=true,clears=true,raidBoss=true,plaguelands=true,discoveries=true}
+            for _, row in ipairs(full.rows) do
+                if row.earned then eq(row.ratio,1) else assert(extra[row.metric],row.id) end
+            end
             ids.forever_all,ids.home_1=nil,nil
             local other,b=medalModel()
             other.settings.achievements=ids
@@ -10991,6 +11007,267 @@ do
             return a.UI.chronicle.album.panel.page
         end
 
+        local function medalClick(button)
+            assert(button:IsVisible() and button.enabled~=false)
+            button.scripts.OnClick(button)
+        end
+
+        local function medalPane(f)
+            local p=f.achievements
+            local page=p.body.page
+            assert(p:IsVisible() and p.score:IsVisible() and p.nav[p.group].accent:IsVisible())
+            assert(page:IsVisible() and page.back:IsVisible() and page.parent==p.body)
+            assert(not f.pageBack:IsShown() and not f.pageTrail:IsShown() and not (f.page and f.page:IsShown()))
+            assert(not p.list:IsShown() and not p.detail:IsShown() and not p.overview:IsShown())
+            assert(not p.prev:IsShown() and not p.next:IsShown() and not p.pageText:IsShown())
+            local card,side,hero=bounds(page,f),bounds(p.nav[p.group],f),bounds(p.bar,f)
+            assert(card.x>side.x+side.w and card.y>hero.y+hero.h)
+            eq(card.w,p.body:GetWidth());eq(card.h,p.body:GetHeight())
+            local title,back=bounds(page.TitleText,page),bounds(page.back,page)
+            assert(title.x+title.w<back.x and back.x+back.w<=card.w)
+            return page
+        end
+
+        test("Rare medals keep Alterac, creature models, map pins and live credit beside the category list",function()
+            local oldIDs,oldQuery,scanner=qdb.NPCPointers,qdb.QueryNPCSingle,RareScannerDB
+            local area,map=C_Map.GetAreaInfo,zoneDB.GetUiMapIdByAreaId
+            C_Map.GetAreaInfo=function(id) if id==36 then return "Alterac Mountains" end return area(id) end
+            zoneDB.GetUiMapIdByAreaId=function(self,id) if id==36 then return 1416 end return map(self,id) end
+            local records={}
+            qdb.NPCPointers={}
+            local function add(id,zone,name)
+                records[id]={name=name,zoneID=zone,rank=4,spawns={[zone]={{34,52}}}}
+                qdb.NPCPointers[id]=true
+            end
+            for i,name in ipairs({"Araga","Cranky Benj","Gravis Slipknot","Jimmy the Bleeder",
+                "Lo’Grosh","Narillasanz","Skhowl","Stone Fury"}) do add(8000+i,36,name) end
+            for _,zone in ipairs({17,14,8,33,357,440,10,12}) do add(9000+zone,zone,"Another rare") end
+            qdb.QueryNPCSingle=function(id,key) return records[id] and records[id][key] end
+            RareScannerDB={global={npc_counters={[8004]=2}}}
+            for _,language in ipairs({"plPL","enUS"}) do
+                expedition(language,"Horde",function(login,_,_,_,_,prefs)
+                    local a,send=login()
+                    local L=a.Locale.Text
+                    prefs.onlyMissingRares=true
+                    a.AchievementPanel.Open("rare")
+                    local f=a.UI.chronicle
+                    local p=f.achievements
+                    medalClick(p.list.filters.missing)
+                    medalClick(p.list.cards[2]);eq(p.selected,"rares_10")
+                    local function alterac()
+                        for _,line in ipairs(p.detail.lines) do
+                            if line.step and line.step.item.id==36 then return line end
+                        end
+                    end
+                    local line=assert(alterac())
+                    medalClick(line)
+                    local page=medalPane(f)
+                    eq(page.TitleText.text,"Alterac Mountains");eq(page.meta.text,L("rares.fraction",0,8,0))
+                    eq(page.back.text,"‹  "..L("aw.back_medal"))
+                    assert(page.copyText:find("RareScanner × 2",1,true))
+                    local offset=math.min(28,page.scroll:GetVerticalScrollRange())
+                    assert(offset>0);page.scroll:SetVerticalScroll(offset)
+                    choose(page,"Jimmy the Bleeder")
+                    eq(medalPane(f),page);eq(page.collectionPreview.model.creatureID,8004)
+                    eq(page.collectionPreview:GetWidth(),page.textWidth)
+                    eq(page.back.text,"‹  "..L("aw.back_zone"))
+                    local pin
+                    a.Compendium.OpenMap=function(points) pin=points[1];return true end
+                    page.actions[1].action();eq(pin.map,1416);eq(pin.x,34);eq(pin.y,52)
+                    choose(page,L("rares.mark"));eq(medalPane(f),page)
+                    eq(page.collection.entry.status,"manual");eq(a.Rares.Zone(36).done,1)
+                    assert(page.copyText:find(L("aw.rare_credit"),1,true))
+                    medalClick(page.back);eq(medalPane(f),page)
+                    eq(page.meta.text,L("rares.fraction",0,8,0));eq(page.scroll:GetVerticalScroll(),offset)
+                    assert(page.copyText:find(L("rares.remaining",8),1,true))
+                    assert(not page.collectionPreview:IsShown())
+                    choose(page,"Jimmy the Bleeder");choose(page,L("rares.undo"))
+                    eq(page.collection.entry.status,"account")
+                    send("PARTY_KILL","player","Creature-0-1-2-3-8004-ABC");drain()
+                    eq(medalPane(f),page);eq(page.collection.entry.status,"kill")
+                    medalClick(page.back);eq(page.meta.text,L("rares.fraction",1,8,12))
+                    send("PARTY_KILL","player","Creature-0-1-2-3-8001-ABC");drain()
+                    eq(medalPane(f),page);eq(page.meta.text,L("rares.fraction",2,8,25))
+                    medalClick(page.back);eq(p.selected,"rares_10");eq(p.filter,"missing")
+                    eq(alterac().step.done,2);assert(p.detail:IsVisible() and not page:IsShown())
+                    medalClick(p.next);eq(p.criteriaPage,2);medalClick(p.detail.lines[1]);eq(medalPane(f),page)
+                    medalClick(page.back);eq(p.criteriaPage,2)
+                    medalClick(p.detail.lines[1]);medalClick(p.nav.instance)
+                    assert(p.list:IsVisible() and not page:IsShown());eq(prefs.onlyMissingRares,true)
+                    medalClick(p.list.cards[2]);medalClick(p.detail.lines[1])
+                    eq(medalPane(f),page);assert(page.bossProfile:IsVisible() and not page.collectionPreview:IsShown())
+                    f:Hide()
+                end)
+            end
+            qdb.NPCPointers,qdb.QueryNPCSingle,RareScannerDB=oldIDs,oldQuery,scanner
+            C_Map.GetAreaInfo,zoneDB.GetUiMapIdByAreaId=area,map
+        end)
+
+        test("Baron Rivendare stays next to the medal sidebar through refresh, Back and category changes",function()
+            for _,language in ipairs({"plPL","enUS"}) do
+                expedition(language,"Horde",function(login)
+                    local a=login()
+                    a.AchievementPanel.Open("instance")
+                    local f=a.UI.chronicle
+                    local p=f.achievements
+                    medalClick(p.list.filters.missing)
+                    medalClick(p.list.cards[2]);eq(p.selected,"plaguelands_all")
+                    local baron=p.detail.lines[2]
+                    eq(baron.step.item.boss,"Baron Rivendare")
+                    medalClick(baron)
+                    local page=medalPane(f)
+                    eq(page.TitleText.text,"Baron Rivendare")
+                    assert(page.bossProfile:IsVisible())
+                    eq(page.back.text,"‹  "..a.Locale.Text("aw.back_medal"))
+                    local wins=a.settings.bossJournal.wins
+                    wins[#wins+1]={instance="Stratholme",boss="Baron Rivendare",t=1700000000}
+                    a.BossJournal.Start();a.Achievements.Bosses(true);a.UI.RefreshBossJournal(true)
+                    eq(medalPane(f),page);eq(page.TitleText.text,"Baron Rivendare")
+                    medalClick(page.back);eq(p.selected,"plaguelands_all");eq(p.filter,"missing")
+                    assert(p.detail:IsVisible() and not page:IsShown())
+                    eq(p.detail.lines[3].step.item.boss,"Baron Rivendare");assert(p.detail.lines[3].check:IsVisible())
+                    medalClick(p.detail.lines[3]);medalClick(p.nav.world)
+                    eq(p.group,"world");assert(p.list:IsVisible() and not page:IsShown())
+                    medalClick(p.list.cards[1]);medalClick(p.detail.lines[1]);eq(medalPane(f),page)
+                    assert(not page.bossProfile:IsShown());noPin(page)
+                    medalClick(p.nav.world);assert(p.list:IsVisible() and not page:IsShown())
+                    f:Hide()
+                end)
+            end
+        end)
+
+        test("Discovery medals open a protected clue, preserve Back and combine the live award with the discovery",function()
+            for _,side in ipairs({"Horde","Alliance"}) do
+                expedition(side=="Horde" and "plPL" or "enUS",side,function(login,state,bag)
+                    local a,send=login()
+                    local L=a.Locale.Text
+                    local ids=a.settings.achievements
+                    a.AchievementPanel.Open("world")
+                    local f=a.UI.chronicle
+                    local p=f.achievements
+                    medalClick(p.list.cards[1]);eq(p.selected,"discoveries_1")
+                    local line
+                    for _,b in ipairs(p.detail.lines) do
+                        if b.step and b.step.name=="Cozy Sleeping Bag" then line=b end
+                    end
+                    medalClick(line)
+                    local page=medalPane(f)
+                    assert(page:IsVisible());eq(page.TitleText.text,"Cozy Sleeping Bag");noPin(page)
+                    eq(page.back.text,"‹  "..L("aw.back_medal"))
+                    choose(page,L("secret.reveal"))
+                    assert(page.actions[1].mapIcon:IsShown())
+                    eq(ids.discoveries_1,nil);eq(a.Secrets.Progress(),0)
+                    medalClick(page.back)
+                    assert(p.detail:IsVisible());eq(p.selected,"discoveries_1")
+                    medalClick(line);noPin(page)
+                    a.Celebrations.Toggle(true)
+                    send("QUEST_TURNED_IN",79976,0,0);drain()
+                    eq(medalPane(f),page);eq(page.back.text,"‹  "..L("aw.back_medal"))
+                    assert(page.copyText:find(L("secret.found"),1,true));noPin(page)
+                    assert(ids.discoveries_1>0)
+                    local toast=a.Celebrations.frame
+                    assert(toast:IsShown() and toast.medal)
+                    assert(toast.title.text:find(L("aw.discoveries_1"),1,true))
+                    assert(toast.title.text:find("+"..L("aw.points",5),1,true))
+                    assert(toast.name.text:find("Cozy Sleeping Bag",1,true))
+                    bag[211527]=1;send("BAG_UPDATE_DELAYED");send("QUEST_TURNED_IN",79976,0,0);drain()
+                    toast.scripts.OnUpdate(toast,8)
+                    assert(not toast:IsShown());eq(a.Achievements.Read().byID.discoveries_3.done,1)
+                    medalClick(page.back)
+                    eq(p.selected,"discoveries_1");assert(p.detail.medal.row.earned)
+                    f:Hide()
+                end)
+            end
+        end)
+
+        test("Dungeon medals keep the boss filter local and go straight to a final encounter or named target",function()
+            for _,language in ipairs({"plPL","enUS"}) do
+                expedition(language,"Horde",function(login,_,_,_,_,prefs)
+                    local a=login()
+                    local wins=a.settings.bossJournal.wins
+                    local function addWin(name)
+                        wins[#wins+1]={instance="Ragefire Chasm",boss=name,t=1700000000+#wins*300}
+                        a.BossJournal.Start();a.Achievements.Bosses(true)
+                    end
+                    addWin("Unlisted add");eq(a.settings.achievements.bosses_1,nil)
+                    addWin("Bazzalan");addWin("Bazzalan");addWin("Oggleflint")
+                    prefs.onlyMissingBosses=nil
+                    a.AchievementPanel.Open("instance")
+                    local f=a.UI.chronicle
+                    local p=f.achievements
+                    medalClick(p.list.cards[4]);eq(p.selected,"clears_1")
+                    local line=p.detail.lines[1]
+                    eq(line.step.name,"Ragefire Chasm");eq(line.step.done,2);eq(line.step.total,4)
+                    medalClick(line)
+                    local page=medalPane(f)
+                    assert(page.headerFilter.check:GetChecked());eq(prefs.onlyMissingBosses,nil)
+                    eq(page.actions[1].caption.text,"Jergosh the Invoker")
+                    local back="‹  "..a.Locale.Text("aw.back_medal")
+                    eq(page.back.text,back)
+                    page.actions[1].action();eq(medalPane(f),page);assert(page.back.text~=back)
+                    medalClick(page.back)
+                    eq(page.back.text,back);assert(page.headerFilter.check:GetChecked())
+                    page.headerFilter.check.captionButton.scripts.OnClick()
+                    eq(prefs.onlyMissingBosses,nil);assert(not page.headerFilter.check:GetChecked())
+                    medalClick(page.back);eq(p.selected,"clears_1")
+                    assert(p.detail:IsVisible() and p.next:IsVisible() and not page:IsVisible())
+                    medalClick(p.next);eq(p.criteriaPage,2);medalClick(line);eq(medalPane(f),page)
+                    medalClick(page.back);eq(p.criteriaPage,2)
+                    medalClick(p.prev)
+                    addWin("Jergosh the Invoker")
+                    eq(line.step.item.boss,"Taragaman the Hungerer")
+                    medalClick(line);eq(page.TitleText.text,"Taragaman the Hungerer")
+                    medalClick(page.back);eq(p.selected,"clears_1")
+                    addWin("Taragaman the Hungerer");eq(a.settings.achievements.clears_1,0)
+                    medalClick(p.detail.back);medalClick(p.list.cards[2])
+                    eq(p.selected,"plaguelands_all");eq(line.step.item.boss,"Balnazzar")
+                    medalClick(line);eq(page.TitleText.text,"Balnazzar");eq(page.back.text,back)
+                    medalClick(page.back);eq(p.selected,"plaguelands_all")
+                    f:Hide()
+                end)
+            end
+        end)
+
+        test("Confirmed history adds exactly ten medals and 200 points once and preserves every older award",function()
+            expedition("enUS","Horde",function(login,state,bag,bank)
+                local a=login()
+                local ids=a.settings.achievements
+                local previous={}
+                local extra={bosses=true,clears=true,raidBoss=true,plaguelands=true,discoveries=true}
+                local count,points=0,0
+                for _,spec in ipairs(a.AchievementCatalog) do
+                    local key,threshold=spec[2],spec[3]
+                    if not extra[key] then
+                        local id=key.."_"..(threshold==0 and "all" or threshold)
+                        count,points=count+1,points+spec[4]
+                        ids[id]=1700000000+count
+                        previous[id]=ids[id]
+                    end
+                end
+                eq(count,93);eq(points,2000)
+                local before=a.Achievements.Read()
+                eq(before.points,before.maximum-200)
+                local wins=a.settings.bossJournal.wins
+                for zone,entries in pairs(a.BossData) do
+                    for _,row in ipairs(entries) do
+                        wins[#wins+1]={instance=zone,boss=row[1],t=1700000000+#wins*300}
+                    end
+                end
+                for _,entry in ipairs(a.Secrets.Tracked()) do bank[entry.item.item]=1 end
+                a.Celebrations.Achievement=function() error("replayed achievement") end
+                a.Celebrations.Discovery=function() error("replayed discovery") end
+                for i=1,2 do
+                    a.BossJournal.Start();a.Achievements.Bosses(true)
+                    a.Secrets.Start()
+                    local after=a.Achievements.Read()
+                    eq(after.earned,before.earned+10);eq(after.points,before.points+200)
+                    for id,date in pairs(previous) do eq(ids[id],date) end
+                    eq(ids.plaguelands_all,0);eq(ids.discoveries_all,0)
+                    eq(after.byID.discoveries_all.total,7)
+                end
+            end)
+        end)
+
         test("Secrets backfill the entire sleeping bag from the final quest and retire coordinate visits",function()
             for _,lang in ipairs({"plPL","enUS"}) do
                 expedition(lang,"Horde",function(login,state,bag,bank,flags,prefs)
@@ -11001,6 +11278,7 @@ do
                     send("PLAYER_LOGIN");send("PLAYER_ENTERING_WORLD");drain()
                     local n,total=a.Secrets.Progress()
                     eq(n,1);eq(total,7)
+                    eq(a.settings.achievements.discoveries_1,0)
                     assert(not a.Celebrations.frame)
                     local page=open(a)
                     eq(page.actions[1].text,"Cozy Sleeping Bag")
@@ -11023,6 +11301,7 @@ do
                     state.guid="Player-11-002"
                     local alt=login()
                     eq(alt.Secrets.Progress(),0)
+                    eq(alt.settings.achievements.discoveries_1,nil)
                 end)
             end
         end)
@@ -11558,15 +11837,15 @@ do
         end)
     end
 
-    test("Release notes appear once per account and open Progress at Zones",function()
+    test("Release notes appear once per account and open the boss medals",function()
         for _,language in ipairs({"plPL","enUS"}) do
             session(language,function(login,state,prefs)
-                prefs.lastNews="0.40.0"
+                prefs.lastNews="0.41.0"
                 local a,send=login()
                 local f=a.UI.news
                 assert(f and f:IsShown())
-                eq(prefs.lastNews,"0.41.0")
-                assert(f.TitleText.text:find("0.41.0",1,true))
+                eq(prefs.lastNews,"0.42.0")
+                assert(f.TitleText.text:find("0.42.0",1,true))
                 f.dismiss.scripts.OnClick()
                 send("PLAYER_ENTERING_WORLD");drain();assert(not f:IsShown())
                 state.guid="Player-11-002"
@@ -11579,12 +11858,10 @@ do
                 manual.open.scripts.OnClick()
                 assert(not manual:IsShown())
                 assert(not alt.UI.questCard:IsShown())
-                local album = alt.UI.chronicle.album
-                assert(album:IsVisible() and album.list:IsVisible())
-                eq(album.category,"world")
-                eq(album.heading.text,alt.Locale.Text("album.zones"))
-                assert(album.tabs.world.accent:IsShown())
-                assert(not album.tabs.overview.accent:IsShown())
+                local p=alt.UI.chronicle.achievements
+                assert(p:IsVisible() and p.list:IsVisible())
+                eq(p.group,"instance")
+                eq(p.list.cards[1].row.id,"bosses_1")
             end)
         end
     end)
@@ -11602,7 +11879,7 @@ do
             a.WhatsNew.Schedule();inCombat=true;drain()
             eq(prefs.lastNews,"0.34.1");assert(not a.UI.news:IsShown())
             inCombat=false;send("PLAYER_REGEN_ENABLED");drain()
-            assert(a.UI.news:IsShown());eq(prefs.lastNews,"0.41.0")
+            assert(a.UI.news:IsShown());eq(prefs.lastNews,"0.42.0")
         end)
     end)
 
@@ -11653,7 +11930,7 @@ do
             assert(not a.UI.news:IsShown() and prefs.lastNews==nil)
             a.UI.questCard:Hide();drain()
             assert(a.UI.news:IsShown())
-            eq(prefs.lastNews,"0.41.0")
+            eq(prefs.lastNews,"0.42.0")
             assert(not login().UI.news)
         end)
     end)

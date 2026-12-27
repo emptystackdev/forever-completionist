@@ -223,6 +223,7 @@ local function init()
     end
     KH.settings = s; started = true
     KH.BossJournal.Start()
+    KH.Achievements.Bosses(true)
     KH.Statistics.Start()
     KH.Achievements.History()
     rosterDirty = characters.Identify()
@@ -495,7 +496,10 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "ENCOUNTER_END" or event == "BOSS_KILL" then
         local encounter, name, _, _, success = ...
         if started and (event == "BOSS_KILL" or success == 1 or success == true) then
-            if KH.BossJournal.Record(encounter, name) then KH.UI.RefreshBossJournal(true) end
+            if KH.BossJournal.Record(encounter, name) then
+                KH.Achievements.Bosses(false)
+                KH.UI.RefreshBossJournal(true)
+            end
             if KH.DungeonGuide.NoteBossDefeat(KH.Adapter.CurrentDungeon(), encounter) then KH.QueueRefresh() end
         end
     elseif event == "QUEST_TURNED_IN" then

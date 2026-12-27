@@ -12,11 +12,19 @@ This shaman has finished **9 of 10 zones** for **Well Travelled**. Open the meda
 
 ![Well Travelled with Durotar marked Closest at 54 of 55 quests and Desolace at 53 of 54](docs/images/achievement-requirements.png)
 
-The full catalog has **93 achievements across eight categories**, including three hidden medals, worth up to **2,000 points**. Your goals reflect the professions you know. The addon credits confirmed past progress when you first log in and celebrates new achievements as you earn them.
+There are **103 achievements worth up to 2,200 points** across eight categories, including three hidden medals. Your total depends on your professions. This shaman sees **102 achievements worth 2,175 points**. The 25-point **Double Major** medal appears when you know two professions besides Cooking that each offer at least 50 recipes.
 
 ![Well Travelled unlock banner with a glint below the medal name and 15 points awarded](docs/images/achievement-banner.png)
 
 *Interface previews use sample progress. Try the banner with `/fc preview ach` outside combat with alerts enabled.*
+
+## One boss left for Last Rites
+
+Open **Achievements → Dungeons & raids → Last Rites**. Balnazzar and Darkmaster Gandling are already checked off here. Select **Baron Rivendare** to see his card in the same panel. Defeat him in Stratholme to finish the medal and earn **25 points**.
+
+![Last Rites at 2 of 3 with Baron Rivendare missing, Balnazzar and Darkmaster Gandling defeated, and the achievement categories still visible](docs/images/last-rites.png)
+
+**10 new medals in 0.42.0** add **200 points** to the catalog. Count different bosses, defeat every listed boss in a dungeon across multiple runs, win your first raid encounter or follow a clue to a secret. Your existing medals and points carry over. Previous confirmed victories and discoveries count silently at login.
 
 ## Which quest am I missing?
 
@@ -66,11 +74,13 @@ Open **Chronicle → Progress → Secrets of Azeroth** or type `/fc secrets`. Yo
 
 **Already halfway through Cozy Sleeping Bag?** The journal checks your faction, quest log and past turn-ins. Horde starts in the Barrens and Alliance in Westfall. Here, the shaman has **Wet Job** in the quest log, so the journal opens at **step 4 of 6**.
 
+Under **Achievements → World**, earn medals for 1, 3 and all 7 confirmed discoveries. Open **Keeper of Secrets** and select a missing entry for a clue. You can also [read it in the journal](docs/images/sleeping-bag.png).
+
 Read up to three clues, one at a time. If you want a waypoint, choose **Reveal location and coordinates**, then **Map**. The next step starts with its location hidden again.
 
-![Two clues for Wet Job, with the third clue and the location still hidden](docs/images/sleeping-bag.png)
+![Cozy Sleeping Bag clues next to the World category, with the location hidden and a Back to medal button](docs/images/discovery-clues.png)
 
-If you already turned in **This Must Be The Place** or the addon finds your sleeping bag, the whole chain counts once. Two extra **Leads** sit outside the seven discoveries. Your zone percentages and achievement points stay the same.
+If you already turned in **This Must Be The Place** or the addon finds your sleeping bag, the whole chain counts once. Two extra **Leads** sit outside the seven discoveries. Revealing a clue or placing a pin gives no credit. Discoveries keep their own count, separate from your zone quest percentage.
 
 The **Torn Page** from the Traveler’s Cache and the **Stone Key** each confirm one treasure. Keys you find along the way advance the clues. **Hidden books** tracks four specific books through pickup or delivery.
 
@@ -134,6 +144,8 @@ Open **Supplies** to see a suggested packing list. Keep **Auto** to use your tal
 
 ## Rares
 
+In **Achievements → Rare hunting**, select a zone on a medal, then a rare to inspect its model and map locations. **Back to zone** restores your place in the list. **Back to medal** returns to the same page of requirements.
+
 Open **Collections → Rares** or type **`/fc rares`**. Find your current zone at the top, search for a rare by name or NPC ID and filter the list to show only missing kills. Open a card for a model preview, possible spawn locations, patrol areas or a dungeon entrance. The zone checklist (`/fc here`) and Chronicle track rare kills separately from quests and exploration.
 
 **Green** entries count for this character. **Blue** means RareScanner recorded a kill somewhere on the account. **Yellow** means you saw the rare alive. **Grey** means there is no record. The preview below uses sample progress.
@@ -179,7 +191,7 @@ Open **What’s left?** with **`/fc here`**. In the example below, the player ha
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.41.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.42.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Use `/fc language` to choose **English** or **Polski** for all characters. If an earlier version switched to Polish unexpectedly, select **English** once to restore it.
 

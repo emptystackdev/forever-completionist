@@ -4,7 +4,7 @@ local News = {}
 KH.WhatsNew = News
 
 -- Bump only when the release has new player-facing notes. Hotfixes can reuse them.
-local edition = "0.41.0"
+local edition = "0.42.0"
 local pending, scheduled
 
 function News.Start(prefs, returning)
@@ -36,9 +36,9 @@ local function create()
     table.insert(UISpecialFrames,"ForeverCompletionistWhatsNew")
     local y = 81
     for _, section in ipairs({
-        {"progressMenu","INV_Misc_Book_09"},
-        {"progressRows","INV_Misc_Map_01"},
-        {"lastQuest","INV_Misc_Note_01"},
+        {"medalBosses","INV_Misc_MonsterClaw_04"},
+        {"medalTargets","Spell_Shadow_DeathCoil"},
+        {"medalSecrets","INV_Misc_Key_07"},
     }) do
         local icon = Skin.FramedIcon(frame,25,-y,43)
         icon:SetTexture("Interface\\Icons\\" .. section[2])
@@ -65,8 +65,7 @@ local function create()
     end
     frame.open = button("news.open",24,274,function()
         if InCombatLockdown() then print(KH.displayName .. " · " .. L("quest.open_after_combat")); return end
-        UI.OpenChronicle()
-        UI.chronicle.album.selectCategory("world")
+        KH.AchievementPanel.Open("instance")
     end)
     frame.dismiss = button("news.close",308,162)
     frame:SetSize(494,y+93)

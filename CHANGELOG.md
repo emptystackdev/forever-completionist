@@ -1,5 +1,23 @@
 # Forever Completionist
 
+## 0.42.0
+
+### English
+
+- **10 new achievements worth 200 points.** In **Chronicle → Achievements → Dungeons & raids**, earn medals for defeating 1, 25 and 100 different bosses, finishing every listed boss in 1 and 5 dungeons, and defeating your first raid boss. You can finish a dungeon across multiple visits.
+- **Last Rites.** Defeat Balnazzar, Baron Rivendare and Darkmaster Gandling. Select a requirement to open the boss card. Other medals open a list of the bosses you still need, or the boss card if only one remains. Boss cards, checklists and discovery clues open next to your achievement categories and score. **Back to medal** returns to the same page of requirements. Your regular journal filter stays as you left it.
+- **Rare hunting.** Open a zone and select a rare without losing sight of your categories or points. Go back to the same spot in the list, then to the medal. The zone counter follows the medal’s rules. Manual marks still count toward your collection.
+- **World → Secrets of Azeroth.** Earn medals for 1, 3 and all 7 confirmed discoveries. Select a requirement for a clue. The location stays hidden until you ask. Only a recorded quest turn-in or item counts. A discovery that earns a medal gets a single notification.
+- **Keep your progress.** Your existing medals and points carry over. Confirmed kills in your character’s boss journal and previous discoveries count silently at login. Repeat kills, clues and map pins give no extra credit.
+
+### Polski
+
+- **10 nowych odznak za 200 punktów.** W **Kronice → Osiągnięcia → Dungeony i rajdy** zdobędziesz odznaki za pokonanie 1, 25 i 100 różnych bossów, za komplet bossów w jednym i w pięciu dungeonach oraz za pierwsze zwycięstwo nad bossem rajdowym. Bossów z listy możesz pokonać podczas kilku wypraw.
+- **Ostatnie namaszczenie.** Pokonaj Balnazzara, Barona Rivendare’a i Darkmastera Gandlinga. Kliknij wymaganie, żeby otworzyć kartę bossa. W pozostałych odznakach kliknij dungeon, żeby zobaczyć listę brakujących bossów. Gdy zostaje jeden, od razu zobaczysz jego kartę. Przy przeglądaniu bossów i wskazówek sekretów nadal widać kategorie i punkty. **Wróć do odznaki** przywraca tę samą stronę wymagań. Filtr w dzienniku bossów pozostanie bez zmian.
+- **Rzadkie stwory.** Wybierz strefę, a potem stwora. Kategorie i punkty pozostaną widoczne. Wrócisz w to samo miejsce na liście, a stamtąd do odznaki. Licznik strefy pokazuje postęp odznaki. Ręczne oznaczenia nadal liczą się do kolekcji.
+- **Świat i sekrety Azeroth.** Zdobądź odznaki za 1, 3 i wszystkie 7 potwierdzonych odkryć. Kliknij wymaganie, żeby dostać wskazówkę. Sam zdecydujesz, kiedy odsłonić lokalizację. Liczy się oddane zadanie lub zdobyty przedmiot. Jeśli odkrycie daje odznakę, zobaczysz jeden wspólny baner.
+- **Zachowujesz dotychczasowe odznaki i punkty.** Przy logowaniu dodatek zaliczy wcześniejsze odkrycia i potwierdzone zwycięstwa z dziennika bossów postaci bez odtwarzania powiadomień. Ponowne pokonanie tego samego bossa, wskazówki i pinezki nie dodają punktów.
+
 ## 0.41.0
 
 ### English

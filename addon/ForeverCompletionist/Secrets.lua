@@ -77,6 +77,15 @@ local function found(entry)
         or (entry.item and s.secretItems[entry.item] == true)
 end
 
+-- Only the seven verifiable entries, with the same evidence as the journal.
+function Secrets.Tracked()
+    local rows = {}
+    for i, entry in ipairs(tracked) do
+        rows[i] = {name=entry.name, found=found(entry), item=entry}
+    end
+    return rows
+end
+
 function Secrets.Progress()
     local n = 0
     for _, entry in ipairs(tracked) do if found(entry) then n = n + 1 end end
@@ -95,15 +104,15 @@ local function refresh()
     if InCombatLockdown() then dirty = true; return end
     dirty = nil
     local frame = UI.chronicle
-    local page = frame and frame.album.panel.page
+    if not frame then return end
+    local awards = frame.achievements
+    local page = awards and awards:IsVisible() and awards.body.page or frame.album.panel.page
     if page and page.refreshSecrets and page:IsVisible() then page.refreshSecrets() end
 end
 
+local initializing
 local function confirm(entry, live)
-    if live then
-        local done, total = Secrets.Progress()
-        KH.Celebrations.Discovery(entry.name, entry.art, done, total)
-    end
+    if not initializing then KH.Achievements.Discoveries(live and entry or nil) end
 end
 
 -- Cache positive evidence only. Never write into Questie, quest flags or statistics.
@@ -215,8 +224,11 @@ function Secrets.Start()
         if type(s[key]) ~= "table" then s[key] = {} end
     end
     active, held, history, ready, dirty = {}, {}, setmetatable({}, {__mode="k"}), false, false
+    initializing = true
     Secrets.Sync()
     Secrets.Items(false)
+    initializing = nil
+    KH.Achievements.Discoveries()
 end
 
 local green, gold = {.37, .77, .44}, {.88, .61, .23}
@@ -271,10 +283,10 @@ end
 
 -- Pass the requested stage, never a global reveal flag. Advancing a quest
 -- while the page is open must hide the next solution and invalidate its pin.
-local function detail(host, entry, back, reveal)
+local function detail(host, entry, back, reveal, backLabel)
     local sections, actions = {}, {}
     local key, status = step(entry)
-    local function redraw(show) detail(host, entry, back, show) end
+    local function redraw(show) detail(host, entry, back, show, backLabel) end
     local done = found(entry)
     local lead = entry.group == "leads"
     local label = done and "secret.found" or (lead and "secret.leads" or "secret.current")
@@ -318,8 +330,13 @@ local function detail(host, entry, back, reveal)
         Cards.AddSection(sections, L("secret.finished"), names)
     end
     local card = Cards.Show(entry.name, key and status or L("secret." .. entry.group),
-        sections, back, nil, nil, nil, nil, {host=host, embedded=true})
+        sections, back, nil, nil, nil, nil, {host=host, embedded=true, backLabel=backLabel})
     card.refreshSecrets = function() redraw(key == reveal and key or nil) end
+end
+
+function UI.ShowMedalSecret(panel, entry, back)
+    -- Never carry a previously revealed answer into an achievement link.
+    detail(panel, entry, back, nil, L("aw.back_medal"))
 end
 
 local function catalog(host, group, missing, scroll)

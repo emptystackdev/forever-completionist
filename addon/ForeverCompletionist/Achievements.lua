@@ -93,7 +93,7 @@ end
 -- Dependencies precede their medals in the catalog. An unavailable source is
 -- never treated as an empty completed set. Changes to a filter or denominator
 -- alone cannot create a dated unlock or a banner.
-local function evaluate(silent)
+local function evaluate(silent, announce)
     local earned, fresh, first, count, points = earnedIDs(), {}, nil, 0, 0
     for _, def in ipairs(definitions) do
         local key = def.metric
@@ -126,7 +126,8 @@ local function evaluate(silent)
     if first then
         local name = L("aw." .. first.id)
         if count > 1 then name = name .. "  (+" .. (count - 1) .. ")" end
-        KH.Celebrations.Achievement(name, first.icon, points)
+        local notify = announce or KH.Celebrations.Achievement
+        notify(name, first.icon, points)
     end
     previous = {}
     for key, src in pairs(sources) do previous[key] = src end
@@ -135,6 +136,77 @@ local function evaluate(silent)
         KH.AchievementPanel.Render(host.achievements)
     end
     return fresh
+end
+
+-- Match the journal's built-in catalog, including its wing and council aliases.
+-- Snapshot.unique also counts non-catalog names, so it is not a medal counter.
+local plagueBosses = {
+    {"Stratholme", "Balnazzar"},
+    {"Stratholme", "Baron Rivendare"},
+    {"Scholomance", "Darkmaster Gandling"},
+}
+
+local function encounter(zone, name, done, total)
+    local step = entry(zone.name, done, total, "encounter", {instance = zone.name, boss = name})
+    if name then
+        local info = KH.BossJournal.Find(zone.name, name)
+        step.name, step.display = name .. "  ·  " .. zone.name, info and info.display
+    else
+        step.display = KH.BossData[zone.name][1][3]
+    end
+    return step
+end
+
+function Awards.Bosses(silent)
+    local snapshot = KH.BossJournal.Snapshot()
+    local all, dungeons, raids, plague = {}, {}, {}, {}
+    for _, zone in pairs(snapshot.byName) do
+        if zone.total > 0 then
+            local catalog = KH.BossData[zone.name]
+            local boss
+            if zone.done + 1 == zone.total then
+                for _, row in ipairs(catalog) do
+                    if not zone.byName[row[1]] then boss = row[1]; break end
+                end
+            elseif zone.total == 1 then
+                boss = catalog[1][1]
+            end
+            local step = encounter(zone, boss, zone.done, zone.total)
+            local scope = zone.raid and raids or dungeons
+            scope[#scope + 1], all[#all + 1] = step, step
+        end
+    end
+    for _, target in ipairs(plagueBosses) do
+        local zone, name = snapshot.byName[target[1]], target[2]
+        if zone and KH.BossJournal.Find(zone.name, name) then
+            plague[#plague + 1] = encounter(zone, name, zone.byName[name] and 1 or 0, 1)
+        end
+    end
+    local totals = snapshot.progress
+    measure("bosses", totals.recent.done, totals.recent.total, all)
+    measure("raidBoss", totals.raids.done, totals.raids.total, raids)
+    zoneSet("clears", dungeons)
+    if #plague == #plagueBosses then zoneSet("plaguelands", plague) end
+    evaluate(silent)
+end
+
+function Awards.Discoveries(liveEntry)
+    local steps = {}
+    for _, secret in ipairs(KH.Secrets.Tracked()) do
+        local row = entry(secret.name, secret.found and 1 or 0, 1, "discovery", secret.item)
+        row.icon = secret.item.art
+        steps[#steps + 1] = row
+    end
+    zoneSet("discoveries", steps)
+    -- One discovery produces one notification, even when it also awards points.
+    local medal
+    evaluate(not liveEntry, function(name, icon, points)
+        medal = {name = name, icon = icon, points = points}
+    end)
+    if liveEntry then
+        local progress = sources.discoveries
+        KH.Celebrations.Discovery(liveEntry.name, liveEntry.art, progress.done, progress.total, medal)
+    end
 end
 
 local function collectionTotals()
@@ -153,6 +225,11 @@ local function collectionTotals()
         end
     end
     measure("collections", completed, #detail, detail)
+end
+
+-- The collection accepts manual marks. A medal requires a recorded kill.
+function Awards.CountsForRareMedal(status)
+    return status == "kill" or status == "journal"
 end
 
 -- The achievement totals use the character's faction and exclude shop-only
@@ -203,7 +280,7 @@ function Awards.Collection(view, rows, done, total, silent)
             for _, row in ipairs(rows) do
                 local kills = 0
                 for _, mob in ipairs(row.mobs) do
-                    if mob.status == "kill" or mob.status == "journal" then kills = kills + 1 end
+                    if Awards.CountsForRareMedal(mob.status) then kills = kills + 1 end
                 end
                 done = done + kills
                 local r = entry(row.name, kills, row.total, view, row)

@@ -1,10 +1,10 @@
-# Secrets of Azeroth · 0.40.0
+# Secrets of Azeroth · 0.42.0
 
 **Spoilers below.** Player instructions are in the [addon guide](../addon/ForeverCompletionist/README.md).
 
 ## Evidence
 
-[Secrets.lua](../addon/ForeverCompletionist/Secrets.lua) stores positive quest and item evidence per character in `secretTurnIns` and `secretItems`. A secret can contribute one point to this journal. The journal never writes game quest flags, statistics, exploration progress or medals. The r1 test build's positional `secretVisits` never count. Only the current card can reveal a route. Switching to a new step hides its coordinates.
+[Secrets.lua](../addon/ForeverCompletionist/Secrets.lua) stores positive quest and item evidence per character in `secretTurnIns` and `secretItems`. Each of the seven discoveries counts once. [Achievements.lua](../addon/ForeverCompletionist/Achievements.lua) reads the same evidence for the 1, 3 and 7 discovery medals. A new discovery and its medal share one alert. Earlier discoveries are credited silently. Reading clues and revealing locations grant no points. The secret journal leaves game quest flags, statistics and exploration progress untouched. The r1 test build's positional `secretVisits` never count. Only the current card can reveal a route. Switching to a new step hides its coordinates.
 
 A confirmed game flag, completed-ID list, live turn-in, recorded turn-in in the character's archive or completion in a GUID-matched Questie Journey can prove a quest. A reward in inventory, on the keyring or in the bank can also prove a find. Prior unrecorded pickups cannot be reconstructed if the item is gone and there is no corresponding quest. Initial reads and imports are silent. No position polling is needed.
 

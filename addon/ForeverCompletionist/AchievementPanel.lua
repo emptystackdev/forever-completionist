@@ -41,6 +41,10 @@ local function hint(row)
     if row.earned == 0 then return title("recorded") end
     if row.earned then return L("aw.date", badge(row)) end
     if row.hidden then return title("locked") end
+    if key == "discoveries" then return title("discovery_hint") end
+    if key == "bosses" or key == "clears" or key == "plaguelands" or key == "raidBoss" then
+        return title("encounter_hint")
+    end
     if key == "trade" or key == "workshop" then return title("trade_hint") end
     if not row.done then return title("verify") end
     if key == "best" or key == "busy" then return title("day") end
@@ -105,6 +109,7 @@ end
 
 local function requirementIcon(texture, step, fallback)
     local view, item = step.view, step.item
+    if view == "encounter" and UI.SetDungeonPortrait(texture, step.display) then return end
     if view == "world" or view == "dungeons" then
         return UI.SetZoneArt(texture, item, view == "dungeons")
     elseif view == "rares" and item and item.id then
@@ -114,8 +119,9 @@ local function requirementIcon(texture, step, fallback)
     texture.portraitDisplay = nil
     texture:SetTexCoord(.07, .93, .07, .93)
     local icon = step.icon
-    if view == "profession" then icon = KH.RecipeBook.Icon(item)
-    elseif view or step.collection then icon = Skin.CollectionIcon(view or step.collection, item) end
+    if view == "encounter" then icon = fallback
+    elseif view == "profession" then icon = KH.RecipeBook.Icon(item)
+    elseif not icon and (view or step.collection) then icon = Skin.CollectionIcon(view or step.collection, item) end
     texture:SetTexture(icon or fallback)
 end
 
@@ -270,9 +276,20 @@ function Panel.Render(p)
     for key, tab in pairs(p.nav) do
         showCategory(tab, book.categories[key], p.group == key, item ~= nil)
     end
-    p.detail:SetShown(item ~= nil)
+    -- Requirement cards share the right pane and leave the medal list state intact.
+    -- Live updates may refresh the score and sidebar while the card is open.
+    local page = p.body.page
+    if page and not item then page:Hide() end
+    local reading = page and page:IsShown()
+    p.detail:SetShown(item ~= nil and not reading)
     p.overview:SetShown(not item and p.group == "overview")
     p.list:SetShown(not item and p.group ~= "overview")
+    if reading then
+        p.prev:Hide()
+        p.next:Hide()
+        p.pageText:Hide()
+        return
+    end
     if item then details(p, item, book.byID); return end
     if p.group == "overview" then overview(p, book.rows); return end
     local shown = {}
@@ -379,6 +396,15 @@ function Panel.Create(frame, text, button)
     p.info:SetScript("OnHide", UI.HideTooltip)
 
     local body = page(p, 238, -152, 646, 528, true)
+    p.body = body
+    body.medalPane = true
+    local function backToMedal()
+        body.page:Hide()
+        Panel.Render(p)
+    end
+    p:SetScript("OnHide", function()
+        if body.page then body.page:Hide() end
+    end)
     local function card(container, y)
         local b = button(container, "", 12, y, 622, function(self)
             if not self.row or self.row.hidden then return end
@@ -439,7 +465,16 @@ function Panel.Create(frame, text, button)
             if InCombatLockdown() or not self.step then return end
             local view, item = self.step.view, self.step.item
             local function back() KH.Chronicle.ShowDashboard(frame) end
-            if view == "profession" then
+            if view == "encounter" then
+                UI.ShowMedalBoss(body, item, self.step.done < self.step.total, backToMedal)
+                Panel.Render(p)
+            elseif view == "discovery" then
+                UI.ShowMedalSecret(body, item, backToMedal)
+                Panel.Render(p)
+            elseif view == "rares" then
+                UI.OpenRareZone(item, backToMedal, body)
+                Panel.Render(p)
+            elseif view == "profession" then
                 frame.album.selectCategory("professions", item)
             elseif view == "world" or view == "dungeons" then
                 UI.OpenChronicleZone(frame, item, self.step.done == self.step.total and "all" or "remaining")
@@ -481,7 +516,7 @@ function Panel.Create(frame, text, button)
     return p
 end
 
-function Panel.Open()
+function Panel.Open(group)
     if InCombatLockdown() then
         print(KH.displayName .. " · " .. title("combat"))
         return
@@ -489,4 +524,9 @@ function Panel.Open()
     KH.settings.chronicleView = "achievements"
     if UI.ChronicleVisible() then KH.Chronicle.ShowDashboard(UI.chronicle)
     else UI.OpenChronicle() end
+    local p = UI.chronicle and UI.chronicle.achievements
+    if p and group and p.nav[group] then
+        p.group, p.page, p.filter, p.selected = group, 1, "all", nil
+        Panel.Render(p)
+    end
 end
