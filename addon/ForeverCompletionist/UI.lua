@@ -1797,16 +1797,15 @@ function UI.BossProfile(card, profile)
     local left = math.floor(w * .42)
     if not pane then
         pane = CreateFrame("Frame", nil, card.content)
-        card.bossProfile = pane
+        pane:Hide()
         pane:SetPoint("TOPLEFT", CARD_PAGE_MARGIN, -15)
         pane:SetWidth(w)
         pane.fill, pane.trim, pane.paper = Skin.CardPanel(pane)
         pane.fill:SetColorTexture(.14, .09, .04, .94)
-        local preview = createCollectionPreview(pane)
+        local preview = createCollectionPreview(pane, left - 10)
         pane.preview = preview
         preview:ClearAllPoints()
         preview:SetPoint("TOPLEFT", 10, -9)
-        preview:SetWidth(left - 10)
         preview.hint:SetFont(Skin.FontPath(), 10, "")
         preview.hint:SetText(L("boss.rotate"))
         preview.hint:SetWidth(left - 22)
@@ -1822,6 +1821,7 @@ function UI.BossProfile(card, profile)
         pane.body:SetSpacing(3)
         pane.body:SetWordWrap(true)
         pane.rule = Skin.Divider(pane, x, 0, width)
+        card.bossProfile = pane
     end
     pane:Show()
     pane.heading:SetText(profile.heading)
@@ -2426,7 +2426,7 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
     end
     f.refreshLibrary, f.collection, f.refreshChecklist = nil, previewData, nil
     f.refreshReputations, f.refreshRaids, f.refreshBossJournal = nil, nil, nil
-    f.refreshGearSet, f.refreshSecrets = nil, nil
+    f.refreshGearSet, f.refreshSecrets, f.refreshLoot = nil, nil, nil
     local sidebar = presentation and presentation.sidebar
     local extra = sidebar and CARD_SIDEBAR_WIDTH or 0
     local width = (embedded and host:GetWidth() or CARD_WIDTH) + extra
@@ -4975,7 +4975,7 @@ local function collectionMeta(entry, includeSource)
     return meta
 end
 
-local function openCollectionEntry(collection, entry, previous, host, selectedArea)
+local function openCollectionEntry(collection, entry, previous, host, selectedArea, fromBoss)
     if entry.gearSet then return UI.OpenGearSet(entry, previous, host) end
     if entry.rareZone then return UI.OpenRareZone(entry, previous, host) end
     if entry.rare then return UI.OpenRare(entry, previous, host) end
@@ -5071,9 +5071,21 @@ local function openCollectionEntry(collection, entry, previous, host, selectedAr
     local subtitle = collectionMeta(entry, true) .. "  ·  #" .. entry.id
     local preview = {entry = entry, collection = collection, nextStep = nextStep, selectedArea = selectedArea}
     local profession = entry.recipe and host and host.album and host.album.category == "professions"
-    local presentation = {host = host, backLabel = L(profession and "profession.back" or "album.back"), nextStep = nextStep}
+    local presentation = {host = host, embedded = fromBoss and host and host ~= UI.chronicle,
+        backLabel = L(fromBoss and "loot.backBoss" or profession and "profession.back" or "album.back"), nextStep = nextStep}
     local card, pageTop = showCard(entry.name, subtitle, sections, previous or function() UI.questCard:Hide() end,
         nil, nil, preview, nil, presentation)
+    if fromBoss then
+        card.refreshLoot = function(view)
+            if view == "sets" then return end
+            local status = KH.RecipeBook.Status(entry.id, entry.recipe)
+            if status == entry.status and KH.NextStep.Recipe(entry, selectedArea or KH.Adapter.CurrentZone()) == nextStep then return end
+            local offset = card.scroll:GetVerticalScroll()
+            entry.status = status
+            openCollectionEntry(collection, entry, previous, host, selectedArea, true)
+            card.scroll:SetVerticalScroll(math.min(offset, card.scroll:GetVerticalScrollRange()))
+        end
+    end
     if entry.recipe and entry.recipe.output and not (productIcon and productEffect) then
         local product = sections[1]
         local function refresh(final)
@@ -5860,6 +5872,7 @@ function UI.RenderCollections()
 end
 
 local function refreshCollectionCard(card, view, host)
+    if card and card.refreshLoot then return end
     if view == "sets" and card and card:IsShown() and card.refreshGearSet then card.refreshGearSet() end
     local preview = card and card.collection
     if not (card and card:IsShown() and preview and preview.collection.view == view) then return end
@@ -5900,7 +5913,7 @@ end
 
 function UI.RefreshBagSteps()
     local function refresh(card, host)
-        if not card or not card:IsShown() then return end
+        if not card or not card:IsShown() or card.refreshLoot then return end
         if card.quest and card.quest.status == "active" and card.refreshQuestStep then
             local lore = KH.QuestLore[card.quest.id]
             if lore and lore.placement then card.refreshQuestStep(nil, true) end
@@ -5914,6 +5927,7 @@ function UI.RefreshBagSteps()
     end
     refresh(UI.questCard)
     if UI.ChronicleVisible() then refresh(currentPage(UI.chronicle), UI.chronicle) end
+    UI.RefreshBossLoot("bags")
 end
 
 function UI.RefreshCollection(view)
@@ -5924,6 +5938,7 @@ function UI.RefreshCollection(view)
     end
     UI.RefreshCollectionMenu(view)
     KH.Chronicle.RefreshCollections(host, view)
+    if view == "sets" or view == "recipes" then UI.RefreshBossLoot(view) end
     if KH.settings.view == view and UI.frame and UI.frame:IsShown() then UI.RenderCollections() end
     refreshCollectionCard(UI.questCard, view)
     if host and host:IsShown() then

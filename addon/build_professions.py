@@ -11,6 +11,10 @@ from pathlib import Path
 
 from build_cookbook import TARGET, rows, numbers, array
 
+# Additional Gnomeregan schematics confirmed by item and spell ID in
+# Forever Dungeon Journal and Mastercraft. Preserve the existing trainer skill.
+DUNGEON_SCROLLS = {8895: (7192, None), 1293088: (274049, 125)}
+
 
 def build(source):
     def data(name):
@@ -54,6 +58,11 @@ def build(source):
             fields += [f"scroll = {scroll}", f"skill = {skill}"]
             if scroll in gates:
                 fields.append(f"requiresSpell = {numbers(gates[scroll])[0]}")
+        elif spell in DUNGEON_SCROLLS:
+            scroll, skill = DUNGEON_SCROLLS[spell]
+            fields.append(f"scroll = {scroll}")
+            if skill is not None:
+                fields.append(f"skill = {skill}")
         if spell in trainers:
             fields.append("trainers = " + array(numbers(trainer_sets[numbers(trainers[spell])[0]])))
             if spell not in scrolls:

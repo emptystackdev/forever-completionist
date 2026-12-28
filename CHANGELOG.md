@@ -1,5 +1,21 @@
 # Forever Completionist
 
+## 0.43.0
+
+### English
+
+- **Which bosses still have something for you?** Open **Instances → Bosses → Loot** or type `/fc loot` outside combat. Search 113 set pieces and 190 recipes from 166 bosses across 25 dungeons. Matching drops appear first on the boss card. If several bosses drop the same recipe, Next step keeps the one you selected.
+- **Follow a drop to your collection.** Select a boss, then a piece to see its set with that piece listed first. Select a recipe for its requirements and ingredients. Back returns to the boss and your results. You can also follow these links from **Last Rites** without leaving your achievement categories.
+- **Personal results.** Your class, armor type, wardrobe and trained professions determine the list. Open your wardrobe or profession window if the game has yet to confirm your collection. A kill alone never removes a drop. Your quest, medal and boss progress stays separate.
+- **Loot progress.** Each tracked piece or recipe counts once, even if several bosses drop it. Searches narrow the list while the bar stays on your overall collection. The Chronicle now gives categories more space and puts the two current zone shortcuts side by side.
+
+### Polski
+
+- **Do których bossów warto wrócić?** Otwórz **Instancje → Bossowie → Łupy** lub wpisz `/fc lupy` poza walką. Baza obejmuje 113 części zestawów i 190 przepisów od 166 bossów w 25 dungeonach. Wyszukany łup pojawi się na początku listy na karcie bossa. Jeśli przepis wypada z kilku bossów, „Następny krok” wskaże tego, którego wybierzesz.
+- **Od łupu do kolekcji.** Kliknij bossa, a potem część zestawu, żeby zobaczyć ją na początku listy w zestawie. Kliknij przepis, żeby poznać wymagania i składniki. Wstecz prowadzi do bossa i wyników wyszukiwania. Gdy zaczynasz od odznaki **Ostatnie namaszczenie**, kategorie osiągnięć zostają po lewej.
+- **Braki tej postaci.** Lista uwzględnia klasę, rodzaj pancerza, garderobę i wyuczone profesje. Jeśli brakuje danych, otwórz garderobę lub okno profesji. Samo pokonanie bossa nie usuwa przedmiotu z listy. Zadania, odznaki i zwycięstwa zachowują własne liczniki.
+- **Postęp w Łupach.** Każda śledzona część zestawu i każdy przepis liczą się raz, nawet jeśli wypadają z kilku bossów. Wyszukiwanie zawęża listę, a pasek pokazuje postęp całej kolekcji. W Kronice kategorie mają więcej miejsca, a oba skróty do bieżącej strefy są obok siebie.
+
 ## 0.42.0
 
 ### English

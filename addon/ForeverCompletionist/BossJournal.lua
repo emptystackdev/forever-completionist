@@ -18,6 +18,7 @@ local profiles = {}
 local function key(name)
     return (name:lower():gsub("’", ""):gsub("[%s%p]", ""))
 end
+Journal.SearchKey = key
 
 function Journal.Find(zone, name)
     if not name or not KH.BossData[zone] then return end
@@ -37,6 +38,14 @@ end
 
 function Journal.Identity(zone, name)
     return Journal.Find(zone, name) or key(name)
+end
+
+-- A source can name a whole dungeon or a wing. "Excavation Site: Wetlands"
+-- is a dungeon in its own right, while both Spires share one journal.
+function Journal.FindDrop(source, name)
+    local instance = aliases[source] or source
+    local info = Journal.Find(instance, name)
+    if info and (info.wing or instance) == source then return info, instance end
 end
 
 local function text(value)

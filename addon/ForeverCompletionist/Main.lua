@@ -338,6 +338,7 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
     elseif command == "rares" or command == "rare" or command == "rzadkie" then KH.UI.ShowCompact("rares")
     elseif command == "raids" or command == "raid" or command == "rajdy" then KH.UI.OpenRaids()
     elseif command == "bosses" or command == "bossowie" or command == "journal" then KH.UI.OpenBossJournal()
+    elseif command == "loot" or command == "lupy" or command == "łupy" then KH.UI.OpenBossJournal("loot")
     elseif command == "rep" or command == "reputations" or command == "reputacje" then
         KH.UI.OpenReputations(KH.UI.ChronicleVisible() and KH.UI.chronicle or nil)
     elseif command == "preview" then alerts.Preview(value == "ach")
@@ -393,7 +394,7 @@ local function refreshRecipes()
         local changed = KH.RecipeBook.SetActive(KH.RecipeBook.PlayerSkills())
         KH.Cooking.Scan()
         alerts.Collection("recipes", changed)
-        if KH.UI.ChronicleVisible() or KH.UI.collectionMenu:IsShown()
+        if KH.UI.ChronicleVisible() or KH.UI.collectionMenu:IsShown() or (KH.UI.questCard and KH.UI.questCard.refreshLoot and KH.UI.questCard:IsVisible())
             or (KH.settings.view == "recipes" and KH.UI.HasVisibleWindow()) then
             KH.UI.RefreshCollection("recipes")
         else KH.UI.RefreshChecklist() end

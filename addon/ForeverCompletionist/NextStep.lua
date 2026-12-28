@@ -114,8 +114,16 @@ function NextStep.Recipe(entry, area)
         return L("next.open_cooking")
     end
     if entry.recipe.starter then return L("recipes.starter") end
+    local sources = KH.Cooking.Sources(entry)
+    if entry.bossNPC then
+        for _, source in ipairs(sources) do
+            if source.kind == "drop" and source.id == entry.bossNPC then
+                return L("next.recipe.drop", source.title)
+            end
+        end
+    end
     local chosen, where
-    for _, source in ipairs(KH.Cooking.Sources(entry)) do
+    for _, source in ipairs(sources) do
         if not chosen then chosen, where = source, source.points[1] end
         for _, point in ipairs(source.points) do
             if area and point.area == area then chosen, where = source, point; break end

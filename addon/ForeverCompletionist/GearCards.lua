@@ -182,6 +182,17 @@ local function itemAction(part, label, detail, open)
         texture=Skin.CollectionIcon("sets",part), detail=detail, color=colors[part.status]}, run=open}
 end
 
+local function trackSet(card, host, reopen)
+    card.refreshGearSet = reopen
+    -- A collection reached from a boss lives inside the caller's panel.
+    -- Standalone cards and the gear browser already refresh their own sets.
+    if host and host ~= UI.chronicle and not host.gearBrowser then
+        card.refreshLoot = function(view)
+            if not view or view == "sets" then reopen() end
+        end
+    end
+end
+
 local function partCard(set, index, previous, host)
     local piece = Sets.Piece(set,index)
     local sections = {}
@@ -206,9 +217,7 @@ local function partCard(set, index, previous, host)
     end
     for _, pair in ipairs(piece.drops or {}) do
         local zone, name = pair[1], pair[2]
-        local instance = KH.BossData[zone] and zone or zone:match("^[^:]+")
-        if zone:find("Blackrock Spire",1,true) then instance = "Blackrock Spire" end
-        local boss = KH.BossJournal.Find(instance,name)
+        local boss, instance = KH.BossJournal.FindDrop(zone, name)
         if boss then
             add(sections,zone,nil,{{label=boss.name,visual={icon="dungeon",display=boss.display,detail=L("sets.journal")},
                 run=function() UI.ShowGearBoss(host,instance,boss.name,reopen) end}})
@@ -216,32 +225,35 @@ local function partCard(set, index, previous, host)
             add(sections,zone,name)
         end
     end
-    local card = show(piece.name,set.name,sections,previous,nil,nil,nil,nil,{host=host,embedded=host and host.gearBrowser})
-    card.refreshGearSet = reopen
+    local card = show(piece.name,set.name,sections,previous,nil,nil,nil,nil,{host=host,embedded=host and host ~= UI.chronicle})
+    trackSet(card, host, reopen)
 end
 
-function UI.OpenGearSet(entry, previous, host, missing, offset)
+function UI.OpenGearSet(entry, previous, host, missing, offset, focus)
     local row = Sets.Read(entry.gearSet)
     local sections, actions, card = {}, {}
     if missing == nil then missing = KronikaAzerothPreferences.onlyMissingSets == true end
     local function open(index)
         local scroll = card.scroll:GetVerticalScroll()
-        partCard(row.gearSet,index,function() UI.OpenGearSet(row,previous,host,missing,scroll) end,host)
+        partCard(row.gearSet,index,function() UI.OpenGearSet(row,previous,host,missing,scroll,focus) end,host)
     end
     for i, piece in ipairs(row.pieces) do
         Sets.Request(piece.item)
         if not missing or piece.status == "missing" then
-            actions[#actions+1] = itemAction(piece,piece.name,L("sets." .. piece.status) .. "  ·  " .. piece.source,
+            local action = itemAction(piece,piece.name,L("sets." .. piece.status) .. "  ·  " .. piece.source,
                 function() open(i) end)
+            if piece.item == focus then table.insert(actions, 1, action)
+            else actions[#actions+1] = action end
         end
     end
     if row.unknown > 0 then add(sections,nil,L("sets.waiting")) end
     add(sections,L("sets.pieces"),#actions == 0 and L("sets.none") or nil,actions)
     local filter = {label=L("pets.only_missing"), checked=missing,
-        change=function(value) UI.OpenGearSet(row,previous,host,value) end}
+        change=function(value) UI.OpenGearSet(row,previous,host,value,nil,focus) end}
     card = show(row.name,Sets.SourceText(row),sections,previous,nil,nil,nil,nil,
-        {host=host,embedded=host and host.gearBrowser,headerProgress=row.unknown == 0 and row.percent or nil,headerFilter=filter,
+        {host=host,embedded=host and host ~= UI.chronicle,headerProgress=row.unknown == 0 and row.percent or nil,headerFilter=filter,
+            backLabel=focus and L("loot.backBoss") or nil,
             gearPreview={row=row,open=open}})
     if offset then card.scroll:SetVerticalScroll(math.min(offset,card.scroll:GetVerticalScrollRange())) end
-    card.refreshGearSet = function() UI.OpenGearSet(row,previous,host,missing,card.scroll:GetVerticalScroll()) end
+    trackSet(card, host, function() UI.OpenGearSet(row,previous,host,missing,card.scroll:GetVerticalScroll(),focus) end)
 end
