@@ -40,6 +40,14 @@ function Journal.Identity(zone, name)
     return Journal.Find(zone, name) or key(name)
 end
 
+-- A source can name a whole dungeon or a wing. "Excavation Site: Wetlands"
+-- is a dungeon in its own right, while both Spires share one journal.
+function Journal.FindDrop(source, name)
+    local instance = aliases[source] or source
+    local info = Journal.Find(instance, name)
+    if info and (info.wing or instance) == source then return info, instance end
+end
+
 local function text(value)
     if type(value) == "string" and value:find("%S") then return value end
 end

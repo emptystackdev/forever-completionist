@@ -111,7 +111,7 @@ local function lootSection(sections, row, host, remember)
                     UI.OpenGearSet(entry, back, host, false, nil, entry.item)
                 else
                     UI.OpenCollectionEntry(UI.collections.recipes, {id = entry.id, recipe = entry.recipe,
-                        status = entry.status, name = entry.name}, back, host, nil, true)
+                        status = entry.status, name = entry.name, bossNPC = row.info.npc}, back, host, nil, true)
                 end
             end}
     end
@@ -148,7 +148,7 @@ local function render(host, embedded, view, instance, boss, previous, index, off
     end
     local function drill(name, target)
         scroll = card.scroll:GetVerticalScroll()
-        render(host, embedded, view, name, target, reopen)
+        render(host, embedded, view, name, target, reopen, nil, nil, loot and query or nil)
     end
     local function change(delta)
         render(host, embedded, view, instance, boss, previous, index + delta, nil, query, medalFilter)
@@ -247,7 +247,7 @@ local function render(host, embedded, view, instance, boss, previous, index, off
                     tally = fraction, progress = fill, color = fill == 100 and green or row.count > 0 and gold or nil}}
         end
     end
-    local drops = boss and KH.BossLoot.ForBoss(instance, boss)
+    local drops = boss and KH.BossLoot.ForBoss(instance, boss, query)
     if drops and index == 1 then
         lootSection(sections, drops, host, function()
             scroll = card.scroll:GetVerticalScroll()
@@ -309,7 +309,7 @@ local function render(host, embedded, view, instance, boss, previous, index, off
         end
     elseif boss and KH.BossLoot.Reviewed(instance, boss) then
         card.refreshLoot = function()
-            if not sameDrops(drops, KH.BossLoot.ForBoss(instance, boss)) then card.refreshBossJournal() end
+            if not sameDrops(drops, KH.BossLoot.ForBoss(instance, boss, query)) then card.refreshBossJournal() end
         end
     end
     if embedded and host == UI.chronicle.album.panel and UI.chronicle.album.category == "raids" then

@@ -48,7 +48,7 @@ Po aktualizacji zaloguj się raz na każdą postać i poczekaj na załadowanie l
 
 **Dziennik bossów** otworzysz przez **Instancje → Bossowie** albo `/fc bossowie` poza walką. W Kronice wybierz dungeon lub rajd, a potem bossa, żeby sprawdzić daty i źródła zwycięstw tej postaci. Dziennik wczytuje jednorazowo wcześniejsze walki z datą z opcjonalnego Forever Dungeon Journal. Nowe zwycięstwa zapisuje samodzielnie, gdy gra potwierdzi wygraną. Brak zapisu może oznaczać lukę w historii. Walki nie zmieniają procentu ukończonych zadań.
 
-**Bossowie → Łupy** lub `/fc lupy` poza walką pokazuje, do których bossów warto wrócić po brakujące części zestawów i przepisy. Na początek lista obejmuje Scholomance i oba skrzydła Stratholme. Wpisz nazwę bossa, przedmiotu, zestawu albo ID. Kliknij bossa, potem łup. Zobaczysz cały zestaw z wybraną częścią na początku listy albo kartę przepisu. Wstecz prowadzi do bossa i poprzednich wyników.
+**Bossowie → Łupy** lub `/fc lupy` poza walką pokazuje, do których bossów warto wrócić. Baza obejmuje 113 części zestawów i 190 przepisów od 166 bossów w 25 dungeonach. Wpisz nazwę skrzydła, bossa, przedmiotu, zestawu albo ID. Kliknij bossa, potem łup. Wyszukane przedmioty pojawią się na początku listy. Na karcie przepisu zobaczysz również innych bossów, z których wypada. Wstecz prowadzi do bossa i poprzednich wyników. Każdy łup liczy się raz, a pasek łupów jest niezależny od zwycięstw i postępu zadań.
 
 Lista sprawdza klasę, rodzaj pancerza, garderobę i wyuczone profesje tej postaci. Otwórz garderobę lub okno profesji, jeśli brakuje danych. Boss znika z listy, gdy zdobędziesz ostatni śledzony wygląd lub nauczysz się ostatniego brakującego przepisu z jego łupów. Historia zwycięstw i postęp zadań są niezależne od łupów.
 
@@ -140,7 +140,7 @@ Activity includes repeat turn-ins. The game supplies XP and money for new turn-i
 
 Open **Instances → Bosses** or type **`/fc bosses`** outside combat. Select an instance and a boss for a dated history of victories on this character. Both dungeon plans and raid cards also link directly to the instance history. Forever Completionist records new successful encounters and imports earlier dated boss credits once from the optional Forever Dungeon Journal. Missing history does not affect quest percentages.
 
-**Bosses → Loot** or `/fc loot` outside combat lists bosses with missing set appearances and recipes in Scholomance and both wings of Stratholme. Search by boss, wing, set, item or ID. Select a boss, then a drop to see its set with that piece listed first or the recipe card. Back returns to the boss and your results.
+**Bosses → Loot** or `/fc loot` outside combat lists bosses with missing set appearances and recipes. The catalog covers 113 set pieces and 190 recipes from 166 bosses in 25 dungeons. Search by boss, wing, set, item or ID. Select a boss to see matching drops first, then a drop for its set or recipe card. Recipes list alternative bosses and keep the selected boss as your next step. Back returns to the boss and your results. Each item counts once on the loot bar, independently of boss wins and quests.
 
 The list uses your class, armor type, wardrobe and trained professions. Open your wardrobe or profession window to check any unknowns. Defeating the boss leaves the drop on your list until you collect the appearance or learn the recipe. Quest completion and victory history stay separate.
 
@@ -290,7 +290,7 @@ Wersja 0.3.0 zachowuje reguły liczenia: `Core.lua` jest identyczny bajtowo z we
 | `/fc skala 0.85` | Skala panelu od 0.6 do 1.5 |
 | `/fc strefa` | Wybór strefy |
 | `/fc rajdy` lub `/fc raids` | Dostęp do rajdów, wejścia i zapasy postaci |
-| `/fc lupy` lub `/fc loot` | Brakujące łupy w Scholomance i Stratholme |
+| `/fc lupy` lub `/fc loot` | Brakujące części zestawów i przepisy z dungeonów |
 | `/fc bossowie` lub `/fc bosses` | Dziennik pokonanych bossów w dungeonach i rajdach |
 | `/fc auto` | Śledzenie bieżącej strefy |
 | `/fc reset` | Przywrócenie położenia i skali oraz pokazanie panelu |

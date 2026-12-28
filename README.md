@@ -245,7 +245,7 @@ If you’ve finished one objective, the **Next step** on the quest card highligh
 
 Open **Instances → Bosses** or type `/fc bosses` outside combat. In the Chronicle, browse recent victories or choose **Dungeons** or **Raids**. Select a boss to see when you first defeated it, how often you won and where each record came from. A dungeon plan or raid card also opens the journal for that instance.
 
-Open **Bosses → Loot** or type `/fc loot` to plan another run. Search Scholomance and both wings of Stratholme for a missing set piece or recipe. Select a boss, then a drop to see its set or recipe card. The [first selection](docs/BOSS_LOOT.md) uses your wardrobe and learned recipes, so a boss you have defeated can still have something for you.
+Open **Bosses → Loot** or type `/fc loot` to plan another run. The [catalog](docs/BOSS_LOOT.md) covers 113 set pieces and 190 recipes from 166 bosses in 25 dungeons. Your wardrobe and trained professions determine what appears. Search for a wing, boss, set, recipe or ID, then select a boss to see matching drops first. Each drop counts once, even when several bosses share it. The loot bar is independent of boss kills and quest completion.
 
 **Recent** shows progress across the full catalog. **Dungeons** and **Raids** show separate totals and a progress bar for each instance. Each recorded encounter in the catalog counts once, including rare bosses. A group of bosses in one encounter shares a single credit. Repeat wins and victories outside the catalog remain in your history.
 

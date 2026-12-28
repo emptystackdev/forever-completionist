@@ -217,9 +217,7 @@ local function partCard(set, index, previous, host)
     end
     for _, pair in ipairs(piece.drops or {}) do
         local zone, name = pair[1], pair[2]
-        local instance = KH.BossData[zone] and zone or zone:match("^[^:]+")
-        if zone:find("Blackrock Spire",1,true) then instance = "Blackrock Spire" end
-        local boss = KH.BossJournal.Find(instance,name)
+        local boss, instance = KH.BossJournal.FindDrop(zone, name)
         if boss then
             add(sections,zone,nil,{{label=boss.name,visual={icon="dungeon",display=boss.display,detail=L("sets.journal")},
                 run=function() UI.ShowGearBoss(host,instance,boss.name,reopen) end}})

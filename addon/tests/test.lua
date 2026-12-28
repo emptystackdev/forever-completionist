@@ -9107,7 +9107,7 @@ do
                 eq(size,book.Active(prof) and found or 0)
                 for _,lang in ipairs({"plPL","enUS"}) do assert(a.LocaleBundles[lang].strings["profession."..prof]) end
             end
-            eq(count,2513);eq(scrolls,1806);eq(select(2,book.Count(185)),130)
+            eq(count,2513);eq(scrolls,1808);eq(select(2,book.Count(185)),130)
             eq(book.ForScroll(6328),7753);eq(book.ForScroll(3873),3511);eq(book.ForScroll(217278),439124)
             local rows=a.Cooking.List(nil,false,"Golden Scale Cuirass",false,false,nil,164)
             eq(#rows,2);assert(rows[1].name~=rows[2].name)
@@ -11896,26 +11896,39 @@ do
             C_TransmogCollection={PlayerHasTransmog=function() return false end}
             local a=login()
             local loot=a.BossLoot
-            local expected,seen,items,bosses={},{},{},{}
+            local expected,seen,items,bosses,zones={},{},{},{},{}
             local function pair(npc,item) return npc.."/"..item end
             for id,drop in pairs(a.GearDrops) do
                 for i=2,#drop do
                     local wing,name=unpack(drop[i])
-                    local zone=wing:match("^[^:]+")
-                    if (zone=="Scholomance" or zone=="Stratholme") and name~="Trash Drops" then
+                    local zone=wing:find("Blackrock Spire",1,true) and "Blackrock Spire" or wing:match("^[^:]+")
+                    if name~="Trash Drops" then
                         local info=assert(a.BossJournal.Find(zone,name),name)
                         eq(info.wing or zone,wing)
+                        eq(a.BossJournal.FindDrop(wing,name),info)
                         expected[pair(info.npc,id)]=true
                     end
                 end
             end
-            a.RecipeBook.SetActive({[171]=true,[197]=true,[164]=true})
-            for item,npc in pairs({[13501]=1853,[14514]=1853,[13521]=10508,[14512]=10813,[13520]=10813,[12833]=10438}) do
-                eq(loot.RecipeSource(item),npc)
-                local spell=assert(a.RecipeBook.ForScroll(item))
-                eq(a.RecipeBook.Lookup(spell).scroll,item)
-                a.settings.tradeRecipes[spell]=false
-                expected[pair(npc,item)]=true
+            local skills={}
+            for _,prof in ipairs(a.RecipeBook.order) do skills[prof]=true end
+            a.RecipeBook.SetActive(skills)
+            a.settings.cookingLearned,a.settings.cookingChecked={},{}
+            for npc,scrolls in pairs(a.BossRecipeDrops) do
+                for _,item in ipairs(scrolls) do
+                    local spell=assert(a.RecipeBook.ForScroll(item))
+                    local data=a.RecipeBook.Lookup(spell)
+                    eq(data.scroll,item)
+                    if data.profession then a.settings.tradeRecipes[spell]=false
+                    else a.settings.cookingLearned[spell]=nil;a.settings.cookingChecked[spell]=true end
+                    local found=0
+                    for _,source in ipairs(loot.RecipeSources(item,"Horde")) do
+                        if source.info.npc==npc then found=found+1 end
+                    end
+                    eq(found,1)
+                    assert(not expected[pair(npc,item)])
+                    expected[pair(npc,item)]=true
+                end
             end
             for _,cls in ipairs({"WARRIOR","SHAMAN","HUNTER","PALADIN","ROGUE","DRUID","MAGE","WARLOCK","PRIEST"}) do
                 UnitClass=function() return cls,cls end
@@ -11923,6 +11936,8 @@ do
                 for _,src in ipairs(loot.List()) do
                     local unique={}
                     bosses[src.info.npc]=true
+                    zones[src.instance]=true
+                    assert(src.info.npc~=6906 or state.faction=="Horde")
                     for _,entry in ipairs(src.missing) do
                         local id=pair(src.info.npc,entry.item)
                         assert(expected[id] and not unique[id],id)
@@ -11946,12 +11961,109 @@ do
                 end
             end
             local function size(t) local n=0;for _ in pairs(t) do n=n+1 end;return n end
-            eq(size(items),65);eq(size(bosses),24);eq(size(seen),165)
+            eq(size(items),303);eq(size(bosses),166);eq(size(seen),1285);eq(size(zones),25)
             for k in pairs(expected) do assert(seen[k],k) end
             assert(not loot.ForBoss("Onyxia's Lair","Onyxia"))
             assert(not loot.ForBoss("Scholomance","Baron Rivendare"))
             assert(not loot.ForBoss("Stratholme","Trash Drops"))
             C_TransmogCollection,UnitClass=api,unit
+        end)
+    end)
+
+    test("Shared dungeon recipes keep every source and lead back to the selected boss in both languages",function()
+        for _,language in ipairs({"plPL","enUS"}) do
+            session(language,function(login,state)
+                local a,send=login()
+                local ui,book,loot=a.UI,a.RecipeBook,a.BossLoot
+                local skills={[333]=true,[185]=true,[202]=true}
+                book.PlayerSkills=function() return skills end
+                book.SetActive(skills)
+                local shared=book.ForScroll(273103)
+                local cooking=book.ForScroll(273102)
+                eq(book.ForScroll(274049),1293088);eq(book.ForScroll(7192),8895)
+                a.settings.tradeRecipes[shared]=false
+                a.settings.tradeRecipes[8895]=false
+                a.settings.tradeRecipes[1293088]=false
+                a.settings.cookingLearned,a.settings.cookingChecked={},{[cooking]=true}
+                local source=a.Adapter.CookingSources
+                a.Adapter.CookingSources=function(recipe)
+                    if recipe.scroll==273103 then
+                        return {{kind="vendor",id=77,title="Vendor",points={}},
+                            {kind="drop",id=246020,title="Shade",points={{area=99,x=5,y=6}}}}
+                    end
+                end
+                eq(#loot.List("274049"),1);eq(#loot.List("7192"),1)
+                eq(#loot.List("Pusillin"),0)
+                assert(loot.ForBoss("Dire Maul","Pusillin").pending[185])
+                local drops,s=loot.List("273103")
+                eq(#drops,2);eq(drops[1].info.npc,246020);eq(drops[2].info.npc,4421)
+                local sources=a.Cooking.Sources({id=shared,recipe=book.Lookup(shared)})
+                eq(#sources,3);eq(sources[1].kind,"vendor");eq(sources[2].points[1].area,99)
+                assert(sources[2].title:find("City of Dalaran",1,true))
+                assert(sources[3].title:find("Razorfen Kraul",1,true))
+                local _,all=loot.List()
+                eq(s.total,all.total);eq(s.done,all.done)
+                ui.OpenBossJournal("loot")
+                local page=ui.chronicle.album.panel.page
+                local field=page.cardSearch
+                local function search(q)
+                    field:SetText(q);field.scripts.OnTextChanged(field,true)
+                end
+                search("273103")
+                page.actions[2].action()
+                eq(page.TitleText.text,"Charlga Razorflank")
+                eq(page.actions[1].rewardItem,273103)
+                page.actions[1].action()
+                assert(page.collection.nextStep:find("Charlga Razorflank",1,true))
+                assert(page.copyText:find("Shade of the Archmage",1,true))
+                send("NEW_RECIPE_LEARNED",shared);drain()
+                eq(#loot.List("273103"),0)
+                local _,after=loot.List()
+                eq(after.done,all.done+1);eq(after.total,all.total)
+                page.previous();page.previous();eq(field:GetText(),"273103")
+                search("273102")
+                eq(page.actions[1].text,"Cookie")
+                page.actions[1].action();eq(page.actions[1].rewardItem,273102)
+                page.actions[1].action();eq(page.collection.entry.id,cooking)
+                assert(page.collection.nextStep:find("The Deadmines",1,true))
+                send("NEW_RECIPE_LEARNED",cooking);drain()
+                eq(#loot.List("273102"),0)
+                assert(a.settings.cookingLearned[cooking] and not a.settings.tradeRecipes[cooking])
+                a.Adapter.CookingSources=source
+            end)
+        end
+    end)
+
+    test("Loot resolves full dungeon and wing names, filters faction and prioritizes searched drops",function()
+        session("enUS",function(login,state)
+            local a=login()
+            local loot,book=a.BossLoot,a.RecipeBook
+            book.SetActive({[164]=true,[165]=true,[171]=true,[182]=true})
+            local scrolls={251400,252896,12835,12834,13519,273106}
+            for _,item in ipairs(scrolls) do a.settings.tradeRecipes[book.ForScroll(item)]=false end
+            eq(#loot.List("Lower Blackrock Spire 12835"),1)
+            eq(#loot.List("Upper Blackrock Spire 12835"),0)
+            eq(#loot.List("Upper Blackrock Spire 12834"),1)
+            eq(#loot.List("Lower Blackrock Spire 12834"),0)
+            eq(#loot.List("Excavation Site: Wetlands 273106"),1)
+            eq(#loot.List("251400"),15)
+            eq(#loot.List("The Lost Dwarves"),1)
+            local dwarves=loot.ForBoss("Uldaman","Baelog","252896")
+            eq(#dwarves.missing,2);eq(dwarves.missing[1].item,252896)
+            state.faction="Alliance"
+            eq(#loot.List("251400"),14);eq(#loot.List("The Lost Dwarves"),0)
+            assert(not loot.ForBoss("Uldaman","Baelog"))
+            eq(#loot.RecipeSources(251400,"Alliance"),14)
+            eq(#loot.RecipeSources(251400,"Horde"),15)
+            local read=a.Adapter.CookingSources
+            a.Adapter.CookingSources=function() return {{kind="drop",id=6906,title="Baelog",points={}}} end
+            local id=book.ForScroll(251400)
+            local sources=a.Cooking.Sources({id=id,recipe=book.Lookup(id)})
+            eq(#sources,14)
+            for _,source in ipairs(sources) do assert(source.id~=6906) end
+            a.Adapter.CookingSources=read
+            book.SetActive({})
+            for _,item in ipairs(scrolls) do eq(#loot.List(tostring(item)),0) end
         end)
     end)
 
@@ -12001,12 +12113,17 @@ do
             eq(page.collection.entry.status,"owned")
             eq(#loot.List("13521"),0)
             page.previous();eq(page.TitleText.text,"Ras Frostwhisper")
+            -- The Alchemy Laboratory blueprint still needs verification.
+            assert(not page.copyText:find(L("loot.collected"),1,true))
+            assert(page.copyText:find(L("profession.open",book.Name(171)),1,true))
+            a.settings.tradeRecipes[book.ForScroll(273112)]=true
+            a.UI.RefreshCollection("recipes")
             assert(page.copyText:find(L("loot.collected"),1,true))
             page.previous()
             local _,progress=loot.List()
-            eq(progress.done,1)
-            assert(progress.unknown>0 and page.meta.text:find(L("loot.partial",1,progress.total,progress.unknown),1,true))
-            assert(page.headerMeter:IsVisible() and math.abs(page.headerMeter.value-1/progress.total)<1e-8)
+            eq(progress.done,2)
+            assert(progress.unknown>0 and page.meta.text:find(L("loot.partial",2,progress.total,progress.unknown),1,true))
+            assert(page.headerMeter:IsVisible() and math.abs(page.headerMeter.value-2/progress.total)<1e-8)
             assert(not page.actions[1]:IsVisible())
             book.SetActive({});eq(#loot.List(),0)
             assert(not loot.ForBoss("Scholomance","Ras Frostwhisper"))
@@ -12060,7 +12177,7 @@ do
                 a.RecipeBook.PlayerSkills=function() return {} end
                 a.RecipeBook.SetActive({})
                 local ui,L=a.UI,a.Locale.Text
-                ui.OpenBossJournal("missing")
+                ui.OpenBossJournal()
                 local frame=ui.chronicle
                 local album=frame.album
                 local page=album.panel.page
@@ -12068,14 +12185,17 @@ do
                     assert(button:IsVisible())
                     button.scripts.OnClick(button)
                 end
+                click(page.navigation[4])
                 local nav,search=bounds(page.navigation[1],page),bounds(page.cardSearch,page)
                 click(page.navigation[5])
                 eq(bounds(page.navigation[1],page).y,nav.y)
                 eq(bounds(page.cardSearch,page).y,search.y)
                 local rows,s=a.BossLoot.List()
-                eq(#rows,10);eq(s.total,10);eq(s.done,0);eq(s.unknown,0)
+                eq(#rows,13);eq(s.total,14);eq(s.done,0);eq(s.unknown,0)
                 assert(page.headerMeter:IsVisible());eq(page.headerMeter.value,0)
-                assert(page.meta.text:find(L("loot.progress",L("boss.fraction",0,10,0)),1,true))
+                assert(page.meta.text:find(L("loot.progress",L("boss.fraction",0,14,0)),1,true))
+                local field=page.cardSearch
+                field:SetText("Deathbone");field.scripts.OnTextChanged(field,true)
                 local doctor="Doctor Theolen Krastinov"
                 for _,index in ipairs({1,1,2}) do
                     local title=index==1 and doctor or "Instructor Malicia"
@@ -12084,7 +12204,7 @@ do
                     eq(page.TitleText.text,title)
                     assert(page.bossProfile:IsVisible() and page.bossProfile.preview:GetWidth()>0)
                     assert(album.tabs.bosses:IsVisible() and not page.cardSearch:IsVisible())
-                    assert(not page.copyText:find(L("loot.targets",10),1,true))
+                    assert(not page.copyText:find(L("loot.targets",6),1,true))
                     for i,id in ipairs({14624,14622,14620,14623,14621}) do
                         eq(page.actions[i].rewardItem,id)
                     end
@@ -12095,14 +12215,13 @@ do
                     page.previous();eq(page.actions[1].text,doctor)
                     assert(not page.bossProfile:IsVisible() and page.headerMeter:IsVisible())
                 end
-                local field=page.cardSearch
                 field:SetText("noresult");field.scripts.OnTextChanged(field,true)
                 assert(not page.actions[1]:IsVisible())
                 owned[14624]=true
                 send("TRANSMOG_COLLECTION_UPDATED");drain()
-                eq(field:GetText(),"noresult");eq(page.headerMeter.value,.1)
+                eq(field:GetText(),"noresult");assert(math.abs(page.headerMeter.value-1/14)<1e-8)
                 rows,s=a.BossLoot.List("14624")
-                eq(#rows,0);eq(s.done,1);eq(s.total,10)
+                eq(#rows,0);eq(s.done,1);eq(s.total,14)
                 for _,boss in ipairs(a.BossLoot.List()) do
                     for _,drop in ipairs(boss.missing) do owned[drop.item]=true end
                 end
@@ -12146,9 +12265,9 @@ do
                 assert(page.headerMeter:IsVisible() and page.cardSearch:IsVisible())
                 eq(page.cardSearch.hint.text,L("loot.search"))
                 page.pageAfter.scripts.OnClick()
-                eq(page.pageNumber.text,"2 / 2")
+                eq(page.pageNumber.text,"2 / 3")
                 page.actions[1].action();page.previous()
-                eq(page.pageNumber.text,"2 / 2")
+                eq(page.pageNumber.text,"2 / 3")
                 local field=page.cardSearch
                 local q="undead #16668"
                 field:SetFocus();field:SetText(q);field.scripts.OnTextChanged(field,true)

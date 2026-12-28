@@ -3,23 +3,13 @@ local Journal, Sets, Book = KH.BossJournal, KH.GearSets, KH.RecipeBook
 local Loot = {}
 KH.BossLoot = Loot
 
--- Only direct drops in the two reviewed dungeons. The keys are recipe items,
--- not the spells they teach or the items produced. See docs/BOSS_LOOT.md.
-local scrolls = {
-    [1853]  = {13501, 14514}, -- Darkmaster Gandling
-    [10508] = {13521},        -- Ras Frostwhisper
-    [10813] = {13520, 14512}, -- Balnazzar
-    [10438] = {12833},        -- Maleki the Pallid
-}
-local encounters, byBoss, byScroll, reviewed = {}, {}, {}, {}
-for _, instance in ipairs({"Scholomance", "Stratholme"}) do
-    reviewed[instance] = true
-    for _, row in ipairs(KH.BossData[instance]) do
-        local info = Journal.Find(instance, row[1])
-        local boss = {instance = instance, info = info, pieces = {}, recipes = scrolls[info.npc]}
-        encounters[#encounters + 1], byBoss[info] = boss, boss
-        for _, item in ipairs(boss.recipes or {}) do byScroll[item] = boss end
+local encounters, byBoss, byScroll = {}, {}, {}
+local function encounter(instance, info)
+    if not byBoss[info] then
+        byBoss[info] = {instance = instance, info = info, pieces = {}, recipes = KH.BossRecipeDrops[info.npc],
+            faction = KH.BossLootFaction[info.npc]}
     end
+    return byBoss[info]
 end
 
 -- Reuse the wardrobe's sources. An upgrade requiring a dungeon piece is
@@ -30,21 +20,45 @@ for _, set in ipairs(KH.GearCatalog) do
             local drops = KH.GearDrops[item] or {}
             for i = 2, #drops do
                 local zone, name = unpack(drops[i])
-                local instance = zone:match("^[^:]+")
-                if reviewed[instance] and name ~= "Trash Drops" then
-                    local boss = byBoss[Journal.Find(instance, name)]
-                    if boss and (zone == instance or zone == boss.info.wing) then
-                        boss.pieces[#boss.pieces + 1] = {set = set, slot = slot, item = item}
-                    end
+                local info, instance = Journal.FindDrop(zone, name)
+                if info then
+                    local boss = encounter(instance, info)
+                    boss.pieces[#boss.pieces + 1] = {set = set, slot = slot, item = item}
                 end
             end
         end
     end
 end
 
-function Loot.RecipeSource(item)
-    local boss = byScroll[item]
-    if boss then return boss.info.npc, boss.info.name, boss.info.wing or boss.instance end
+-- Alphabetical dungeons, then the encounter order used by the journal.
+-- Shared scrolls need every source on the recipe card, in that same order.
+local instances = {}
+for name in pairs(KH.BossData) do instances[#instances + 1] = name end
+table.sort(instances)
+for _, instance in ipairs(instances) do
+    for _, row in ipairs(KH.BossData[instance]) do
+        local info = Journal.Find(instance, row[1])
+        local boss = byBoss[info]
+        if KH.BossRecipeDrops[info.npc] then boss = encounter(instance, info) end
+        if boss then
+            encounters[#encounters + 1] = boss
+            for _, item in ipairs(boss.recipes or {}) do
+                local sources = byScroll[item] or {}
+                sources[#sources + 1] = boss
+                byScroll[item] = sources
+            end
+        end
+    end
+end
+
+function Loot.RecipeSources(item, faction)
+    local sources = {}
+    for _, boss in ipairs(byScroll[item] or {}) do
+        if not boss.faction or boss.faction == faction then
+            sources[#sources + 1] = boss
+        end
+    end
+    return sources
 end
 
 local key = Journal.SearchKey
@@ -52,7 +66,7 @@ local function matches(boss, entry, terms)
     if not terms then return true end
     if #terms == 0 then return false end
     local info = boss.info
-    local text = key(table.concat({info.wing or boss.instance, info.name, entry.name, entry.group,
+    local text = key(table.concat({boss.instance, info.wing or "", info.name, entry.name, entry.group,
         table.concat(info.aliases or {}, " ")}, "\n"))
     for _, term in ipairs(terms) do
         local id = tonumber(term)
@@ -77,10 +91,15 @@ local function reader(query)
     end
     local counted = {}
     local state = {pending = {}, done = 0, total = 0, unknown = 0}
-    local function read(boss)
+    local function read(boss, includeOthers)
         local row = {instance = boss.instance, info = boss.info, missing = {}, pending = {}}
+        local others = includeOthers and terms and {}
         local function pending(source)
             row.pending[source], state.pending[source] = true, true
+        end
+        if boss.faction and boss.faction ~= faction then
+            if not faction then pending("player") end
+            return row
         end
         local function include(entry)
             row.eligible, state.eligible = true, true
@@ -93,9 +112,10 @@ local function reader(query)
                 if entry.status == "unknown" then state.unknown = state.unknown + 1 end
             end
             if entry.status == "unknown" then
-                pending(entry.recipe and entry.recipe.profession or "sets")
-            elseif entry.status == "missing" and matches(boss, entry, terms) then
-                row.missing[#row.missing + 1] = entry
+                pending(entry.profession or "sets")
+            elseif entry.status == "missing" then
+                local list = matches(boss, entry, terms) and row.missing or others
+                if list then list[#list + 1] = entry end
             end
         end
         for _, ref in ipairs(boss.pieces) do
@@ -112,15 +132,29 @@ local function reader(query)
             end
         end
         for _, item in ipairs(boss.recipes or {}) do
-            local id = Book.ForScroll(item)
-            local data = id and Book.Lookup(id)
-            local active = data and Book.Active(data.profession)
-            if active == nil then
-                pending("player")
-            elseif active then
-                include({id = id, recipe = data, item = item, name = Book.Title(id, data),
-                    group = Book.Name(data.profession), status = Book.Status(id, data)})
+            -- A scroll may drop from many bosses. Read its status once per
+            -- refresh, including negative results for inactive professions.
+            if cache[item] == nil then
+                local id = Book.ForScroll(item)
+                local data = Book.Lookup(id)
+                local prof = data.profession or 185
+                local active = Book.Active(prof)
+                if active then
+                    cache[item] = {id = id, recipe = data, profession = prof, item = item,
+                        name = Book.Title(id, data), group = Book.Name(prof), status = Book.Status(id, data)}
+                elseif active == false then
+                    cache[item] = false
+                end
             end
+            if cache[item] == nil then
+                pending("player")
+            elseif cache[item] then
+                include(cache[item])
+            end
+        end
+        -- On a boss card, keep matching drops first without hiding alternatives.
+        if others then
+            for _, entry in ipairs(others) do row.missing[#row.missing + 1] = entry end
         end
         return row
     end
@@ -128,15 +162,14 @@ local function reader(query)
 end
 
 function Loot.Reviewed(instance, name)
-    local boss = byBoss[Journal.Find(instance, name)]
-    if boss and (#boss.pieces > 0 or boss.recipes) then return boss end
+    return byBoss[Journal.Find(instance, name)]
 end
 
-function Loot.ForBoss(instance, name)
+function Loot.ForBoss(instance, name, query)
     local boss = Loot.Reviewed(instance, name)
     if not boss then return end
-    local read = reader()
-    local row = read(boss)
+    local read = reader(query)
+    local row = read(boss, true)
     if row.eligible or next(row.pending) then return row end
 end
 
