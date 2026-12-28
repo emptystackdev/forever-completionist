@@ -2,7 +2,7 @@
 
 Brakuje Ci jednego questa do 100% strefy? Otwórz Kronikę, znajdź brakujące zadanie i sprawdź, gdzie je zacząć. Porównuj postępy swoich postaci, uzupełniaj kolekcje i zdobywaj osiągnięcia.
 
-Wersja 0.42.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja 0.43.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
 
 **Jak dotrzeć** podpowiada drogę w 105 zadaniach. W 102 z nich możesz zaznaczyć nowe punkty na mapie. W **The Twin Bears** (#92066) wybierz najpierw bramę w Azsharze, potem portal w tunelu. W **Deviate Hides** (#1486) karta wskaże górną grotę przy odbiorze i oddaniu zadania, a główne wejście podczas polowania. Po oddaniu zadania wskazówki znikną.
 
@@ -47,6 +47,10 @@ Otwórz **Kronika → Postacie** lub wpisz `/fc postacie` albo `/fc alts` poza w
 Po aktualizacji zaloguj się raz na każdą postać i poczekaj na załadowanie licznika questów. Addon zapisuje wyniki lokalnie. Podgląd pokazuje datę ostatniego odczytu questów i nie zmienia punktów na mapie aktualnej postaci.
 
 **Dziennik bossów** otworzysz przez **Instancje → Bossowie** albo `/fc bossowie` poza walką. W Kronice wybierz dungeon lub rajd, a potem bossa, żeby sprawdzić daty i źródła zwycięstw tej postaci. Dziennik wczytuje jednorazowo wcześniejsze walki z datą z opcjonalnego Forever Dungeon Journal. Nowe zwycięstwa zapisuje samodzielnie, gdy gra potwierdzi wygraną. Brak zapisu może oznaczać lukę w historii. Walki nie zmieniają procentu ukończonych zadań.
+
+**Bossowie → Łupy** lub `/fc lupy` poza walką pokazuje, do których bossów warto wrócić po brakujące części zestawów i przepisy. Na początek lista obejmuje Scholomance i oba skrzydła Stratholme. Wpisz nazwę bossa, przedmiotu, zestawu albo ID. Kliknij bossa, potem łup. Zobaczysz cały zestaw z wybraną częścią na początku listy albo kartę przepisu. Wstecz prowadzi do bossa i poprzednich wyników.
+
+Lista sprawdza klasę, rodzaj pancerza, garderobę i wyuczone profesje tej postaci. Otwórz garderobę lub okno profesji, jeśli brakuje danych. Boss znika z listy, gdy zdobędziesz ostatni śledzony wygląd lub nauczysz się ostatniego brakującego przepisu z jego łupów. Historia zwycięstw i postęp zadań są niezależne od łupów.
 
 Wbudowany katalog zawiera 315 spotkań. Bossów bez zapisanego zwycięstwa znajdziesz poniżej pokonanych. Kliknij portret, żeby przeczytać opis i obejrzeć model. Przeciągaj myszą, żeby go obracać, i używaj kółka do przybliżania. W walkach grupowych zobaczysz jednego z przeciwników. Kapitana Lordaeronu reprezentuje ikona miecza Haunting Blade.
 
@@ -135,6 +139,10 @@ Activity includes repeat turn-ins. The game supplies XP and money for new turn-i
 **Moving to another computer.** WoW stores the archive for each character in `_forever_/WTF/Account/<account>/<realm>/<character>/SavedVariables/ForeverCompletionist.lua`. The archive keeps Questie entries separate from new turn-ins. With the game closed, copy `_forever_/WTF/Account` to preserve account settings and Questie history too. Back up any existing saves on the destination PC first. Replacing a file does not merge histories.
 
 Open **Instances → Bosses** or type **`/fc bosses`** outside combat. Select an instance and a boss for a dated history of victories on this character. Both dungeon plans and raid cards also link directly to the instance history. Forever Completionist records new successful encounters and imports earlier dated boss credits once from the optional Forever Dungeon Journal. Missing history does not affect quest percentages.
+
+**Bosses → Loot** or `/fc loot` outside combat lists bosses with missing set appearances and recipes in Scholomance and both wings of Stratholme. Search by boss, wing, set, item or ID. Select a boss, then a drop to see its set with that piece listed first or the recipe card. Back returns to the boss and your results.
+
+The list uses your class, armor type, wardrobe and trained professions. Open your wardrobe or profession window to check any unknowns. Defeating the boss leaves the drop on your list until you collect the appearance or learn the recipe. Quest completion and victory history stay separate.
 
 The built-in catalog lists 315 encounters, with unrecorded bosses below your victories. Select a portrait to read the description, drag the model to turn it and use the wheel to zoom. Group encounters show one representative. Lordaeron Captain uses the Haunting Blade icon. WoW renders the art from game identifiers cross-checked against Forever Dungeon Journal, Spoken_Bosses and AtlasLoot Classic. These addons are optional.
 
@@ -282,6 +290,7 @@ Wersja 0.3.0 zachowuje reguły liczenia: `Core.lua` jest identyczny bajtowo z we
 | `/fc skala 0.85` | Skala panelu od 0.6 do 1.5 |
 | `/fc strefa` | Wybór strefy |
 | `/fc rajdy` lub `/fc raids` | Dostęp do rajdów, wejścia i zapasy postaci |
+| `/fc lupy` lub `/fc loot` | Brakujące łupy w Scholomance i Stratholme |
 | `/fc bossowie` lub `/fc bosses` | Dziennik pokonanych bossów w dungeonach i rajdach |
 | `/fc auto` | Śledzenie bieżącej strefy |
 | `/fc reset` | Przywrócenie położenia i skali oraz pokazanie panelu |

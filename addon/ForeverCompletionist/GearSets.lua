@@ -122,14 +122,18 @@ local function matches(row, query)
     end
 end
 
+function Sets.Eligible(set, cls, faction, allClasses)
+    return (allClasses or (cls and (set.cls == cls or (set.armor and set.armor == armor[cls]))))
+        and (not set.faction or set.faction == faction)
+end
+
 function Sets.List(_, onlyMissing, query, _, scope, allClasses)
     local cls = UnitClass and select(2, UnitClass("player"))
     local faction = UnitFactionGroup and UnitFactionGroup("player")
     local rows, counts = {}, {owned=0, target=0, unknown=0}
     query = lower((query or ""):match("^%s*(.-)%s*$"))
     for _, set in ipairs(KH.GearCatalog) do
-        if (allClasses or (cls and (set.cls == cls or set.armor == armor[cls])))
-            and (not set.faction or set.faction == faction)
+        if Sets.Eligible(set, cls, faction, allClasses)
             and (not scope or scope == 1 or scopes[set.kind] == scope) then
             local row = Sets.Read(set)
             counts.target = counts.target + 1

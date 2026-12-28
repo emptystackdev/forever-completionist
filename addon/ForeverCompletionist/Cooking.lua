@@ -76,7 +76,25 @@ function Cooking.Sources(entry)
         sources, sourceFaction, sourceLocale = {}, faction, locale
     end
     if not sources[entry.id] then
-        sources[entry.id] = KH.Adapter.CookingSources(entry.recipe, directQuest[entry.id])
+        local list = KH.Adapter.CookingSources(entry.recipe, directQuest[entry.id])
+        local npc, name, zone = KH.BossLoot.RecipeSource(entry.recipe.scroll)
+        if npc then
+            -- Questie can lack the dungeon source. Preserve vendors and other
+            -- options, and reuse a matching NPC rather than listing it twice.
+            local title = name .. "  ·  " .. zone
+            local found
+            for _, source in ipairs(list or {}) do
+                if source.kind == "drop" and source.id == npc then
+                    source.title, found = title, true
+                end
+            end
+            if not found then
+                local drop = {kind = "drop", id = npc, title = title, points = {}}
+                if not list then return {drop} end
+                list[#list + 1] = drop
+            end
+        end
+        sources[entry.id] = list
     end
     return sources[entry.id] or {}
 end

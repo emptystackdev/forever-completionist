@@ -849,7 +849,7 @@ function A.CookingSources(recipe, questID)
             if (friendly == "A" and side == "Horde") or (friendly == "H" and side == "Alliance") then return end
         end
         local name = call(read, id, "name") or ("#" .. id)
-        local source = {kind = kind, title = questTitle and (questTitle .. " · " .. name) or name, points = {}}
+        local source = {kind = kind, id = id, title = questTitle and (questTitle .. " · " .. name) or name, points = {}}
         local spawns = call(read, id, "spawns") or {}
         for _, area in ipairs(sortedAreas(spawns)) do
             for _, pos in ipairs(spawns[area]) do

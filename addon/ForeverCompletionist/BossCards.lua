@@ -3,7 +3,7 @@ local UI, L, Journal = KH.UI, KH.Locale.Text, KH.BossJournal
 local show, add = UI.Cards.Show, UI.Cards.AddSection
 local PAGE = 8
 local tabs = {{"recent", "boss.recent", "statistics"}, {"dungeons", "dungeon.list", "dungeon"},
-    {"raids", "raid.title", "raids"}, {"missing", "boss.missing", "pin"}}
+    {"raids", "raid.title", "raids"}, {"missing", "boss.missing", "pin"}, {"loot", "loot.tab", "held"}}
 local gold, green = {.88, .61, .23}, {.37, .77, .44}
 
 local find, covers = Journal.Find, {}
@@ -63,6 +63,54 @@ local function source(win)
     return win.fdj and "Forever Dungeon Journal" or KH.displayName
 end
 
+local function pendingHint(state)
+    local lines = {}
+    if state.pending.player then lines[#lines + 1] = L("loot.loading") end
+    if state.pending.sets then lines[#lines + 1] = L("loot.wardrobe") end
+    for _, prof in ipairs(KH.RecipeBook.order) do
+        if state.pending[prof] then lines[#lines + 1] = L("profession.open", KH.RecipeBook.Name(prof)) end
+    end
+    if #lines > 0 then return table.concat(lines, "\n") end
+end
+
+-- Profession notifications also fire when unrelated spells change. Preserve
+-- focus, scroll and model rotation unless the visible drops really changed.
+local function sameDrops(a, b)
+    if a == b then return true end
+    if not a or not b or a.info ~= b.info or #a.missing ~= #b.missing then return false end
+    for k in pairs(a.pending) do if not b.pending[k] then return false end end
+    for k in pairs(b.pending) do if not a.pending[k] then return false end end
+    for i, v in ipairs(a.missing) do
+        if v.item ~= b.missing[i].item or v.name ~= b.missing[i].name then return false end
+    end
+    return true
+end
+
+local function lootSection(sections, row, host, remember)
+    local actions = {}
+    for _, drop in ipairs(row.missing) do
+        local entry = drop
+        local gear = entry.gearSet
+        local detail = entry.group
+        if entry.recipe and entry.recipe.skill then detail = detail .. " " .. entry.recipe.skill end
+        actions[#actions + 1] = {label = entry.name, rewardItem = entry.item, gearItem = gear and entry.item,
+            visual = {icon = "held", texture = KH.Skin.CollectionIcon(gear and "sets" or "recipes", entry),
+                detail = detail, color = gold},
+            run = function()
+                local back = remember()
+                if gear then
+                    UI.OpenGearSet(entry, back, host, false, nil, entry.item)
+                else
+                    UI.OpenCollectionEntry(UI.collections.recipes, {id = entry.id, recipe = entry.recipe,
+                        status = entry.status, name = entry.name}, back, host, nil, true)
+                end
+            end}
+    end
+    local hint = pendingHint(row)
+    if #actions > 0 then add(sections, L("loot.missing"), nil, actions) end
+    if hint or #actions == 0 then add(sections, L("loot.check"), hint or L("loot.collected")) end
+end
+
 -- The same detail view fits the album, a standalone plan and a Chronicle page.
 -- Back keeps the caller's page, filter and scroll position.
 local function render(host, embedded, view, instance, boss, previous, index, offset, query, medalFilter)
@@ -76,7 +124,9 @@ local function render(host, embedded, view, instance, boss, previous, index, off
     local onlyMissing = canFilter and KronikaAzerothPreferences.onlyMissingBosses == true
     -- A medal opens its own checklist without changing the journal preference.
     if canFilter and medalFilter ~= nil then onlyMissing = medalFilter end
-    local list = record and record.wins or boss and {}
+    local loot, coverage
+    if view == "loot" and not boss then loot, coverage = KH.BossLoot.List(query) end
+    local list = loot or record and record.wins or boss and {}
         or searching and Journal.Search(data, view, zone, onlyMissing, query)
         or entries(data, view, zone, onlyMissing)
     local profile = boss and profileFor(zone, boss)
@@ -96,7 +146,7 @@ local function render(host, embedded, view, instance, boss, previous, index, off
     end
     local filter, search
     if not boss then
-        search = {label = L("boss.search"), text = query, count = searching and L("boss.results", #list),
+        search = {label = L(loot and "loot.search" or "boss.search"), text = query, count = searching and L("boss.results", #list),
             change = function(text)
                 render(host, embedded, view, instance, nil, previous, 1, nil, text, medalFilter)
             end}
@@ -125,7 +175,9 @@ local function render(host, embedded, view, instance, boss, previous, index, off
                 run = function() render(host, embedded, key, nil, nil, nil, 1, nil, query) end}
         end
     end
-    if not boss then
+    if loot then
+        subtitle = L("loot.scope")
+    elseif not boss then
         local scope = zone or data.progress[view] or data.progress.recent
         local fraction
         percent, fraction = progress(scope)
@@ -138,7 +190,13 @@ local function render(host, embedded, view, instance, boss, previous, index, off
     local actions, dates = {}, {}
     for i = (index - 1) * PAGE + 1, math.min(#list, index * PAGE) do
         local row = list[i]
-        if record then
+        if loot then
+            local info = row.info
+            local extra = #row.missing > 1 and ("  +" .. (#row.missing - 1)) or ""
+            actions[#actions + 1] = {label = info.name, run = function() drill(row.instance, info.name) end,
+                visual = {icon = "dungeon", display = info.display, color = gold,
+                    detail = (info.wing or row.instance) .. "  ·  " .. row.missing[1].name .. extra}}
+        elseif record then
             dates[#dates + 1] = when(row.t) .. "  ·  " .. source(row)
             if row.wing then dates[#dates] = dates[#dates] .. "  ·  " .. row.wing end
         elseif zone or view == "missing" or searching then
@@ -180,7 +238,24 @@ local function render(host, embedded, view, instance, boss, previous, index, off
                     tally = fraction, progress = fill, color = fill == 100 and green or row.count > 0 and gold or nil}}
         end
     end
-    if record then
+    local drops = boss and KH.BossLoot.ForBoss(instance, boss)
+    if drops and index == 1 then
+        lootSection(sections, drops, host, function()
+            scroll = card.scroll:GetVerticalScroll()
+            return reopen
+        end)
+    end
+    if loot then
+        local hint = pendingHint(coverage)
+        if #actions > 0 then
+            add(sections, L("loot.targets", #list), nil, actions)
+        elseif searching then
+            add(sections, L("search.no_matches"), L("boss.searchHint"))
+        elseif not hint then
+            add(sections, L("loot.check"), coverage.eligible and L("loot.collected") or L("loot.unavailable"))
+        end
+        if hint then add(sections, L("loot.check"), hint, nil, {icon = "info", color = gold}) end
+    elseif record then
         add(sections, L("boss.kills", #list), {L("boss.first", when(list[#list].t)), L("boss.last", when(list[1].t))},
             nil, {icon = "done", color = green})
         add(sections, L("boss.history"), dates)
@@ -206,11 +281,26 @@ local function render(host, embedded, view, instance, boss, previous, index, off
     card = show(title, subtitle, sections, previous, {index = index, total = pages, change = change}, nil, nil,
         navigation, {host = host, embedded = embedded, bossProfile = profile, headerProgress = percent,
             headerFilter = filter, search = search,
-            backLabel = medalFilter ~= nil and L("aw.back_medal") or nil})
+            backLabel = medalFilter ~= nil and L("aw.back_medal") or view == "loot" and boss and L("loot.backList") or nil})
     if offset then card.scroll:SetVerticalScroll(math.min(offset, card.scroll:GetVerticalScrollRange())) end
     card.refreshBossJournal = function()
         scroll = card.scroll:GetVerticalScroll()
         reopen()
+    end
+    if loot then
+        card.refreshLoot = function()
+            local rows, state = KH.BossLoot.List(query)
+            if #rows ~= #loot or state.eligible ~= coverage.eligible or pendingHint(state) ~= pendingHint(coverage) then
+                return card.refreshBossJournal()
+            end
+            for i, row in ipairs(rows) do
+                if not sameDrops(row, loot[i]) then return card.refreshBossJournal() end
+            end
+        end
+    elseif boss and KH.BossLoot.Reviewed(instance, boss) then
+        card.refreshLoot = function()
+            if not sameDrops(drops, KH.BossLoot.ForBoss(instance, boss)) then card.refreshBossJournal() end
+        end
     end
     if embedded and host == UI.chronicle.album.panel and UI.chronicle.album.category == "raids" then
         card.refreshRaids = card.refreshBossJournal
@@ -222,7 +312,7 @@ function UI.ShowMedalBoss(panel, item, missing, previous)
 end
 
 function UI.ShowGearBoss(host, instance, boss, previous)
-    render(host, host and host.gearBrowser, "recent", instance, boss, previous)
+    render(host, host and host ~= UI.chronicle, "recent", instance, boss, previous)
 end
 
 function UI.ShowBossRecords(host, embedded, name, previous)
@@ -233,7 +323,7 @@ function UI.RenderBossJournal(frame)
     render(frame.album.panel, true, "recent")
 end
 
-function UI.OpenBossJournal()
+function UI.OpenBossJournal(view)
     if InCombatLockdown() then
         print(KH.displayName .. " · " .. L("boss.combat"))
         return
@@ -242,16 +332,10 @@ function UI.OpenBossJournal()
     local album = UI.chronicle.album
     if album.panel.page then album.panel.page:Hide() end
     album.selectCategory("bosses")
+    if view == "loot" then render(album.panel, true, "loot") end
 end
 
-local pending
-function UI.RefreshBossJournal(changed)
-    if not (changed or pending) then return end
-    if InCombatLockdown() then pending = true; return end
-    pending = nil
-    local function refresh(page)
-        if page and page.refreshBossJournal and page:IsVisible() then page.refreshBossJournal() end
-    end
+local function visitPages(refresh)
     refresh(UI.questCard)
     if UI.ChronicleVisible() then
         refresh(UI.chronicle.page)
@@ -261,4 +345,25 @@ function UI.RefreshBossJournal(changed)
         local gear = UI.chronicle.album.gear
         if gear then refresh(gear.page) end
     end
+end
+
+local pending, pendingLoot
+function UI.RefreshBossLoot(view)
+    if InCombatLockdown() then pendingLoot = true; return end
+    pendingLoot = nil
+    visitPages(function(page)
+        if page and page.refreshLoot and page:IsVisible() and (view ~= "bags" or page.collection) then
+            page.refreshLoot(view)
+        end
+    end)
+end
+
+function UI.RefreshBossJournal(changed)
+    if pendingLoot and not InCombatLockdown() then UI.RefreshBossLoot() end
+    if not (changed or pending) then return end
+    if InCombatLockdown() then pending = true; return end
+    pending = nil
+    visitPages(function(page)
+        if page and page.refreshBossJournal and page:IsVisible() then page.refreshBossJournal() end
+    end)
 end

@@ -1,5 +1,19 @@
 # Forever Completionist
 
+## 0.43.0
+
+### English
+
+- **Which bosses still have something for you?** Open **Instances → Bosses → Loot** or type `/fc loot` outside combat. Search by boss, wing, set, recipe, item or ID. This first selection covers 59 set pieces and 6 recipes from 24 bosses across Scholomance and both wings of Stratholme.
+- **Follow a drop to your collection.** Select a boss, then a piece to see its set with that piece listed first. Select a recipe for its requirements and ingredients. Back returns to the boss and your results. You can also follow these links from **Last Rites** without leaving your achievement categories.
+- **Personal results.** Your class, armor type, wardrobe and trained professions determine the list. Open your wardrobe or profession window if the game has yet to confirm your collection. A kill alone never removes a drop. Your quest, medal and boss progress stays separate.
+
+### Polski
+
+- **Do których bossów warto wrócić?** Otwórz **Instancje → Bossowie → Łupy** lub wpisz `/fc lupy` poza walką. Szukaj po nazwie bossa, skrzydła, zestawu, przepisu, przedmiotu lub ID. Pierwsza lista obejmuje 59 części zestawów i 6 przepisów od 24 bossów w Scholomance i obu skrzydłach Stratholme.
+- **Od łupu do kolekcji.** Kliknij bossa, a potem część zestawu, żeby zobaczyć ją na początku listy w zestawie. Kliknij przepis, żeby poznać wymagania i składniki. Wstecz prowadzi do bossa i wyników wyszukiwania. Gdy zaczynasz od odznaki **Ostatnie namaszczenie**, kategorie osiągnięć zostają po lewej.
+- **Braki tej postaci.** Lista uwzględnia klasę, rodzaj pancerza, garderobę i wyuczone profesje. Jeśli brakuje danych, otwórz garderobę lub okno profesji. Samo pokonanie bossa nie usuwa przedmiotu z listy. Zadania, odznaki i zwycięstwa zachowują własne liczniki.
+
 ## 0.42.0
 
 ### English

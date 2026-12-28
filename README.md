@@ -191,7 +191,7 @@ Open **What’s left?** with **`/fc here`**. In the example below, the player ha
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.42.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.43.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Use `/fc language` to choose **English** or **Polski** for all characters. If an earlier version switched to Polish unexpectedly, select **English** once to restore it.
 
@@ -244,6 +244,8 @@ If you’ve finished one objective, the **Next step** on the quest card highligh
 ## Boss journal
 
 Open **Instances → Bosses** or type `/fc bosses` outside combat. In the Chronicle, browse recent victories or choose **Dungeons** or **Raids**. Select a boss to see when you first defeated it, how often you won and where each record came from. A dungeon plan or raid card also opens the journal for that instance.
+
+Open **Bosses → Loot** or type `/fc loot` to plan another run. Search Scholomance and both wings of Stratholme for a missing set piece or recipe. Select a boss, then a drop to see its set or recipe card. The [first selection](docs/BOSS_LOOT.md) uses your wardrobe and learned recipes, so a boss you have defeated can still have something for you.
 
 **Recent** shows progress across the full catalog. **Dungeons** and **Raids** show separate totals and a progress bar for each instance. Each recorded encounter in the catalog counts once, including rare bosses. A group of bosses in one encounter shares a single credit. Repeat wins and victories outside the catalog remain in your history.
 

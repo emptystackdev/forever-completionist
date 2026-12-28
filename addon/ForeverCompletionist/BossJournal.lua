@@ -18,6 +18,7 @@ local profiles = {}
 local function key(name)
     return (name:lower():gsub("’", ""):gsub("[%s%p]", ""))
 end
+Journal.SearchKey = key
 
 function Journal.Find(zone, name)
     if not name or not KH.BossData[zone] then return end

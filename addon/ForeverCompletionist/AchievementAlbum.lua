@@ -626,9 +626,9 @@ function Album.Render(frame, reopening)
         if a.category == "secrets" then
             refresh, render = page and page.refreshSecrets, UI.RenderSecrets
         elseif a.category == "bosses" then
-            refresh, render = page and page.refreshBossJournal, UI.RenderBossJournal
+            refresh, render = page and (page.refreshBossJournal or page.refreshLoot), UI.RenderBossJournal
         elseif a.category == "raids" then
-            refresh, render = page and page.refreshRaids, UI.RenderRaids
+            refresh, render = page and (page.refreshRaids or page.refreshLoot), UI.RenderRaids
         else
             refresh, render = page and page.refreshReputations, UI.RenderReputations
         end

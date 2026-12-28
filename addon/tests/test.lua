@@ -776,6 +776,7 @@ assert(loadfile(ADDON_PATH.."StoryJournal.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."RaidCards.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."BossJournal.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."BossData.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."BossLoot.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."BossCards.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."GearCards.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."WhatsNew.lua"))("ForeverCompletionist",KH)
@@ -11103,6 +11104,44 @@ do
             C_Map.GetAreaInfo,zoneDB.GetUiMapIdByAreaId=area,map
         end)
 
+        test("Last Rites opens a set and its source inside the medal panel and keeps the original Back path",function()
+            local api=C_TransmogCollection
+            local try,clear=methods.TryOn,methods.Undress
+            function methods:Undress() self.outfit={} end
+            function methods:TryOn(link) self.outfit[#self.outfit+1]=link end
+            C_TransmogCollection={PlayerHasTransmog=function() return false end}
+            for _,side in ipairs({"Horde","Alliance"}) do
+                expedition(side=="Alliance" and "plPL" or "enUS",side,function(login)
+                    local cls=side=="Alliance" and "PALADIN" or "SHAMAN"
+                    UnitClass=function() return cls,cls end
+                    local a=login()
+                    a.AchievementPanel.Open("instance")
+                    local f=a.UI.chronicle
+                    local p=f.achievements
+                    medalClick(p.list.filters.missing)
+                    medalClick(p.list.cards[2]);eq(p.selected,"plaguelands_all")
+                    medalClick(p.detail.lines[2])
+                    local page=medalPane(f)
+                    local id=cls=="PALADIN" and 16728 or 16668
+                    eq(page.actions[1].rewardItem,id)
+                    page.actions[1].action()
+                    assert(medalPane(f).gearPane:IsVisible())
+                    eq(page.actions[1].rewardItem,id)
+                    eq(page.back.text,"‹  "..a.Locale.Text("loot.backBoss"))
+                    a.UI.RefreshCollection("sets")
+                    eq(medalPane(f).actions[1].rewardItem,id)
+                    page.actions[1].action();eq(medalPane(f).actions[1].rewardItem,id)
+                    page.actions[2].action();eq(medalPane(f).TitleText.text,"Baron Rivendare")
+                    medalClick(page.back);eq(medalPane(f).actions[1].rewardItem,id)
+                    medalClick(page.back);assert(medalPane(f).gearPane:IsVisible())
+                    medalClick(page.back);assert(medalPane(f).bossProfile:IsVisible())
+                    medalClick(page.back);eq(p.selected,"plaguelands_all")
+                    assert(p.detail:IsVisible() and not page:IsVisible())
+                end)
+            end
+            C_TransmogCollection,methods.TryOn,methods.Undress=api,try,clear
+        end)
+
         test("Baron Rivendare stays next to the medal sidebar through refresh, Back and category changes",function()
             for _,language in ipairs({"plPL","enUS"}) do
                 expedition(language,"Horde",function(login)
@@ -11837,15 +11876,246 @@ do
         end)
     end
 
-    test("Release notes appear once per account and open the boss medals",function()
+    test("Loot links cover every reviewed direct drop once per boss, with the right class, armor and wing",function()
+        session("enUS",function(login,state)
+            local api,unit=C_TransmogCollection,UnitClass
+            C_TransmogCollection={PlayerHasTransmog=function() return false end}
+            local a=login()
+            local loot=a.BossLoot
+            local expected,seen,items,bosses={},{},{},{}
+            local function pair(npc,item) return npc.."/"..item end
+            for id,drop in pairs(a.GearDrops) do
+                for i=2,#drop do
+                    local wing,name=unpack(drop[i])
+                    local zone=wing:match("^[^:]+")
+                    if (zone=="Scholomance" or zone=="Stratholme") and name~="Trash Drops" then
+                        local info=assert(a.BossJournal.Find(zone,name),name)
+                        eq(info.wing or zone,wing)
+                        expected[pair(info.npc,id)]=true
+                    end
+                end
+            end
+            a.RecipeBook.SetActive({[171]=true,[197]=true,[164]=true})
+            for item,npc in pairs({[13501]=1853,[14514]=1853,[13521]=10508,[14512]=10813,[13520]=10813,[12833]=10438}) do
+                eq(loot.RecipeSource(item),npc)
+                local spell=assert(a.RecipeBook.ForScroll(item))
+                eq(a.RecipeBook.Lookup(spell).scroll,item)
+                a.settings.tradeRecipes[spell]=false
+                expected[pair(npc,item)]=true
+            end
+            for _,cls in ipairs({"WARRIOR","SHAMAN","HUNTER","PALADIN","ROGUE","DRUID","MAGE","WARLOCK","PRIEST"}) do
+                UnitClass=function() return cls,cls end
+                state.faction=cls=="PALADIN" and "Alliance" or "Horde"
+                for _,src in ipairs(loot.List()) do
+                    local unique={}
+                    bosses[src.info.npc]=true
+                    for _,entry in ipairs(src.missing) do
+                        local id=pair(src.info.npc,entry.item)
+                        assert(expected[id] and not unique[id],id)
+                        if entry.gearSet then
+                            assert(entry.gearSet.kind=="dungeon" or entry.gearSet.kind=="t0")
+                            if entry.gearSet.cls then eq(entry.gearSet.cls,cls) end
+                        end
+                        eq(entry.status,"missing")
+                        unique[id],seen[id],items[entry.item]=true,true,true
+                    end
+                end
+                if cls=="SHAMAN" or cls=="PALADIN" then
+                    local shaman=cls=="SHAMAN"
+                    eq(#loot.List("#16667"),shaman and 1 or 0)
+                    eq(#loot.List("#16727"),shaman and 0 or 1)
+                    eq(#loot.List("Bloodmail"),shaman and 6 or 0)
+                    eq(#loot.List("Deathbone"),shaman and 0 or 6)
+                    eq(#loot.List("16671"),0)
+                    eq(#loot.List("Living Rivendare"),0)
+                    eq(#loot.List("undead rivendare"),1)
+                end
+            end
+            local function size(t) local n=0;for _ in pairs(t) do n=n+1 end;return n end
+            eq(size(items),65);eq(size(bosses),24);eq(size(seen),165)
+            for k in pairs(expected) do assert(seen[k],k) end
+            assert(not loot.ForBoss("Onyxia's Lair","Onyxia"))
+            assert(not loot.ForBoss("Scholomance","Baron Rivendare"))
+            assert(not loot.ForBoss("Stratholme","Trash Drops"))
+            C_TransmogCollection,UnitClass=api,unit
+        end)
+    end)
+
+    test("Loot keeps unknowns separate, ignores inactive skills and updates the recipe card without Questie data",function()
+        session("plPL",function(login,state,prefs)
+            local api=C_TransmogCollection
+            C_TransmogCollection=nil
+            local a,send=login()
+            local book,loot,L=a.RecipeBook,a.BossLoot,a.Locale.Text
+            local skills={[171]=true}
+            book.PlayerSkills=function() return skills end
+            book.SetActive(skills)
+            a.settings.tradeRecipes[17637]=nil
+            a.settings.recipeScans[171]=nil
+            a.settings.tradeRecipes[18458]=false
+            local rows,s=loot.List()
+            eq(#rows,0);assert(s.pending.sets and s.pending[171] and not s.pending[197])
+            SlashCmdList.FOREVERCOMPLETIONIST("lupy")
+            local album=a.UI.chronicle.album
+            local page=album.panel.page
+            assert(page.copyText:find(L("loot.wardrobe"),1,true))
+            assert(page.copyText:find(L("profession.open",book.Name(171)),1,true))
+            assert(not page.copyText:find(L("loot.collected"),1,true))
+            a.settings.tradeRecipes[17637]=false
+            a.UI.RefreshCollection("recipes")
+            eq(#loot.List("Ras Frostwhisperer"),1)
+            eq(#loot.List("13521"),1);eq(#loot.List("17637"),1)
+            eq(#loot.List("Robe of the Void"),0)
+            eq(page.actions[1].text,"Ras Frostwhisper")
+            page.actions[1].action()
+            eq(page.actions[1].rewardItem,13521)
+            local read=a.Adapter.CookingSources
+            a.Adapter.CookingSources=function() return nil end
+            page.actions[1].action()
+            eq(page.collection.entry.id,17637)
+            assert(page.copyText:find("Ras Frostwhisper",1,true))
+            assert(page.copyText:find("Scholomance",1,true))
+            local entry=page.collection.entry
+            a.Adapter.CookingSources=function() return {{kind="drop",id=10508,title="Ras",points={}},
+                {kind="vendor",id=77,title="Other",points={}}} end
+            local sources=a.Cooking.Sources(entry)
+            eq(#sources,2);eq(sources[2].kind,"vendor")
+            assert(sources[1].title:find("Scholomance",1,true))
+            a.Adapter.CookingSources=read
+            assert(album.tabs.bosses:IsVisible() and page:IsVisible())
+            send("NEW_RECIPE_LEARNED",17637);drain()
+            eq(page.collection.entry.status,"owned")
+            eq(#loot.List("13521"),0)
+            page.previous();eq(page.TitleText.text,"Ras Frostwhisper")
+            assert(page.copyText:find(L("loot.collected"),1,true))
+            page.previous();eq(page.meta.text,L("loot.scope"))
+            assert(not page.actions[1]:IsVisible())
+            book.SetActive({});eq(#loot.List(),0)
+            assert(not loot.ForBoss("Scholomance","Ras Frostwhisper"))
+            C_TransmogCollection=api
+        end)
+    end)
+
+    test("Standalone loot waits for player data, keeps the model on unrelated updates and checks the scroll in bags",function()
+        session("enUS",function(login)
+            local a=login()
+            local ui,book,L=a.UI,a.RecipeBook,a.Locale.Text
+            local active,items=book.Active,C_Item
+            book.Active=function() return nil end
+            local closed=false
+            ui.ShowGearBoss(nil,"Scholomance","Ras Frostwhisper",function() closed=true end)
+            local page=ui.questCard
+            assert(page.copyText:find(L("loot.loading"),1,true))
+            assert(not page.copyText:find(L("loot.collected"),1,true))
+            book.Active=active
+            book.SetActive({[171]=true})
+            a.settings.tradeRecipes[17637]=false
+            ui.RefreshCollection("recipes")
+            eq(page.actions[1].rewardItem,13521)
+            local original=page.refreshBossJournal
+            ui.RefreshCollection("recipes");ui.RefreshCollection("sets")
+            eq(page.refreshBossJournal,original)
+            page.actions[1].action()
+            assert(page.collection.entry.id==17637 and not ui.ChronicleVisible())
+            C_Item=setmetatable({GetItemCount=function(id) return id==13521 and 1 or 0 end},{__index=items or {}})
+            ui.RefreshBagSteps()
+            eq(page.collection.nextStep,L("next.learn_scroll"))
+            eq(#a.BossLoot.List("13521"),1)
+            page.previous()
+            eq(page.TitleText.text,"Ras Frostwhisper")
+            page.previous();assert(closed)
+            C_Item=items
+        end)
+    end)
+
+    test("Loot search survives a kill, set drill-down, wardrobe updates, combat and a saved history reload",function()
+        local try,clear=methods.TryOn,methods.Undress
+        function methods:Undress() self.outfit={} end
+        function methods:TryOn(link) self.outfit[#self.outfit+1]=link end
         for _,language in ipairs({"plPL","enUS"}) do
             session(language,function(login,state,prefs)
-                prefs.lastNews="0.41.0"
+                local api,instance,log=C_TransmogCollection,GetInstanceInfo,ForeverDungeonJournalCharacterDB
+                ForeverDungeonJournalCharacterDB=nil
+                local got={}
+                C_TransmogCollection={PlayerHasTransmog=function(id) return got[id]==true end}
+                local a,send=login()
+                local ui,L=a.UI,a.Locale.Text
+                a.RecipeBook.PlayerSkills=function() return {[171]=true} end
+                a.RecipeBook.SetActive(a.RecipeBook.PlayerSkills())
+                a.settings.tradeRecipes[17637]=false
+                prefs.onlyMissingBosses=true
+                inCombat=true;SlashCmdList.FOREVERCOMPLETIONIST("loot");inCombat=false
+                assert(not ui.ChronicleVisible())
+                SlashCmdList.FOREVERCOMPLETIONIST("bosses")
+                local album=ui.chronicle.album
+                local page=album.panel.page
+                page.navigation[5].action()
+                for i=1,5 do
+                    local tab=page.navigation[i]
+                    local b=bounds(tab,page)
+                    assert(b.w>=tab.caption:GetUnboundedStringWidth()+26 and b.x+b.w<=page:GetWidth())
+                end
+                assert(not page.headerMeter:IsShown() and page.cardSearch:IsVisible())
+                eq(page.cardSearch.hint.text,L("loot.search"))
+                page.pageAfter.scripts.OnClick()
+                eq(page.pageNumber.text,"2 / 2")
+                page.actions[1].action();page.previous()
+                eq(page.pageNumber.text,"2 / 2")
+                local field=page.cardSearch
+                local q="undead #16668"
+                field:SetFocus();field:SetText(q);field.scripts.OnTextChanged(field,true)
+                eq(page.actions[1].text,"Baron Rivendare")
+                eq(field.count.text,L("boss.results",1))
+                local before=page.refreshLoot
+                ui.RefreshCollection("recipes")
+                eq(page.refreshLoot,before);assert(field.focus)
+                GetInstanceInfo=function() return "Stratholme","party",1,"",5,nil,nil,329 end
+                send("BOSS_KILL",123,"Baron Rivendare");drain()
+                eq(a.BossJournal.Snapshot().unique,1)
+                eq(page.actions[1].text,"Baron Rivendare")
+                eq(field:GetText(),q)
+                page.actions[1].action()
+                assert(page.copyText:find(L("boss.kills",1),1,true))
+                eq(page.actions[1].rewardItem,16668)
+                page.scroll.GetVerticalScrollRange=function() return 500 end
+                page.scroll:SetVerticalScroll(73)
+                page.actions[1].action()
+                assert(page.gearPane:IsVisible() and album.tabs.bosses:IsVisible())
+                eq(page.TitleText.text,"The Elements");eq(page.actions[1].rewardItem,16668)
+                page.actions[1].action()
+                eq(page.actions[1].rewardItem,16668)
+                page.previous();page.previous()
+                eq(page.scroll:GetVerticalScroll(),73)
+                eq(page.TitleText.text,"Baron Rivendare")
+                page.previous();eq(field:GetText(),q)
+                got[16668]=true
+                inCombat=true;send("TRANSMOG_COLLECTION_UPDATED");drain()
+                assert(page.actions[1]:IsVisible())
+                inCombat=false;send("PLAYER_REGEN_ENABLED");drain()
+                eq(field:GetText(),q);eq(field.count.text,L("boss.results",0))
+                assert(not page.actions[1]:IsVisible())
+                assert(prefs.onlyMissingBosses)
+                eq(#a.settings.bossJournal.wins,1)
+                local again,start=freshSession(a.settings)
+                start("PLAYER_LOGIN");start("PLAYER_ENTERING_WORLD");drain()
+                eq(again.BossJournal.Snapshot().unique,1)
+                eq(#again.settings.bossJournal.wins,1)
+                eq(#again.BossLoot.List("16668"),0)
+                C_TransmogCollection,GetInstanceInfo,ForeverDungeonJournalCharacterDB=api,instance,log
+            end)
+        end
+        methods.TryOn,methods.Undress=try,clear
+    end)
+
+    test("Release notes appear once per account and open personal loot",function()
+        for _,language in ipairs({"plPL","enUS"}) do
+            session(language,function(login,state,prefs)
+                prefs.lastNews="0.42.0"
                 local a,send=login()
                 local f=a.UI.news
                 assert(f and f:IsShown())
-                eq(prefs.lastNews,"0.42.0")
-                assert(f.TitleText.text:find("0.42.0",1,true))
+                eq(prefs.lastNews,"0.43.0")
+                assert(f.TitleText.text:find("0.43.0",1,true))
                 f.dismiss.scripts.OnClick()
                 send("PLAYER_ENTERING_WORLD");drain();assert(not f:IsShown())
                 state.guid="Player-11-002"
@@ -11858,10 +12128,11 @@ do
                 manual.open.scripts.OnClick()
                 assert(not manual:IsShown())
                 assert(not alt.UI.questCard:IsShown())
-                local p=alt.UI.chronicle.achievements
-                assert(p:IsVisible() and p.list:IsVisible())
-                eq(p.group,"instance")
-                eq(p.list.cards[1].row.id,"bosses_1")
+                local album=alt.UI.chronicle.album
+                eq(album.category,"bosses")
+                local page=album.panel.page
+                assert(page:IsVisible() and page.navigation[5].selected:IsVisible())
+                eq(page.meta.text,alt.Locale.Text("loot.scope"))
             end)
         end
     end)
@@ -11879,7 +12150,7 @@ do
             a.WhatsNew.Schedule();inCombat=true;drain()
             eq(prefs.lastNews,"0.34.1");assert(not a.UI.news:IsShown())
             inCombat=false;send("PLAYER_REGEN_ENABLED");drain()
-            assert(a.UI.news:IsShown());eq(prefs.lastNews,"0.42.0")
+            assert(a.UI.news:IsShown());eq(prefs.lastNews,"0.43.0")
         end)
     end)
 
@@ -11930,7 +12201,7 @@ do
             assert(not a.UI.news:IsShown() and prefs.lastNews==nil)
             a.UI.questCard:Hide();drain()
             assert(a.UI.news:IsShown())
-            eq(prefs.lastNews,"0.42.0")
+            eq(prefs.lastNews,"0.43.0")
             assert(not login().UI.news)
         end)
     end)
