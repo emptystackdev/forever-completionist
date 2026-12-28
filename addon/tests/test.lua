@@ -137,6 +137,7 @@ function methods:RegisterUnitEvent(event, unit)
     self.unitFilters[event] = unit
 end
 function methods:SetSize(w,h)
+    assert(type(w)=="number" and type(h)=="number", "SetSize requires numeric width and height")
     local changed=self.width~=w or self.height~=h
     self.width=w;self.height=h
     if changed and self.scripts.OnSizeChanged then self.scripts.OnSizeChanged(self,w,h) end
@@ -9360,11 +9361,24 @@ do
                 assert(p.note:GetUnboundedStringWidth()<=p.note.width)
                 check(p.grid,initial,5)
                 local last=0
-                for _,key in ipairs({"overview","world","dungeons","other","collections","professions","earned","reputations","raids"}) do
+                local map=bounds(album.zoneMap,frame)
+                for _,key in ipairs({"overview","world","dungeons","other","collections","professions","sets",
+                    "earned","reputations","raids","bosses","secrets"}) do
                     local r=bounds(album.tabs[key],frame)
-                    assert(last<r.y and r.y+r.h<bounds(album.zoneMap,frame).y)
+                    local title=album.tabs[key].name
+                    assert(title:GetUnboundedStringWidth()<=title:GetWidth(),title.text)
+                    assert(last+4<=r.y and r.y+r.h<map.y and r.h>=27)
                     last=r.y+r.h
                 end
+                local left,right=bounds(album.zoneLink,frame),bounds(album.guide,frame)
+                assert(left.y==right.y and left.y>map.y+map.h and left.x+left.w<right.x)
+                eq(left.x,map.x);eq(right.x+right.w,map.x+map.w)
+                local zoneName=frame.zone:GetText()
+                frame.zone:SetText("The Temple of Atal'Hakkar")
+                a.AchievementAlbum.Render(frame)
+                local zone=bounds(album.zone,frame)
+                assert(zone.y+zone.h<=map.y+map.h)
+                frame.zone:SetText(zoneName);a.AchievementAlbum.Render(frame)
                 p.grid.tiles[182].scripts.OnClick()
                 eq(p.profession,182);eq(p.list.missing.enabled,false)
                 assert(p.list.rows[1].entry.status=="inactive")
@@ -11988,7 +12002,11 @@ do
             eq(#loot.List("13521"),0)
             page.previous();eq(page.TitleText.text,"Ras Frostwhisper")
             assert(page.copyText:find(L("loot.collected"),1,true))
-            page.previous();eq(page.meta.text,L("loot.scope"))
+            page.previous()
+            local _,progress=loot.List()
+            eq(progress.done,1)
+            assert(progress.unknown>0 and page.meta.text:find(L("loot.partial",1,progress.total,progress.unknown),1,true))
+            assert(page.headerMeter:IsVisible() and math.abs(page.headerMeter.value-1/progress.total)<1e-8)
             assert(not page.actions[1]:IsVisible())
             book.SetActive({});eq(#loot.List(),0)
             assert(not loot.ForBoss("Scholomance","Ras Frostwhisper"))
@@ -12028,6 +12046,76 @@ do
         end)
     end)
 
+    test("Krastinov opens his five drops, shared loot counts once and the journal layout stays fixed",function()
+        local try,clear=methods.TryOn,methods.Undress
+        function methods:Undress() self.outfit={} end
+        function methods:TryOn(link) self.outfit[#self.outfit+1]=link end
+        for _,language in ipairs({"plPL","enUS"}) do
+            session(language,function(login,state)
+                state.faction="Alliance"
+                UnitClass=function() return "Paladin","PALADIN" end
+                local api,owned=C_TransmogCollection,{}
+                C_TransmogCollection={PlayerHasTransmog=function(id) return owned[id]==true end}
+                local a,send=login()
+                a.RecipeBook.PlayerSkills=function() return {} end
+                a.RecipeBook.SetActive({})
+                local ui,L=a.UI,a.Locale.Text
+                ui.OpenBossJournal("missing")
+                local frame=ui.chronicle
+                local album=frame.album
+                local page=album.panel.page
+                local function click(button)
+                    assert(button:IsVisible())
+                    button.scripts.OnClick(button)
+                end
+                local nav,search=bounds(page.navigation[1],page),bounds(page.cardSearch,page)
+                click(page.navigation[5])
+                eq(bounds(page.navigation[1],page).y,nav.y)
+                eq(bounds(page.cardSearch,page).y,search.y)
+                local rows,s=a.BossLoot.List()
+                eq(#rows,10);eq(s.total,10);eq(s.done,0);eq(s.unknown,0)
+                assert(page.headerMeter:IsVisible());eq(page.headerMeter.value,0)
+                assert(page.meta.text:find(L("loot.progress",L("boss.fraction",0,10,0)),1,true))
+                local doctor="Doctor Theolen Krastinov"
+                for _,index in ipairs({1,1,2}) do
+                    local title=index==1 and doctor or "Instructor Malicia"
+                    eq(page.actions[index].text,title)
+                    click(page.actions[index])
+                    eq(page.TitleText.text,title)
+                    assert(page.bossProfile:IsVisible() and page.bossProfile.preview:GetWidth()>0)
+                    assert(album.tabs.bosses:IsVisible() and not page.cardSearch:IsVisible())
+                    assert(not page.copyText:find(L("loot.targets",10),1,true))
+                    for i,id in ipairs({14624,14622,14620,14623,14621}) do
+                        eq(page.actions[i].rewardItem,id)
+                    end
+                    assert(not page.actions[6]:IsVisible())
+                    click(page.actions[1])
+                    eq(page.TitleText.text,"Deathbone Guardian")
+                    page.previous();eq(page.TitleText.text,title)
+                    page.previous();eq(page.actions[1].text,doctor)
+                    assert(not page.bossProfile:IsVisible() and page.headerMeter:IsVisible())
+                end
+                local field=page.cardSearch
+                field:SetText("noresult");field.scripts.OnTextChanged(field,true)
+                assert(not page.actions[1]:IsVisible())
+                owned[14624]=true
+                send("TRANSMOG_COLLECTION_UPDATED");drain()
+                eq(field:GetText(),"noresult");eq(page.headerMeter.value,.1)
+                rows,s=a.BossLoot.List("14624")
+                eq(#rows,0);eq(s.done,1);eq(s.total,10)
+                for _,boss in ipairs(a.BossLoot.List()) do
+                    for _,drop in ipairs(boss.missing) do owned[drop.item]=true end
+                end
+                ui.RefreshCollection("sets")
+                eq(page.headerMeter.value,1)
+                field:SetText("");field.scripts.OnTextChanged(field,true)
+                assert(page.copyText:find(L("loot.collected"),1,true))
+                C_TransmogCollection=api
+            end)
+        end
+        methods.TryOn,methods.Undress=try,clear
+    end)
+
     test("Loot search survives a kill, set drill-down, wardrobe updates, combat and a saved history reload",function()
         local try,clear=methods.TryOn,methods.Undress
         function methods:Undress() self.outfit={} end
@@ -12055,7 +12143,7 @@ do
                     local b=bounds(tab,page)
                     assert(b.w>=tab.caption:GetUnboundedStringWidth()+26 and b.x+b.w<=page:GetWidth())
                 end
-                assert(not page.headerMeter:IsShown() and page.cardSearch:IsVisible())
+                assert(page.headerMeter:IsVisible() and page.cardSearch:IsVisible())
                 eq(page.cardSearch.hint.text,L("loot.search"))
                 page.pageAfter.scripts.OnClick()
                 eq(page.pageNumber.text,"2 / 2")
@@ -12132,7 +12220,7 @@ do
                 eq(album.category,"bosses")
                 local page=album.panel.page
                 assert(page:IsVisible() and page.navigation[5].selected:IsVisible())
-                eq(page.meta.text,alt.Locale.Text("loot.scope"))
+                assert(page.meta.text:find(alt.Locale.Text("loot.scope"),1,true))
             end)
         end
     end)

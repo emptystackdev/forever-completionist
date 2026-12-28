@@ -475,45 +475,53 @@ function Album.Create(frame, text, button, collections)
         end
     end
     a.selectCategory = selectCategory
-    local tabTop, tabPitch = 36, 26
+    local tabTop, tabPitch, tabHeight = 36, 31, 27
     for i, spec in ipairs(tabs) do
         local key = spec[1]
-        local tab = button(menu, "", 7, -tabTop - (i - 1) * tabPitch, 200, function()
+        local tab = button(menu, "", 9, -tabTop - (i - 1) * tabPitch, 196, function()
             if key == "reputations" then return UI.OpenReputations(frame) end
             if key == "raids" then return UI.OpenRaids() end
             if key == "bosses" then return UI.OpenBossJournal() end
             if key == "secrets" then return UI.OpenSecrets() end
             selectCategory(key)
         end, "action")
-        tab:SetHeight(tabPitch - 1)
+        tab:SetHeight(tabHeight)
         Skin.CardAction(tab)
         tab.band = Skin.Band(tab, "Parchment-Horizontal", .48)
         tab.accent = Skin.Selected(tab)
         tab.accent:ClearAllPoints()
         tab.accent:SetPoint("LEFT", 0, 0)
-        tab.accent:SetSize(2, tabPitch - 3)
-        tab.icon = Skin.FramedIcon(tab, 5, 0, tabPitch - 1)
+        tab.accent:SetSize(2, tabHeight - 2)
+        tab.icon = Skin.FramedIcon(tab, 5, -2, 23)
         tab.icon:SetTexture(ICON .. spec[3])
         tab.icon:SetTexCoord(.07, .93, .07, .93)
-        tab.name = rowLabel(text, tab, "GameFontHighlightSmall", 35, 159, 13)
+        tab.name = rowLabel(text, tab, "GameFontHighlightSmall", 35, 155, 13)
         tab.name:SetText(L(spec[2]))
         a.tabs[key] = tab
     end
-    Skin.Divider(menu, 13, -348, 188)
+    Skin.Divider(menu, 9, -410, 196)
     a.zoneMap = CreateFrame("Frame", nil, menu)
-    a.zoneMap:SetPoint("TOPLEFT", 13, -355)
-    a.zoneMap:SetSize(188, 26)
-    a.zoneMap.tiles, a.zoneMap.tint = {}, {.80, .74, .60}
+    a.zoneMap:SetPoint("TOPLEFT", 9, -416)
+    a.zoneMap:SetSize(196, 48)
+    a.zoneMap.tiles, a.zoneMap.tint = {}, {.38, .33, .25}
     a.zoneMap.fallback = a.zoneMap:CreateTexture(nil, "BACKGROUND")
     a.zoneMap.fallback:SetAllPoints()
     a.zoneMap.fallback:SetTexture(ICON .. "INV_Misc_Map_01")
     a.zoneMap.fallback:SetTexCoord(.07, .93, .38, .62)
-    text(menu, "GameFontDisableSmall", 13, -388, 187, 12):SetText(L("zone.current"))
-    a.zone = text(menu, "GameFontNormal", 13, -406, 188, 16)
+    a.zoneMap.fallback:SetVertexColor(unpack(a.zoneMap.tint))
+    text(a.zoneMap, "GameFontDisableSmall", 8, -4, 180, 11):SetText(L("zone.current"))
+    a.zone = text(a.zoneMap, "GameFontNormal", 8, -19, 180, 15)
     a.zone:SetWordWrap(true)
-    a.zoneLink = button(menu, L("chronicle.quest_list"), 13, -445, 188,
+    a.zoneLink = button(menu, L("album.quests"), 9, -471, 95,
         function() if frame.zoneID then UI.OpenChronicleZone(frame, frame.zoneID) end end, "standard", 12)
-    a.guide = button(menu, "", 13, -480, 188, frame.openZoneGuide, "standard", 12)
+    a.guide = button(menu, "", 110, -471, 95, frame.openZoneGuide, "standard", 12)
+    for _, control in ipairs({a.zoneLink, a.guide}) do
+        control:SetScript("OnEnter", function(self)
+            local title = self == a.zoneLink and L("chronicle.quest_list") or frame.openGuide:GetText()
+            UI.ShowTooltip(self, title, {a.zone:GetText()})
+        end)
+        control:SetScript("OnLeave", UI.HideTooltip)
+    end
 
     a.heading = text(body, "GameFontNormal", 15, -12, 405, 20)
     a.back = button(body, L("panel.back"), 474, -12, 150, function()
@@ -569,9 +577,13 @@ function Album.Render(frame, reopening)
     local a = frame.album
     if not a or not frame:IsShown() or not a:IsShown() then return end
     a.zone:SetText(frame.zone:GetText())
+    a.zone:SetFont(Skin.FontPath(), 15, "")
+    if a.zone:GetUnboundedStringWidth() > a.zone:GetWidth() then
+        a.zone:SetFont(Skin.FontPath(), 12, "")
+    end
     a.zoneLink:SetEnabled(frame.zoneID ~= nil and UI.zoneReady)
     a.guide:SetEnabled(frame.zoneID ~= nil and UI.zoneReady)
-    a.guide:SetText(frame.openGuide:GetText())
+    a.guide:SetText(L(frame.zoneID and KH.Adapter.IsDungeon(frame.zoneID) and "guide.button" or "album.story"))
 
     for key, tab in pairs(a.tabs) do
         local selected = a.category == key

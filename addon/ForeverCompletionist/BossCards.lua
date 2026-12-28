@@ -18,6 +18,15 @@ local function progress(scope)
     return percent, L("boss.fraction", scope.done, scope.total, shown)
 end
 
+local function lootProgress(state)
+    -- Reserve the same meter while the player's class or skills are loading.
+    if state.pending.player or state.total == 0 then return 0, L("loot.scope") end
+    local percent, fraction = progress(state)
+    local label = state.unknown > 0 and L("loot.partial", state.done, state.total, state.unknown)
+        or L("loot.progress", fraction)
+    return percent, label .. "  ·  " .. L("loot.scope")
+end
+
 local function artwork(info)
     if info and info.item then
         local icon = C_Item and C_Item.GetItemIconByID or GetItemIcon
@@ -176,7 +185,7 @@ local function render(host, embedded, view, instance, boss, previous, index, off
         end
     end
     if loot then
-        subtitle = L("loot.scope")
+        percent, subtitle = lootProgress(coverage)
     elseif not boss then
         local scope = zone or data.progress[view] or data.progress.recent
         local fraction
@@ -290,7 +299,8 @@ local function render(host, embedded, view, instance, boss, previous, index, off
     if loot then
         card.refreshLoot = function()
             local rows, state = KH.BossLoot.List(query)
-            if #rows ~= #loot or state.eligible ~= coverage.eligible or pendingHint(state) ~= pendingHint(coverage) then
+            if #rows ~= #loot or state.done ~= coverage.done or state.total ~= coverage.total
+                or state.unknown ~= coverage.unknown or pendingHint(state) ~= pendingHint(coverage) then
                 return card.refreshBossJournal()
             end
             for i, row in ipairs(rows) do

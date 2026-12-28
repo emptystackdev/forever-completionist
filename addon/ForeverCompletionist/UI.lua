@@ -1797,16 +1797,15 @@ function UI.BossProfile(card, profile)
     local left = math.floor(w * .42)
     if not pane then
         pane = CreateFrame("Frame", nil, card.content)
-        card.bossProfile = pane
+        pane:Hide()
         pane:SetPoint("TOPLEFT", CARD_PAGE_MARGIN, -15)
         pane:SetWidth(w)
         pane.fill, pane.trim, pane.paper = Skin.CardPanel(pane)
         pane.fill:SetColorTexture(.14, .09, .04, .94)
-        local preview = createCollectionPreview(pane)
+        local preview = createCollectionPreview(pane, left - 10)
         pane.preview = preview
         preview:ClearAllPoints()
         preview:SetPoint("TOPLEFT", 10, -9)
-        preview:SetWidth(left - 10)
         preview.hint:SetFont(Skin.FontPath(), 10, "")
         preview.hint:SetText(L("boss.rotate"))
         preview.hint:SetWidth(left - 22)
@@ -1822,6 +1821,7 @@ function UI.BossProfile(card, profile)
         pane.body:SetSpacing(3)
         pane.body:SetWordWrap(true)
         pane.rule = Skin.Divider(pane, x, 0, width)
+        card.bossProfile = pane
     end
     pane:Show()
     pane.heading:SetText(profile.heading)

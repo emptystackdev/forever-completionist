@@ -75,7 +75,8 @@ local function reader(query)
             if term ~= "" then terms[#terms + 1] = term end
         end
     end
-    local state = {pending = {}}
+    local counted = {}
+    local state = {pending = {}, done = 0, total = 0, unknown = 0}
     local function read(boss)
         local row = {instance = boss.instance, info = boss.info, missing = {}, pending = {}}
         local function pending(source)
@@ -83,6 +84,14 @@ local function reader(query)
         end
         local function include(entry)
             row.eligible, state.eligible = true, true
+            -- One collection slot can have several sources. A search filters
+            -- the boss rows, never the character's collection progress.
+            if not counted[entry.item] then
+                counted[entry.item] = true
+                state.total = state.total + 1
+                if entry.status == "owned" then state.done = state.done + 1 end
+                if entry.status == "unknown" then state.unknown = state.unknown + 1 end
+            end
             if entry.status == "unknown" then
                 pending(entry.recipe and entry.recipe.profession or "sets")
             elseif entry.status == "missing" and matches(boss, entry, terms) then
