@@ -42,9 +42,9 @@ Liczy się każde oddanie, również powtórka. Przy nowych oddaniach XP i pieni
 
 **Przenoszenie historii na inny komputer.** WoW zapisuje archiwum osobno dla każdej postaci w `_forever_/WTF/Account/<konto>/<serwer>/<postać>/SavedVariables/ForeverCompletionist.lua`. Wpisy z Questie i własne oddania są przechowywane oddzielnie. Przy zamkniętej grze skopiuj folder `_forever_/WTF/Account`, aby zachować też dane konta i Questie. Jeśli na nowym komputerze są już zapisy, zrób ich kopię przed przeniesieniem. Podmiana pliku nie scala historii.
 
-Kliknij **Postacie** przy imieniu w małym panelu, by sprawdzić łączną kwotę i stan portfela każdej postaci. Kliknij wiersz, aby otworzyć tę postać w Kronice. Poza walką zadziałają też `/fc postacie`, `/fc alts` i `/fc characters`. Listę posortujesz według poziomu, postępu questów lub złota.
+Otwórz **Kronikę → Postacie**, by sprawdzić łączną kwotę i stan portfela każdej postaci. Kliknij imię, aby zobaczyć podsumowanie. Poza walką zadziałają też `/fc postacie`, `/fc alts` i `/fc characters`. Listę posortujesz według poziomu, postępu questów lub złota.
 
-W **Przeglądzie** sprawdzisz ostatnią strefę, wolne miejsca w torbach i daty odczytów. W **Materiałach** wpisz nazwę lub ID składnika, a następnie kliknij wynik, żeby porównać liczbę sztuk w torbach i bankach postaci. Zaloguj się na każdą postać, aby odświeżyć portfel i torby. Otwórz też jej bank. Kreska oznacza brak danych, zero potwierdza brak przedmiotu lub pieniędzy, a plus oznacza niepełną sumę materiałów. Dodatek pomija pocztę, aukcje i wspólne schowki.
+W **Przeglądzie** sprawdzisz ostatnią strefę, wolne miejsca w torbach i daty odczytów. Nagłówek **Materiałów** pokazuje, u ilu postaci sprawdzono torby i bank. Wpisz nazwę lub ID składnika, a następnie kliknij wynik, żeby porównać liczbę sztuk w torbach i bankach postaci. Zaloguj się na każdą postać, aby odświeżyć portfel i torby. Otwórz też jej bank. Kreska oznacza brak danych, zero potwierdza brak przedmiotu lub pieniędzy, a plus oznacza niepełną sumę materiałów. Dodatek pomija pocztę, aukcje i wspólne schowki.
 
 W zakładce **Postęp** sprawdzisz kolejny próg questów, dwie rozpoczęte strefy najbliższe 100%, ukończone strefy i dungeony oraz sześć kolekcji.
 
@@ -118,9 +118,9 @@ The additional profession catalog uses **SkillUp Forever 1.23.3** recipe and tra
 
 ## Install and open
 
-Choose **Characters** next to your name in the small window to see the total across checked wallets. Select a character to open their **Overview** in the Chronicle. Outside combat, you can also use `/fc alts`, `/fc characters` or `/fc postacie`. Sort by gold to find your richest character, check their last zone and free bag slots, or open **Progress** to compare quests and collections.
+Open **Chronicle → Characters** for the total across checked wallets and each character’s balance. Select a name to see their **Overview**. Outside combat, you can also use `/fc alts`, `/fc characters` or `/fc postacie`. Sort by gold to find your richest character, check their last zone and free bag slots, or open **Progress** to compare quests and collections.
 
-Under **Materials**, enter a material name or item ID and pick a result. Each row shows bags and personal bank separately, with the time of each check. Log in on each character to refresh money and bags. Open their bank to confirm its contents. A dash means unknown, zero is a confirmed balance and **+** marks a partial material total. Mail, auctions and shared storage are excluded.
+The **Materials** heading shows how many characters have both bags and bank checked. Enter a material name or item ID and pick a result. Each row shows bags and personal bank separately, with the time of each check. Log in on each character to refresh money and bags. Open their bank to confirm its contents. A dash means unknown, zero is a confirmed balance and **+** marks a partial material total. Mail, auctions and shared storage are excluded.
 
 **Getting there** adds directions for 105 quests, including 102 with map points. On **The Twin Bears** (#92066), mark the gate in Azshara first and the portal inside the tunnel second. On **Deviate Hides** (#1486), the card points to the upper cave for pickup and turn-in, and to the main entrance while hunting. Directions disappear after completion.
 

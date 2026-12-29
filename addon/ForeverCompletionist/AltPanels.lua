@@ -65,7 +65,7 @@ local function overview(panel, entries, chosen)
 end
 
 local function materials(panel, entries, chosen)
-    local items = Storage.Materials(entries, panel.cache, panel.query)
+    local items, complete = Storage.Materials(entries, panel.cache, panel.query)
     local focus = panel.focus
     local item
     if focus then
@@ -80,11 +80,12 @@ local function materials(panel, entries, chosen)
     panel.searchHint:SetShown(not item and panel.query == "")
     panel.title:SetWidth(item and 320 or 165)
     panel.title:SetText(item and item.name or L("characters.materials"))
-    panel.meta:SetText(item and ("#" .. focus .. "   ·   " .. L("characters.coverage", item.known, #entries))
-        or L("characters.results", #items))
+    local summary = item and ("#" .. focus) or L("characters.results", #items)
+    panel.meta:SetWidth(item and 370 or width)
+    panel.meta:SetText(summary .. "   ·   " .. L("characters.checked", complete, #entries))
     panel.total:SetText(item and L("characters.quantity", amount(item, #entries)) or "")
     panel.col1:SetText(L(item and "characters.tab" or "characters.item"))
-    panel.col2:SetText(L(item and "characters.bags" or "characters.checked"))
+    panel.col2:SetShown(item ~= nil)
     panel.col3:SetText(L(item and "characters.bank" or "characters.inStock"))
     local source = item and entries or items
     local pages = math.max(1, math.ceil(#source / perPage))
@@ -110,7 +111,6 @@ local function materials(panel, entries, chosen)
             row.bankDate:SetShown(item ~= nil)
             row.bags:SetShown(item ~= nil)
             row.bank:SetShown(item ~= nil)
-            row.checked:SetShown(not item)
             row.stock:SetShown(not item)
             if item then
                 local entry = value.data
@@ -127,7 +127,6 @@ local function materials(panel, entries, chosen)
                 row.id = value.id
                 showIcon(row.icon, value.id)
                 row.title:SetText(value.name)
-                row.checked:SetText(L("chronicle.fraction", value.known, #entries))
                 row.stock:SetText(amount(value, #entries))
             end
         end
@@ -238,8 +237,8 @@ function Panels.Create(p, text, button, edit, classIcon)
 
     m.page, m.query, m.cache, m.focusCache = 1, "", {}, {}
     m.title = text(m, gold, 16, -15, 320, 17)
-    m.meta = text(m, muted, 16, -42, 320, 12)
-    m.total = right(m, gold, 338, -44, 192, 14)
+    m.meta = text(m, muted, 16, -42, width, 12)
+    m.total = right(m, gold, 394, -42, 136, 14)
     local function search(query)
         m.query, m.page = query, 1
         render()
@@ -257,6 +256,7 @@ function Panels.Create(p, text, button, edit, classIcon)
     m.back = button(m, L("panel.back"), 410, -9, 120, function() m.focus = nil; render() end)
     m.col1 = text(m, muted, 24, -71, 194, 12)
     m.col2 = right(m, muted, 223, -71, 143, 12)
+    m.col2:SetText(L("characters.bags"))
     m.col3 = right(m, muted, 373, -71, 132, 12)
     m.empty = text(m, muted, 16, -124, width, 13)
     m.rows = {}
@@ -270,9 +270,8 @@ function Panels.Create(p, text, button, edit, classIcon)
         Skin.CardAction(row)
         row.selected = Skin.Band(row, "Parchment-Horizontal", .64, nil, .36)
         row.icon = Skin.FramedIcon(row, 4, -3, 37)
-        row.title = text(row, light, 50, -14, 218, 13)
-        row.checked = right(row, muted, 274, -14, 76, 13)
-        row.stock = right(row, gold, 361, -13, 128, 14)
+        row.title = text(row, light, 50, -14, 341, 13)
+        row.stock = right(row, gold, 399, -13, 90, 14)
         row.chevron = text(row, gold, 496, -10, 16, 17)
         row.chevron:SetText("›")
         row.name = text(row, light, 50, -5, 158, 13)

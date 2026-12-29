@@ -13032,7 +13032,7 @@ do
         end
     end)
 
-    test("Compact roster and Chronicle preserve navigation and GUID across pages, languages and sort modes",function()
+    test("Characters stay in the Chronicle and preserve navigation, selection and sorting in both languages",function()
         for _,language in ipairs({"plPL","enUS"}) do
             altSession(language,function(login,s,prefs,d)
                 local a=login()
@@ -13041,39 +13041,65 @@ do
                 end
                 local u=a.UI
                 u.frame:Show();drain()
+                assert(not u.altsButton and not u.quickAlts)
+                assert(u.chronicleButton:IsVisible() and u.viewTabs[1]:IsVisible())
+                eq(#u.viewTabs,5)
+                local name=bounds(u.character,u.frame)
+                assert(name.w>250 and name.y+name.h<bounds(u.currentZone,u.frame).y)
                 u.globalSearch:SetText("Test");u.globalSearch.scripts.OnTextChanged(u.globalSearch,true)
                 drain()
-                local zone=a.settings.zoneID
-                local query=u.globalQuery
-                local page=u.globalSearchPage
-                d.click(u.altsButton)
-                local q=u.quickAlts
-                assert(q:IsVisible() and not u.viewTabs[1]:IsVisible() and u.chronicleButton:IsVisible())
-                eq(q.rows[1].id,"Player-15-13")
-                local name,button,zoneButton=bounds(u.character,u.frame),bounds(u.altsButton,u.frame),bounds(u.currentZone,u.frame)
-                assert(name.x+name.w<button.x and button.y+button.h<zoneButton.y)
-                local bottom=bounds(q.rows[10],u.frame)
-                assert(bottom.y+bottom.h<u.frame.height)
-                d.click(q.next);eq(q.page,2)
-                local selected=q.rows[2].id
-                inCombat=true;d.click(q.rows[2]);inCombat=false
-                assert(q:IsVisible() and not u.ChronicleVisible())
-                d.click(q.rows[2]);drain()
+                local zone,query,page,height=a.settings.zoneID,u.globalQuery,u.globalSearchPage,u.frame.height
+                d.click(u.chronicleButton);drain()
+                d.click(u.chronicle.viewTabs.characters);drain()
                 local p=u.chronicle.roster
+                assert(p.overview:IsVisible())
+                d.click(p.gold);eq(p.selected,s.guid)
+                assert(p.prev.enabled)
+                d.click(p.prev);eq(p.rows[1].id,"Player-15-13")
+                d.click(p.next);d.click(p.rows[2])
+                local selected=p.rows[2].id
                 eq(p.selected,selected);eq(p.view,"overview")
-                d.click(p.gold);assert(p.prev.enabled);eq(p.selected,selected)
                 d.click(p.switch.materials);eq(p.selected,selected)
                 d.click(p.switch.progress);eq(p.selected,selected)
                 assert(p.prev.enabled and p.details:IsVisible())
                 u.chronicle:Hide()
-                assert(not q:IsShown() and u.viewTabs[1]:IsVisible())
-                eq(a.settings.zoneID,zone);eq(u.globalQuery,query);eq(u.globalSearchPage,page)
-                d.click(u.altsButton);d.click(u.altsButton)
-                assert(u.viewTabs[1]:IsVisible());eq(u.globalQuery,query)
+                assert(u.viewTabs[1]:IsVisible())
+                eq(u.frame.height,height);eq(a.settings.zoneID,zone);eq(u.globalQuery,query);eq(u.globalSearchPage,page)
                 u.frame:Hide()
             end)
         end
     end)
+
+    test("Material coverage is one roster summary even with no matches and updates when a bank is checked",function()
+        for _,language in ipairs({"plPL","enUS"}) do
+            altSession(language,function(login,s,prefs,d)
+                d.stack(0,1,7);d.stack(0,2,12,2320)
+                local a,send=login()
+                send("BANKFRAME_OPENED");drain();send("BANKFRAME_CLOSED");drain()
+                s.guid="Player-13-456";s.realm="Realm B"
+                a,send=login()
+                for i=1,9 do prefs.characters["Player-14-"..i]={name="Alt"..i} end
+                a.Characters.Open()
+                local p=a.UI.chronicle.roster
+                d.click(p.switch.materials)
+                local m=p.materials
+                local check=a.Locale.Text("characters.checked",1,11)
+                assert(m.meta.text:find(check,1,true) and not m.col2:IsVisible())
+                assert(not m.rows[1].checked and not m.rows[2].checked)
+                eq(m.rows[1].stock.text,"24+");eq(m.rows[2].stock.text,"14+")
+                d.search(m,"not a match")
+                assert(m.empty:IsVisible() and m.meta.text:find(check,1,true))
+                d.search(m,"2318");d.click(m.rows[1])
+                assert(m.col2:IsVisible() and m.rows[1].bags:IsVisible() and m.rows[1].bank:IsVisible())
+                send("BANKFRAME_OPENED");drain()
+                d.click(m.back);a.Characters.Render(p)
+                assert(not m.col2:IsVisible() and m.meta.text:find(a.Locale.Text("characters.checked",2,11),1,true))
+                eq(m.rows[1].stock.text,"14+")
+                a.UI.chronicle:Hide()
+            end)
+        end
+    end)
+
     test("Empty purchased bank slots, incomplete tab lists and delayed bank events stay conservative",function()
         altSession("enUS",function(login,s,prefs,d)
             local inv=GetInventoryItemID
@@ -13163,13 +13189,15 @@ do
                 local m=p.materials
                 d.click(p.switch.materials)
                 before(m.title,m.search,m)
-                before(m.rows[1].title,m.rows[1].checked,m.rows[1])
+                before(m.rows[1].title,m.rows[1].stock,m.rows[1])
+                assert(m.rows[1].title:GetWidth()>=340)
                 local last=bounds(m.rows[8],a.UI.chronicle)
                 assert(last.y+last.h<bounds(m.next,a.UI.chronicle).y)
                 d.click(m.rows[1])
                 before(m.rows[1].name,m.rows[1].bags,m.rows[1])
                 before(m.rows[1].bagDate,m.rows[1].bankDate,m.rows[1])
                 before(m.title,m.back,m)
+                before(m.meta,m.total,m)
                 a.UI.chronicle:Hide()
             end)
         end

@@ -271,17 +271,20 @@ end
 function Storage.Materials(rows, cache, query)
     local lower = strlower or string.lower
     query = lower((query or ""):match("^%s*(.-)%s*$"))
-    if cache.revision == revision and cache.query == query then return cache.results end
-    local result, ids = {}, {}
+    if cache.revision == revision and cache.query == query then return cache.results, cache.complete end
+    local result, ids, complete = {}, {}, 0
     for _, row in ipairs(rows) do
+        local locations = 0
         for _, key in ipairs({"bags", "bank"}) do
             local data = Storage.Snapshot(row.data, key)
             if data then
+                locations = locations + 1
                 for id, n in pairs(data.items) do
                     if count(id) and count(n) and n > 0 then ids[id] = true end
                 end
             end
         end
+        if locations == 2 then complete = complete + 1 end
     end
     local numeric = tonumber(query:match("^%d+$") or "")
     if count(numeric) and numeric > 0 and numeric < 10000000 and eligible(numeric) then ids[numeric] = true end
@@ -304,6 +307,6 @@ function Storage.Materials(rows, cache, query)
         if a.name ~= b.name then return a.name < b.name end
         return a.id < b.id
     end)
-    cache.query, cache.revision, cache.results = query, revision, result
-    return result
+    cache.query, cache.revision, cache.results, cache.complete = query, revision, result, complete
+    return result, complete
 end

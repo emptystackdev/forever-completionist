@@ -359,104 +359,7 @@ function Characters.Create(frame, text, button, edit)
     return p
 end
 
-local function drawQuick()
-    local q = UI.quickAlts
-    if not q or not q:IsVisible() then return end
-    local rows = list(false, true)
-    local total, known = Storage.Total(rows)
-    q.amount:SetText(Panels.Money(total))
-    q.coverage:SetText(L("characters.coverage", known, #rows))
-    local pages = math.max(1, math.ceil(#rows / PAGE_SIZE))
-    q.page = math.min(q.page, pages)
-    local offset = (q.page - 1) * PAGE_SIZE
-    for i, row in ipairs(q.rows) do
-        local alt = rows[i + offset]
-        row.id = alt and alt.id
-        row:SetShown(alt ~= nil)
-        if alt then
-            local data = alt.data
-            classIcon(row.icon, data)
-            row.name:SetText(data.name)
-            row.meta:SetText((data.level and L("chronicle.level", data.level) or "—") .. "  ·  " .. (data.realm or "—"))
-            row.amount:SetText(Panels.Money(Storage.Balance(data)))
-            row.highlight:SetShown(data == current)
-        end
-    end
-    q.prev:SetEnabled(q.page > 1)
-    q.next:SetEnabled(q.page < pages)
-    q.pages:SetText(L("books.page", q.page, pages))
-    q.pager:SetShown(pages > 1)
-    q:SetHeight(88 + math.max(2, math.min(PAGE_SIZE, #rows - offset)) * 44 + (pages > 1 and 36 or 0))
-    UI.frame:SetHeight(q:GetHeight() + 156)
-end
-
-function Characters.CloseQuick()
-    local q = UI.quickAlts
-    if not q or not q:IsShown() then return end
-    q:Hide()
-    q.body:Show()
-    UI.Layout()
-end
-
-function Characters.CreateQuick(f, body, label, button)
-    local q = CreateFrame("Frame", nil, f)
-    UI.quickAlts = q
-    q.body, q.rows, q.page = body, {}, 1
-    q:SetPoint("TOPLEFT", 36, -136)
-    q:SetSize(388, 176)
-    q:Hide()
-    local function caption(parent, font, x, y, w, size)
-        local t = label(parent, font, x, y, w)
-        t:SetFont(Skin.FontPath(), size, "")
-        t:SetWordWrap(false)
-        return t
-    end
-    UI.altsButton = button(f, L("characters.tab") .. "  ›", 249, -38, 100, function()
-        if q:IsShown() then Characters.CloseQuick(); return end
-        UI.globalSearch:ClearFocus()
-        UI.collectionMenu:Hide()
-        UI.HideTooltip()
-        body:Hide()
-        q:Show()
-        drawQuick()
-    end, "standard", 12)
-    UI.altsButton:SetHeight(21)
-    local header = CreateFrame("Frame", nil, q)
-    header:SetSize(388, 74)
-    header:SetPoint("TOPLEFT")
-    Skin.Page(header)
-    Skin.Band(header, "Parchment-Horizontal", .32)
-    caption(header, "GameFontNormal", 11, -9, 250, 13):SetText(L("characters.total"))
-    q.amount = caption(header, "GameFontHighlight", 11, -34, 220, 19)
-    q.coverage = caption(header, "GameFontDisableSmall", 232, -41, 143, 12)
-    q.coverage:SetJustifyH("RIGHT")
-    button(header, L("panel.back"), 280, -6, 96, Characters.CloseQuick)
-    for i = 1, PAGE_SIZE do
-        local row = button(q, "", 0, -82 - (i - 1) * 44, 388, function(self)
-            if self.id then Characters.Open(self.id, "overview") end
-        end, "action")
-        q.rows[i] = row
-        row:SetHeight(42)
-        Skin.CardAction(row)
-        row.highlight = Skin.Band(row, "Parchment-Horizontal", .64, nil, .36)
-        row.icon = Skin.FramedIcon(row, 4, -2, 38)
-        row.name = caption(row, "GameFontHighlightSmall", 50, -5, 177, 14)
-        row.meta = caption(row, "GameFontDisableSmall", 50, -24, 177, 11)
-        row.amount = caption(row, "GameFontNormal", 230, -13, 130, 13)
-        row.amount:SetJustifyH("RIGHT")
-        caption(row, "GameFontNormal", 370, -10, 15, 17):SetText("›")
-    end
-    q.pager = CreateFrame("Frame", nil, q)
-    q.pager:SetPoint("BOTTOMLEFT")
-    q.pager:SetSize(388, 30)
-    q.prev = button(q.pager, "‹", 0, 0, 44, function() q.page = q.page - 1; drawQuick() end, "standard", 17)
-    q.next = button(q.pager, "›", 344, 0, 44, function() q.page = q.page + 1; drawQuick() end, "standard", 17)
-    q.pages = caption(q.pager, "GameFontDisableSmall", 48, -7, 292, 12)
-    q.pages:SetJustifyH("CENTER")
-end
-
 function Characters.RefreshStorage()
-    drawQuick()
     if UI.chronicle then Characters.Render(UI.chronicle.roster) end
 end
 
@@ -465,7 +368,6 @@ function Characters.Open(id, view)
         print(KH.displayName .. " · " .. L("characters.combat"))
         return
     end
-    Characters.CloseQuick()
     KH.settings.chronicleView = "characters"
     if UI.ChronicleVisible() then KH.Chronicle.ShowDashboard(UI.chronicle)
     else UI.OpenChronicle() end

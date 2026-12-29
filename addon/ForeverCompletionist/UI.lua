@@ -280,7 +280,6 @@ function UI.OverviewList()
 end
 
 function UI.ShowView(view)
-    KH.Characters.CloseQuick()
     UI.collectionMenu:Hide()
     if UI.settingsPanel then UI.settingsPanel:Hide() end
     UI.globalQuery = nil
@@ -929,7 +928,7 @@ function UI.Create()
     f.TitleText:SetFont(Skin.FontPath(), 19, "")
     f.TitleText:SetHeight(0)
     f.TitleText:SetText(KH.displayName)
-    UI.character = label(f, "GameFontDisableSmall", titleLeft, -41, 154)
+    UI.character = label(f, "GameFontDisableSmall", titleLeft, -41, WIDTH - titleLeft - 49)
     UI.character:SetWordWrap(false); UI.character:SetHeight(14)
     UI.character:SetText(playerName())
     f:SetScale(KH.settings.scale)
@@ -940,7 +939,7 @@ function UI.Create()
 
     -- Only the title bar drags. Rows remain usable while the panel is pinned.
     local drag = CreateFrame("Frame", nil, f)
-    drag:SetPoint("TOPLEFT", 10, -8); drag:SetPoint("TOPRIGHT", -147, -8); drag:SetHeight(29)
+    drag:SetPoint("TOPLEFT", 10, -8); drag:SetPoint("TOPRIGHT", -147, -8); drag:SetHeight(-HEADER_ACTION_Y - 8)
     drag:EnableMouse(true); drag:RegisterForDrag("LeftButton")
     drag:SetScript("OnDragStart", function() if not KH.settings.locked then f:StartMoving() end end)
     drag:SetScript("OnDragStop", function()
@@ -948,7 +947,6 @@ function UI.Create()
         savePosition(f)
     end)
     local function searchQuests(query)
-        KH.Characters.CloseQuick()
         query = query:match("^%s*(.-)%s*$")
         UI.globalQuery, UI.globalSearchPage = query ~= "" and query or nil, 1
         UI.globalSearchHint:SetShown(query == "")
@@ -1020,7 +1018,6 @@ function UI.Create()
     UI.settingsButton:SetScript("OnEnter", function(self) UI.ShowTooltip(self, L("settings.title"), {}) end)
     UI.settingsButton:SetScript("OnLeave", UI.HideTooltip)
     f:SetScript("OnHide", function()
-        KH.Characters.CloseQuick()
         if UI.collectionMenu then UI.collectionMenu:Hide() end
         if UI.settingsPanel then UI.settingsPanel:Hide() end
         if UI.completionMode then UI.completionMode:Hide() end
@@ -1133,7 +1130,6 @@ function UI.Create()
     UI.foot:SetWordWrap(false); UI.foot:SetHeight(14)
     UI.foot:SetText(L("progress.sources"))
     UI.scaleGrip = createScaleGrip(f)
-    KH.Characters.CreateQuick(f, body, label, button)
     UI.filter, UI.page = "remaining", 1
     UI.Layout()
     UI.Render()
@@ -1157,8 +1153,7 @@ function UI.Layout()
         UI.collectionMenu:Hide()
     end
     UI.collectionNav:SetShown(browsingCollection)
-    UI.frame:SetHeight(UI.quickAlts and UI.quickAlts:IsShown() and UI.quickAlts:GetHeight() + 156
-        or (KH.settings.expanded or UI.globalQuery) and FULL_HEIGHT or COMPACT_HEIGHT)
+    UI.frame:SetHeight((KH.settings.expanded or UI.globalQuery) and FULL_HEIGHT or COMPACT_HEIGHT)
     UI.zonePanel:SetShown(zone); UI.overallPanel:SetShown(overall); UI.questPanel:SetShown(quests)
     UI.bookPanel:SetShown(books)
     local instances = view == "dungeons" or view == "raids"
@@ -1249,7 +1244,6 @@ function UI.ShowDialog(frame)
 end
 
 function UI.OpenChronicle()
-    KH.Characters.CloseQuick()
     if UI.ChronicleVisible() then return end
     UI.collectionMenu:Hide()
     if not UI.chronicle then UI.chronicle = KH.Chronicle.Create(label, button, rowIcon, edit) end

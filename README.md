@@ -120,9 +120,9 @@ Each character’s archive is stored locally in WoW’s SavedVariables. Before m
 
 ## Character progress
 
-Choose **Characters** next to your name in the small window to see the total across checked wallets. Select a character to open their **Overview** in the Chronicle. Outside combat, you can also use `/fc alts`, `/fc characters` or `/fc postacie`. Sort by gold to find your richest character, check their last zone and free bag slots, or open **Progress** to compare quests and collections.
+Open **Chronicle → Characters** for the total across checked wallets and each character’s balance. Select a name to see their **Overview**. Outside combat, you can also use `/fc alts`, `/fc characters` or `/fc postacie`. Sort by gold to find your richest character, check their last zone and free bag slots, or open **Progress** to compare quests and collections.
 
-Under **Materials**, enter a material name or item ID and pick a result. Each row shows bags and personal bank separately, with the time of each check. Log in on each character to refresh money and bags. Open their bank to confirm its contents. A dash means unknown, zero is a confirmed balance and **+** marks a partial material total. Mail, auctions and shared storage are excluded.
+The **Materials** heading shows how many characters have both bags and bank checked. Enter a material name or item ID and pick a result. Each row shows bags and personal bank separately, with the time of each check. Log in on each character to refresh money and bags. Open their bank to confirm its contents. A dash means unknown, zero is a confirmed balance and **+** marks a partial material total. Mail, auctions and shared storage are excluded.
 
 ![The Characters tab shows ten characters and a level 57 shaman with one quest left in both Durotar and Desolace](docs/images/characters.png)
 
