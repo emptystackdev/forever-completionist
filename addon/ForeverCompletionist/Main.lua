@@ -402,6 +402,7 @@ local function refreshRecipes()
 end
 
 eventFrame:SetScript("OnEvent", function(_, event, ...)
+    if started then KH.AltStorage.Event(event, ...) end
     if event == "UPDATE_FACTION" or event == "QUEST_TURNED_IN" or event == "QUEST_ACCEPTED"
         or event == "QUEST_REMOVED" or event == "PLAYER_ENTERING_WORLD" then reputationsDirty = true end
     if event == "PLAYER_LOGIN" then init()
@@ -544,7 +545,8 @@ eventFrame:RegisterEvent("PET_JOURNAL_LIST_UPDATE")
 eventFrame:RegisterEvent("NEW_PET_ADDED")
 eventFrame:RegisterEvent("NEW_MOUNT_ADDED")
 eventFrame:RegisterEvent("TOYS_UPDATED")
-for _, event in ipairs({"TAXIMAP_OPENED", "PARTY_KILL", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED",
+for _, event in ipairs({"BAG_UPDATE", "PLAYER_MONEY", "PLAYER_LEAVING_WORLD", "PLAYERBANKBAGSLOTS_CHANGED", "BANK_TABS_CHANGED",
+    "TAXIMAP_OPENED", "PARTY_KILL", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED",
     "QUEST_DATA_LOAD_RESULT", "ITEM_DATA_LOAD_RESULT", "TRANSMOG_COLLECTION_UPDATED",
     "TRANSMOG_COLLECTION_SOURCE_ADDED", "TRANSMOG_COLLECTION_SOURCE_REMOVED"}) do
     pcall(eventFrame.RegisterEvent, eventFrame, event)

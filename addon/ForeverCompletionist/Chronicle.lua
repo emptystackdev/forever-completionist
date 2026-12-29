@@ -473,7 +473,7 @@ function Chronicle.Create(label, button, rowIcon, edit)
         frame.collectionPlaceholder = Skin.CollectionPlaceholder(shelf, frame.collections[collections[#collections].view], gap)
     end
     frame.album = album.Create(frame, text, button, collections)
-    frame.createRoster = function() return KH.Characters.Create(frame, text, button) end
+    frame.createRoster = function() return KH.Characters.Create(frame, text, button, edit) end
     frame.createStatistics = function() return KH.StatisticsPanel.Create(frame, text, button) end
     frame.createAchievements = function() return KH.AchievementPanel.Create(frame, text, button) end
     frame.createStories = function() return KH.StoryJournal.Create(frame, text, button, rowIcon, edit) end

@@ -24,7 +24,7 @@ Open **Achievements → Dungeons & raids → Last Rites**. Balnazzar and Darkmas
 
 ![Last Rites at 2 of 3 with Baron Rivendare missing, Balnazzar and Darkmaster Gandling defeated, and the achievement categories still visible](docs/images/last-rites.png)
 
-**10 new medals in 0.42.0** add **200 points** to the catalog. Count different bosses, defeat every listed boss in a dungeon across multiple runs, win your first raid encounter or follow a clue to a secret. Your existing medals and points carry over. Previous confirmed victories and discoveries count silently at login.
+Earn medals for defeating different bosses, clearing a dungeon across multiple runs, winning your first raid encounter and following clues to a secret. Earlier confirmed victories and discoveries count automatically.
 
 ## Which quest am I missing?
 
@@ -120,13 +120,27 @@ Each character’s archive is stored locally in WoW’s SavedVariables. Before m
 
 ## Character progress
 
-Open **Chronicle → Characters** or type `/fc alts` outside combat. Sort by level or quest completion. Your current character stays at the top. Pick an alt to see their last zone, next quest milestone and how many zones and dungeons they’ve completed.
+Open **Chronicle → Characters** or use `/fc alts`, `/fc characters` or `/fc postacie` outside combat. Sort by **Gold** to see your richest character. **Overview** shows the total across checked wallets, the selected character’s balance, last zone, free bag slots and most plentiful materials.
 
-![The Characters tab shows ten characters and a level 57 shaman with one quest left in both Durotar and Desolace](docs/images/characters.png)
+![Gold across nine checked wallets and Ari’s latest bag and bank counts](docs/images/alt-overview.png)
 
-In this preview, Ireneusz has one quest left in **Durotar** and one in **Desolace**. The collection counters track exploration, rare kills, books, cooking recipes, dungeon keys and flight points for the selected character. Log in to each character to update their counters. The preview uses sample progress and names for the alts.
+### Which alt has the Runecloth?
 
-Log in to each character once after updating and wait for the quest counter to load. The addon keeps the last confirmed totals locally. Each card shows when the quest totals were last checked. Browsing an alt leaves the current character’s quests and waypoints untouched.
+In **Materials**, search for **Runecloth** or **14047**. Select the result to see quantities and check times for each character’s bags and personal bank. In this example, Mara has 8 in her bags and 35 in the bank. The header shows **105+** across all characters. Only seven of ten have both bags and bank checked, so there may be more.
+
+![Runecloth across the roster, with the number of characters checked shown once above the table](docs/images/alt-materials.png)
+
+Log in on each character to refresh their wallet and bags. Open their bank to confirm its contents. A dash means unknown, zero is a confirmed balance and **+** marks a partial material total. Mail, auctions and shared storage are excluded. Gold and materials have no effect on achievements or quest completion.
+
+### Compare quests and collections
+
+Choose **Progress** to compare quests, exploration, rare kills, books, cooking recipes, keys and flight paths. Ari has one quest left in **Durotar** and one in **Desolace**.
+
+![Progress for ten characters, with Ari’s two closest zones and six collection counters](docs/images/characters.png)
+
+Log in on each character and wait for the quest counter to load. The addon stores the latest confirmed totals locally. Viewing another character leaves your active quests and waypoints untouched.
+
+_Character previews use sample names, balances and progress. Some icons are illustrative._
 
 ## Raid preparation
 
@@ -191,7 +205,7 @@ Open **What’s left?** with **`/fc here`**. In the example below, the player ha
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.43.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.44.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Use `/fc language` to choose **English** or **Polski** for all characters. If an earlier version switched to Polish unexpectedly, select **English** once to restore it.
 

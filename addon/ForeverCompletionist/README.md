@@ -2,7 +2,7 @@
 
 Brakuje Ci jednego questa do 100% strefy? Otwórz Kronikę, znajdź brakujące zadanie i sprawdź, gdzie je zacząć. Porównuj postępy swoich postaci, uzupełniaj kolekcje i zdobywaj osiągnięcia.
 
-Wersja 0.43.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja 0.44.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
 
 **Jak dotrzeć** podpowiada drogę w 105 zadaniach. W 102 z nich możesz zaznaczyć nowe punkty na mapie. W **The Twin Bears** (#92066) wybierz najpierw bramę w Azsharze, potem portal w tunelu. W **Deviate Hides** (#1486) karta wskaże górną grotę przy odbiorze i oddaniu zadania, a główne wejście podczas polowania. Po oddaniu zadania wskazówki znikną.
 
@@ -42,7 +42,11 @@ Liczy się każde oddanie, również powtórka. Przy nowych oddaniach XP i pieni
 
 **Przenoszenie historii na inny komputer.** WoW zapisuje archiwum osobno dla każdej postaci w `_forever_/WTF/Account/<konto>/<serwer>/<postać>/SavedVariables/ForeverCompletionist.lua`. Wpisy z Questie i własne oddania są przechowywane oddzielnie. Przy zamkniętej grze skopiuj folder `_forever_/WTF/Account`, aby zachować też dane konta i Questie. Jeśli na nowym komputerze są już zapisy, zrób ich kopię przed przeniesieniem. Podmiana pliku nie scala historii.
 
-Otwórz **Kronika → Postacie** lub wpisz `/fc postacie` albo `/fc alts` poza walką. Wybierz postać, żeby sprawdzić kolejny próg questów, dwie rozpoczęte strefy najbliższe 100%, ukończone strefy i dungeony oraz pięć kolekcji. Listę posortujesz według poziomu lub postępu questów.
+Otwórz **Kronikę → Postacie**, by sprawdzić łączną kwotę i stan portfela każdej postaci. Kliknij imię, aby zobaczyć podsumowanie. Poza walką zadziałają też `/fc postacie`, `/fc alts` i `/fc characters`. Listę posortujesz według poziomu, postępu questów lub złota.
+
+W **Przeglądzie** sprawdzisz ostatnią strefę, wolne miejsca w torbach i daty odczytów. Nagłówek **Materiałów** pokazuje, u ilu postaci sprawdzono torby i bank. Wpisz nazwę lub ID składnika, a następnie kliknij wynik, żeby porównać liczbę sztuk w torbach i bankach postaci. Zaloguj się na każdą postać, aby odświeżyć portfel i torby. Otwórz też jej bank. Kreska oznacza brak danych, zero potwierdza brak przedmiotu lub pieniędzy, a plus oznacza niepełną sumę materiałów. Dodatek pomija pocztę, aukcje i wspólne schowki.
+
+W zakładce **Postęp** sprawdzisz kolejny próg questów, dwie rozpoczęte strefy najbliższe 100%, ukończone strefy i dungeony oraz sześć kolekcji.
 
 Po aktualizacji zaloguj się raz na każdą postać i poczekaj na załadowanie licznika questów. Addon zapisuje wyniki lokalnie. Podgląd pokazuje datę ostatniego odczytu questów i nie zmienia punktów na mapie aktualnej postaci.
 
@@ -113,6 +117,10 @@ Open a Cooking recipe to see the cooked item’s icon and use effect above the i
 The additional profession catalog uses **SkillUp Forever 1.23.3** recipe and trainer data under GPL-3.0-or-later. Regenerate it with `python addon/build_professions.py <SkillUpForever-directory>`. The generated cooking catalog draws on the recipe and trainer data in **SkillUp Forever 1.21.1** by cjber and contributors, including CMaNGOS data. The catalog can be regenerated with `python addon/build_cookbook.py <SkillUpForever-directory>`. Its license is included in `Licenses/Cooking-GPL.txt`. Source locations are queried in the installed Questie at runtime. [SkillUp Forever source](https://github.com/cjber/skillup-forever)
 
 ## Install and open
+
+Open **Chronicle → Characters** for the total across checked wallets and each character’s balance. Select a name to see their **Overview**. Outside combat, you can also use `/fc alts`, `/fc characters` or `/fc postacie`. Sort by gold to find your richest character, check their last zone and free bag slots, or open **Progress** to compare quests and collections.
+
+The **Materials** heading shows how many characters have both bags and bank checked. Enter a material name or item ID and pick a result. Each row shows bags and personal bank separately, with the time of each check. Log in on each character to refresh money and bags. Open their bank to confirm its contents. A dash means unknown, zero is a confirmed balance and **+** marks a partial material total. Mail, auctions and shared storage are excluded.
 
 **Getting there** adds directions for 105 quests, including 102 with map points. On **The Twin Bears** (#92066), mark the gate in Azshara first and the portal inside the tunnel second. On **Deviate Hides** (#1486), the card points to the upper cave for pickup and turn-in, and to the main entrance while hunting. Directions disappear after completion.
 

@@ -1,5 +1,6 @@
 local _, KH = ...
 local L, UI, Skin = KH.Locale.Text, KH.UI, KH.Skin
+local Storage, Panels = KH.AltStorage, KH.AltPanels
 local Characters = {}
 KH.Characters = Characters
 
@@ -39,6 +40,7 @@ function Characters.Identify()
     if type(entry.collections) ~= "table" then entry.collections = {} end
     local firstRead = current ~= entry
     current = entry
+    if firstRead then Storage.Bind(entry, guid) end
     return firstRead
 end
 
@@ -89,18 +91,24 @@ local function percent(q)
     if valid(q) then return q.done * 100 / q.total end
 end
 
-local function list(byProgress)
-    local rows = {}
+local function list(byProgress, byGold)
+    local rows, names = {}, {}
     local saved = KronikaAzerothPreferences.characters
     if type(saved) == "table" then
         for id, entry in pairs(saved) do
             if type(id) == "string" and type(entry) == "table" and type(entry.name) == "string" then
+                names[entry.name] = (names[entry.name] or 0) + 1
                 rows[#rows + 1] = {id = id, data = entry}
             end
         end
     end
+    for _, row in ipairs(rows) do row.duplicate = names[row.data.name] > 1 end
     table.sort(rows, function(a, b)
         local x, y = a.data, b.data
+        if byGold then
+            local xm, ym = Storage.Balance(x) or -1, Storage.Balance(y) or -1
+            if xm ~= ym then return xm > ym end
+        end
         if x == current or y == current then return x == current and y ~= current end
         if byProgress then
             local xp, yp = percent(x.quests) or -1, percent(y.quests) or -1
@@ -180,7 +188,7 @@ end
 
 function Characters.Render(p)
     if not p or not p:IsVisible() then return end
-    local entries = list(p.byProgress)
+    local entries = list(p.byProgress, p.byGold)
     local index = 1
     for i, v in ipairs(entries) do
         if v.id == p.selected then index = i; break end
@@ -192,10 +200,11 @@ function Characters.Render(p)
     local page = math.ceil(index / PAGE_SIZE)
     local pages = math.max(1, math.ceil(#entries / PAGE_SIZE))
     p.heading:SetText(L("characters.count", #entries))
-    p.level:SetEnabled(p.byProgress == true)
-    p.progress:SetEnabled(not p.byProgress)
-    p.level.selected:SetShown(not p.byProgress)
-    p.progress.selected:SetShown(p.byProgress == true)
+    local sort = p.byGold and p.gold or p.byProgress and p.progress or p.level
+    for _, b in ipairs({p.level, p.progress, p.gold}) do
+        b:SetEnabled(b ~= sort)
+        b.selected:SetShown(b == sort)
+    end
     p.prev:SetEnabled(page > 1)
     p.next:SetEnabled(page < pages)
     p.pages:SetText(L("books.page", page, pages))
@@ -211,20 +220,31 @@ function Characters.Render(p)
             row.selected:SetShown(row.id == p.selected)
             row.name:SetText(entry.name)
             local level = entry.level and L("chronicle.level", entry.level) or "—"
-            row.meta:SetText(level .. "  ·  " .. (entry == current and L("characters.you") or entry.zone or "—"))
+            local realm = item.duplicate and entry.realm
+            row.meta:SetText(level .. "  ·  " .. (realm or (entry == current and L("characters.you")) or entry.zone or "—"))
             local pct = percent(entry.quests)
+            local comparison = (p.view == "progress" and not p.byGold) or p.byProgress == true
+            row.amount:SetText(Panels.Money(Storage.Balance(entry)))
+            row.amount:SetShown(not comparison)
+            local space = math.min(132, math.max(60, math.ceil(row.amount:GetUnboundedStringWidth()) + 4))
+            row.amount:ClearAllPoints()
+            row.amount:SetPoint("TOPLEFT", 284 - space, -13)
+            row.amount:SetWidth(space)
+            row.name:SetWidth(comparison and 185 or 234 - space)
+            row.meta:SetWidth(comparison and 185 or 234 - space)
+            row.percent:SetShown(comparison)
             row.percent:SetText(pct and math.floor(pct) .. "%" or "—")
-            row.bar:SetShown(pct ~= nil)
+            row.bar:SetShown(comparison and pct ~= nil)
             if pct then row.bar:SetValue(pct / 100); Skin.Progress(row.bar, pct == 100) end
         end
     end
     p.summary:SetShown(chosen ~= nil)
-    p.details:SetShown(chosen ~= nil)
+    Panels.Render(p, entries, chosen, index)
     p.waiting:SetShown(not chosen)
     if chosen then drawDetails(p, chosen.data) end
 end
 
-function Characters.Create(frame, text, button)
+function Characters.Create(frame, text, button, edit)
     local p = CreateFrame("Frame", nil, frame.content)
     p:SetAllPoints()
     local function right(parent, font, x, y, width, size)
@@ -240,27 +260,28 @@ function Characters.Create(frame, text, button)
     Skin.Page(header)
     Skin.Band(header, "Parchment-Horizontal", .24)
     p.icon = Skin.FramedIcon(header, 8, -4, 68)
-    p.name = text(header, gold, 84, -12, 484, 22)
-    p.meta = text(header, light, 84, -44, 484, 13)
-    p.place = right(header, gold, 576, -16, 271, 17)
-    p.realm = right(header, muted, 576, -43, 271, 12)
+    p.name = text(header, gold, 84, -7, 371, 18)
+    p.meta = text(header, light, 84, -31, 371, 12)
+    p.place = text(header, gold, 84, -51, 192, 13)
+    p.realm = text(header, muted, 282, -52, 173, 12)
     local left, panel = KH.AchievementAlbum.CreatePanels(p, LEFT)
     p.details = panel
     p.waiting = text(p, muted, 20, -91, 864, 14)
     p.waiting:SetJustifyH("CENTER")
     p.waiting:SetText(L("characters.waiting"))
-    p.heading = text(left, gold, 12, -14, 147, 16)
-    local function sorter(title, x, width, progress)
+    p.heading = text(left, gold, 10, -13, 118, 14)
+    local function sorter(title, x, width, mode)
         local b = button(left, L(title), x, -7, width, function()
-            p.byProgress = progress
+            p.byProgress, p.byGold = mode == "progress", mode == "gold"
             Characters.Render(p)
         end, "tab", 12)
         b.selected = Skin.Selected(b)
         b.selected:SetWidth(width - 14)
         return b
     end
-    p.level = sorter("characters.level", 158, 66, false)
-    p.progress = sorter("characters.quests", 226, 72, true)
+    p.level = sorter("characters.level", 128, 57, "level")
+    p.progress = sorter("characters.quests", 186, 63, "progress")
+    p.gold = sorter("characters.gold", 250, 50, "gold")
     p.rows = {}
     for i = 1, PAGE_SIZE do
         local row = button(left, "", 8, -43 - (i - 1) * 42, LEFT - 16, function(self)
@@ -273,6 +294,7 @@ function Characters.Create(frame, text, button)
         row.icon = Skin.FramedIcon(row, 2, -1, 38)
         row.name = text(row, light, 45, -4, 185, 13)
         row.meta = text(row, muted, 45, -22, 185, 11)
+        row.amount = right(row, gold, 184, -13, 100, 11)
         row.percent = right(row, gold, 233, -4, 49, 13)
         row.bar = Skin.SmallMeter(row, 235, -26, 46, 4)
         p.rows[i] = row
@@ -331,12 +353,17 @@ function Characters.Create(frame, text, button)
     Skin.Divider(panel, 16, -463, w)
     p.updated = text(panel, muted, 16, -477, w, 12)
     local hint = text(p, muted, 20, -671, 864, 12)
-    hint:SetText(L("characters.hint"))
+    p.hint = hint
+    Panels.Create(p, text, button, edit, classIcon)
     hint:SetJustifyH("CENTER")
     return p
 end
 
-function Characters.Open()
+function Characters.RefreshStorage()
+    if UI.chronicle then Characters.Render(UI.chronicle.roster) end
+end
+
+function Characters.Open(id, view)
     if InCombatLockdown() then
         print(KH.displayName .. " · " .. L("characters.combat"))
         return
@@ -344,4 +371,9 @@ function Characters.Open()
     KH.settings.chronicleView = "characters"
     if UI.ChronicleVisible() then KH.Chronicle.ShowDashboard(UI.chronicle)
     else UI.OpenChronicle() end
+    local p = UI.chronicle and UI.chronicle.roster
+    if p and (id or view) then
+        p.selected, p.view = id or p.selected, view or p.view
+        Characters.Render(p)
+    end
 end

@@ -1,5 +1,19 @@
 # Forever Completionist
 
+## 0.44.0
+
+### English
+
+- **Which alt has the gold?** Open **Chronicle → Characters** to see how much gold your characters have together and in each wallet. The total includes only confirmed balances.
+- **Plan a bank run.** In **Chronicle → Characters** or `/fc alts`, sort by gold and check the last zone, free bag slots and when each balance was read. **Progress** keeps your quest and collection comparisons.
+- **Find materials before you buy.** The header shows how many characters have both bags and bank checked. Search by name or item ID, then select the material to compare bags and personal banks. Log in on each character to refresh their wallet and bags. Visit their bank to update its contents. A dash means unknown and **+** marks a partial material total. These records are local and do not affect achievements or completion.
+
+### Polski
+
+- **Kto ma złoto?** Otwórz **Kronikę → Postacie**, żeby sprawdzić łączną kwotę i saldo każdej postaci. Suma obejmuje tylko sprawdzone portfele.
+- **Zaplanuj wizytę w banku.** W **Kronice → Postacie** lub pod `/fc postacie` posortujesz listę według złota, sprawdzisz ostatnią strefę, wolne miejsca w torbach i czas odczytu. W zakładce **Postęp** nadal porównasz questy i kolekcje.
+- **Sprawdź zapasy przed zakupem.** W nagłówku zobaczysz, u ilu postaci sprawdzono torby i bank. Wyszukaj materiał po nazwie lub ID, a następnie kliknij go, żeby porównać torby i banki postaci. Zaloguj się na każdą postać, aby odświeżyć portfel i torby. Odwiedź jej bank, żeby potwierdzić jego zawartość. Kreska oznacza brak danych, a plus niepełną sumę materiałów. Te dane są lokalne i nie wpływają na osiągnięcia ani procent ukończenia.
+
 ## 0.43.0
 
 ### English
