@@ -24,7 +24,7 @@ Open **Achievements → Dungeons & raids → Last Rites**. Balnazzar and Darkmas
 
 ![Last Rites at 2 of 3 with Baron Rivendare missing, Balnazzar and Darkmaster Gandling defeated, and the achievement categories still visible](docs/images/last-rites.png)
 
-**10 new medals in 0.42.0** add **200 points** to the catalog. Count different bosses, defeat every listed boss in a dungeon across multiple runs, win your first raid encounter or follow a clue to a secret. Your existing medals and points carry over. Previous confirmed victories and discoveries count silently at login.
+Earn medals for defeating different bosses, clearing a dungeon across multiple runs, winning your first raid encounter and following clues to a secret. Earlier confirmed victories and discoveries count automatically.
 
 ## Which quest am I missing?
 
@@ -120,15 +120,27 @@ Each character’s archive is stored locally in WoW’s SavedVariables. Before m
 
 ## Character progress
 
-Open **Chronicle → Characters** for the total across checked wallets and each character’s balance. Select a name to see their **Overview**. Outside combat, you can also use `/fc alts`, `/fc characters` or `/fc postacie`. Sort by gold to find your richest character, check their last zone and free bag slots, or open **Progress** to compare quests and collections.
+Open **Chronicle → Characters** or use `/fc alts`, `/fc characters` or `/fc postacie` outside combat. Sort by **Gold** to see your richest character. **Overview** shows the total across checked wallets, the selected character’s balance, last zone, free bag slots and most plentiful materials.
 
-The **Materials** heading shows how many characters have both bags and bank checked. Enter a material name or item ID and pick a result. Each row shows bags and personal bank separately, with the time of each check. Log in on each character to refresh money and bags. Open their bank to confirm its contents. A dash means unknown, zero is a confirmed balance and **+** marks a partial material total. Mail, auctions and shared storage are excluded.
+![Gold across nine checked wallets and Ari’s latest bag and bank counts](docs/images/alt-overview.png)
 
-![The Characters tab shows ten characters and a level 57 shaman with one quest left in both Durotar and Desolace](docs/images/characters.png)
+### Which alt has the Runecloth?
 
-In this preview, Ireneusz has one quest left in **Durotar** and one in **Desolace**. The collection counters track exploration, rare kills, books, cooking recipes, dungeon keys and flight points for the selected character. Log in to each character to update their counters. The preview uses sample progress and names for the alts.
+In **Materials**, search for **Runecloth** or **14047**. Select the result to see quantities and check times for each character’s bags and personal bank. In this example, Mara has 8 in her bags and 35 in the bank. The header shows **105+** across all characters. Only seven of ten have both bags and bank checked, so there may be more.
 
-Log in to each character once after updating and wait for the quest counter to load. The addon keeps the last confirmed totals locally. Each card shows when the quest totals were last checked. Browsing an alt leaves the current character’s quests and waypoints untouched.
+![Runecloth across the roster, with the number of characters checked shown once above the table](docs/images/alt-materials.png)
+
+Log in on each character to refresh their wallet and bags. Open their bank to confirm its contents. A dash means unknown, zero is a confirmed balance and **+** marks a partial material total. Mail, auctions and shared storage are excluded. Gold and materials have no effect on achievements or quest completion.
+
+### Compare quests and collections
+
+Choose **Progress** to compare quests, exploration, rare kills, books, cooking recipes, keys and flight paths. Ari has one quest left in **Durotar** and one in **Desolace**.
+
+![Progress for ten characters, with Ari’s two closest zones and six collection counters](docs/images/characters.png)
+
+Log in on each character and wait for the quest counter to load. The addon stores the latest confirmed totals locally. Viewing another character leaves your active quests and waypoints untouched.
+
+_Character previews use sample names, balances and progress. Some icons are illustrative._
 
 ## Raid preparation
 
