@@ -783,6 +783,8 @@ assert(loadfile(ADDON_PATH.."GearCards.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."WhatsNew.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Chronicle.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."AchievementAlbum.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."AltStorage.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."AltPanels.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Characters.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."StatisticsHistory.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Statistics.lua"))("ForeverCompletionist",KH)
@@ -12314,15 +12316,15 @@ do
         methods.TryOn,methods.Undress=try,clear
     end)
 
-    test("Release notes appear once per account and open personal loot",function()
+    test("Release notes appear once per account and open the character overview",function()
         for _,language in ipairs({"plPL","enUS"}) do
             session(language,function(login,state,prefs)
-                prefs.lastNews="0.42.0"
+                prefs.lastNews="0.43.0"
                 local a,send=login()
                 local f=a.UI.news
                 assert(f and f:IsShown())
-                eq(prefs.lastNews,"0.43.0")
-                assert(f.TitleText.text:find("0.43.0",1,true))
+                eq(prefs.lastNews,"0.44.0")
+                assert(f.TitleText.text:find("0.44.0",1,true))
                 f.dismiss.scripts.OnClick()
                 send("PLAYER_ENTERING_WORLD");drain();assert(not f:IsShown())
                 state.guid="Player-11-002"
@@ -12335,11 +12337,10 @@ do
                 manual.open.scripts.OnClick()
                 assert(not manual:IsShown())
                 assert(not alt.UI.questCard:IsShown())
-                local album=alt.UI.chronicle.album
-                eq(album.category,"bosses")
-                local page=album.panel.page
-                assert(page:IsVisible() and page.navigation[5].selected:IsVisible())
-                assert(page.meta.text:find(alt.Locale.Text("loot.scope"),1,true))
+                local p=alt.UI.chronicle.roster
+                assert(p:IsVisible() and p.overview:IsVisible())
+                eq(p.selected,state.guid)
+                eq(p.view,"overview")
             end)
         end
     end)
@@ -12357,7 +12358,7 @@ do
             a.WhatsNew.Schedule();inCombat=true;drain()
             eq(prefs.lastNews,"0.34.1");assert(not a.UI.news:IsShown())
             inCombat=false;send("PLAYER_REGEN_ENABLED");drain()
-            assert(a.UI.news:IsShown());eq(prefs.lastNews,"0.43.0")
+            assert(a.UI.news:IsShown());eq(prefs.lastNews,"0.44.0")
         end)
     end)
 
@@ -12408,7 +12409,7 @@ do
             assert(not a.UI.news:IsShown() and prefs.lastNews==nil)
             a.UI.questCard:Hide();drain()
             assert(a.UI.news:IsShown())
-            eq(prefs.lastNews,"0.43.0")
+            eq(prefs.lastNews,"0.44.0")
             assert(not login().UI.news)
         end)
     end)
@@ -12818,6 +12819,358 @@ do
                 local keys,flights=bounds(p.counters.keys.icon,f),bounds(p.counters.flights.icon,f)
                 assert(keys.y+keys.h<flights.y and flights.y+flights.h<bounds(p.updated,f).y)
                 f:Hide()
+            end)
+        end
+    end)
+    local function altSession(language, run)
+        session(language, function(login, state, prefs)
+            local money, container, bank, enum, item, coins = GetMoney, C_Container, C_Bank, Enum, C_Item, GetMoneyString
+            local data = {money=0, reads=0, slots={}, sizes={[0]=6,[5]=2,[6]=5,[7]=3}, access=true,
+                tabs={{ID=6},{ID=7},{ID=7}}, now=time(), seen={}}
+            time = function() return data.now end
+            GetMoney = function() data.reads=data.reads+1;return data.money end
+            GetMoneyString = nil
+            Enum = setmetatable({BankType={Character=0,Account=2},BagIndex={ReagentBag=5, CharacterBankTab_1=6,
+                CharacterBankTab_2=7,AccountBankTab_1=15}}, {__index=enum or {}})
+            C_Bank = {
+                CanViewBank=function(kind) return kind==0 and data.access end,
+                FetchPurchasedBankTabData=function(kind) if kind==0 then return data.tabs end end,
+            }
+            C_Item = setmetatable({
+                GetItemNameByID=function(id)
+                    return ({[2318]="Light Leather",[2320]="Coarse Thread",[999855]="Rare Thread"})[id]
+                end,
+                GetItemInfoInstant=function(id) return id,nil,nil,nil,nil,id==999855 and 7 or 4 end,
+            }, {__index=item or {}})
+            C_Container = {
+                GetContainerNumSlots=function(bag)
+                    data.seen[bag]=true
+                    data.reads=data.reads+1
+                    return data.sizes[bag] or 0
+                end,
+                GetContainerItemInfo=function(bag,slot) return (data.slots[bag] or {})[slot] end,
+                GetContainerNumFreeSlots=function(bag)
+                    local free=data.sizes[bag]
+                    for _ in pairs(data.slots[bag] or {}) do free=free-1 end
+                    return free
+                end,
+            }
+            function data.stack(bag,slot,n,id)
+                data.slots[bag]=data.slots[bag] or {}
+                data.slots[bag][slot]=n and {itemID=id or 2318, stackCount=n} or nil
+            end
+            function data.click(b) b.scripts.OnClick(b) end
+            function data.search(m,query)
+                m.search:SetText(query)
+                m.search.scripts.OnTextChanged(m.search,true)
+            end
+            run(login,state,prefs,data)
+            drain()
+            GetMoney,C_Container,C_Bank,Enum,C_Item,GetMoneyString = money,container,bank,enum,item,coins
+        end)
+    end
+
+    test("Wallet coverage starts unknown, counts real zero and carries copper across GUIDs without using quest earnings",function()
+        altSession("enUS",function(login,s,prefs,d)
+            local old = {name="Mira Paprotnik",realm="Realm B",level=45,quests={done=7,total=10},
+                collections={keys={done=4,total=11}}}
+            prefs.characters={["Player-12-123"]=old}
+            local a,send=login()
+            local c=prefs.characters[s.guid]
+            eq(c.money,0);eq(old.money,nil)
+            local u=a.UI
+            a.Characters.Open()
+            local p=u.chronicle.roster
+            eq(p.overview.coverage.text,a.Locale.Text("characters.coverage",1,2))
+            eq(p.rows[1].amount.text,"0g 0s 0c");eq(p.rows[2].amount.text,"—")
+            eq(p.rows[2].meta.text:find("Realm B",1,true)~=nil,true)
+            eq(a.AltStorage.Total({{data=old}}),nil)
+            d.money=9999;d.now=d.now+60;send("PLAYER_MONEY")
+            eq(c.money,9999);eq(c.moneyUpdated,d.now)
+            d.click(p.rows[2]);eq(p.percent.text,"70%");eq(p.counters.keys.count.text,"4 / 11")
+            eq(p.overview.money.text,"—")
+            d.money=10099;send("PLAYER_MONEY");eq(c.money,10099);eq(old.money,nil)
+            u.chronicle:Hide()
+            s.guid="Player-12-123";s.realm="Realm B";s.faction="Alliance";d.money=9901
+            a,send=login()
+            a.Characters.Open()
+            p=a.UI.chronicle.roster
+            eq(old.money,9901);eq(c.money,10099)
+            eq(p.overview.total.text,"2g 0s 0c")
+            d.click(p.gold);eq(p.rows[1].id,"Player-11-001");eq(p.selected,s.guid)
+            d.money=0;send("PLAYER_MONEY");eq(p.overview.total.text,"1g 0s 99c")
+            d.money=nil;send("PLAYER_MONEY");eq(old.money,0)
+            d.money=-1;send("PLAYER_MONEY");eq(old.money,0)
+            eq(c.money,10099)
+            a.UI.chronicle:Hide()
+        end)
+    end)
+
+    test("Forever bag and character bank snapshots replace split and transferred stacks, excluding account tabs and equipment",function()
+        altSession("plPL",function(login,s,prefs,d)
+            d.stack(0,1,6);d.stack(0,2,1,999854);d.stack(5,1,3)
+            d.stack(6,1,2);d.stack(7,2,1);d.stack(15,1,400)
+            local a,send=login()
+            local c=prefs.characters[s.guid]
+            eq(c.bags.free,5);eq(c.bags.slots,8);eq(c.bags.items[2318],9);eq(c.bags.items[999854],nil)
+            eq(c.bank,nil);eq(d.seen[6],nil)
+            local rows={{data=c}}
+            local function result() return a.AltStorage.Materials(rows,{},"2318")[1] end
+            eq(result().total,9);eq(result().known,0)
+            d.stack(0,1,4);d.stack(0,3,2)
+            send("BAG_UPDATE_DELAYED");send("BAG_UPDATE_DELAYED");drain()
+            eq(c.bags.free,4);eq(result().total,9)
+            send("BANKFRAME_OPENED");drain()
+            eq(c.bank.items[2318],3);eq(result().total,12);eq(result().known,1);eq(d.seen[15],nil)
+            d.now=d.now+90;d.stack(0,3,nil);d.stack(6,1,4)
+            send("PLAYERBANKSLOTS_CHANGED",1);send("BAG_UPDATE_DELAYED");send("BANKFRAME_CLOSED");drain()
+            eq(c.bags.items[2318],7);eq(c.bank.items[2318],5);eq(result().total,12)
+            local visited=c.bank.updated
+            d.now=d.now+3600;d.stack(6,1,nil);d.stack(0,1,1)
+            send("BAG_UPDATE_DELAYED");drain()
+            eq(result().total,9);eq(c.bank.updated,visited);eq(c.bags.updated,d.now)
+            send("PLAYER_LOGOUT");drain()
+            a,send=login()
+            eq(c.bank.updated,visited);eq(result().total,9)
+            d.stack(0,1,nil);d.stack(5,1,nil)
+            send("BAG_UPDATE_DELAYED");drain()
+            eq(a.AltStorage.Quantity(c,"bags",2318),0);eq(result().total,5)
+            d.access=false;send("BANKFRAME_OPENED");drain();send("BANKFRAME_CLOSED");drain()
+            eq(c.bank.updated,visited);eq(result().total,5)
+            d.access=true;d.tabs={{ID=6},{ID=15}}
+            send("BANKFRAME_OPENED");drain()
+            eq(c.bank.updated,visited);eq(d.seen[15],nil)
+            d.tabs=nil;C_Bank.FetchPurchasedBankTabIDs=function() return {6,7} end
+            send("BANK_TABS_CHANGED",0);drain()
+            eq(c.bank.updated,d.now);eq(result().total,1)
+        end)
+    end)
+
+    test("Unconfirmed bank transfers keep the last visit and never add a withdrawn stack twice",function()
+        altSession("enUS",function(login,s,prefs,d)
+            d.stack(6,1,10)
+            local a,send=login()
+            local c=prefs.characters[s.guid]
+            send("BANKFRAME_OPENED");drain()
+            local old=c.bank
+            d.stack(6,1,nil);d.stack(0,1,10);d.sizes[6]=0
+            send("BAG_UPDATE_DELAYED");send("BANKFRAME_CLOSED");drain()
+            eq(c.bank,old);eq(a.AltStorage.Quantity(c,"bank",2318),nil)
+            eq(a.AltStorage.Materials({{data=c}},{},"2318")[1].total,10)
+            d.sizes[6]=5;send("BANKFRAME_OPENED");drain()
+            eq(a.AltStorage.Quantity(c,"bank",2318),0)
+            eq(a.AltStorage.Materials({{data=c}},{},"2318")[1].total,10)
+            send("BANKFRAME_CLOSED");drain()
+            d.slots[0][1].isLocked=true;d.slots[0][1].stackCount=1
+            send("BAG_UPDATE_DELAYED");drain();eq(c.bags.items[2318],10)
+            d.slots[0][1].isLocked=false;send("BAG_UPDATE_DELAYED");drain()
+            eq(c.bags.items[2318],1)
+        end)
+    end)
+
+    test("Alt reads wait for combat and identity, never rescan on render or commit a timer after logout",function()
+        altSession("enUS",function(login,s,prefs,d)
+            local a,send=login()
+            local c=prefs.characters[s.guid]
+            local old=c.bags
+            a.Characters.Open()
+            local p=a.UI.chronicle.roster
+            local reads=d.reads
+            for i=1,5 do a.Characters.Render(p) end
+            d.click(p.switch.materials);d.search(p.materials,"2318")
+            eq(d.reads,reads)
+            d.money=400;d.stack(0,1,8)
+            inCombat=true;send("PLAYER_MONEY");send("BAG_UPDATE_DELAYED");drain()
+            eq(c.money,0);eq(c.bags,old)
+            inCombat=false;send("PLAYER_REGEN_ENABLED");drain()
+            eq(c.money,400);eq(c.bags.items[2318],8)
+            s.guid=nil;d.money=500;send("PLAYER_MONEY");eq(c.money,400)
+            s.guid="Player-11-001";d.stack(0,1,2)
+            send("BAG_UPDATE_DELAYED");send("PLAYER_LOGOUT");drain()
+            eq(c.bags.items[2318],8)
+            a.UI.chronicle:Hide()
+        end)
+    end)
+
+    test("Materials search keeps separate per-alt bag and bank readings and flags incomplete sums in both languages",function()
+        for _,language in ipairs({"plPL","enUS"}) do
+            altSession(language,function(login,s,prefs,d)
+                d.stack(0,1,12);d.stack(6,3,8);d.stack(5,1,4,999855)
+                local a,send=login()
+                send("BANKFRAME_OPENED");drain();send("BANKFRAME_CLOSED");drain()
+                local first=prefs.characters[s.guid]
+                d.now=d.now+7200
+                s.guid="Player-12-445";s.realm="Realm B";s.faction="Alliance"
+                d.stack(0,1,2);d.stack(6,3,nil);d.stack(5,1,nil)
+                a,send=login()
+                SlashCmdList.FOREVERCOMPLETIONIST("alts")
+                local p=a.UI.chronicle.roster
+                eq(p.overview.rows[1].bank.text,"—");eq(p.overview.rows[1].bags.text,"2")
+                d.click(p.overview.rows[1])
+                local m=p.materials
+                assert(m:IsVisible() and not p.details:IsVisible())
+                eq(m.focus,2318);eq(m.rows[1].realm.text,"Realm B");eq(m.rows[2].realm.text,"Realm A")
+                eq(m.rows[1].bank.text,"—");eq(m.rows[2].bank.text,"8")
+                eq(m.rows[1].bags.text,"2");eq(m.rows[2].bags.text,"12")
+                eq(m.total.text,a.Locale.Text("characters.quantity","22+"))
+                eq(m.rows[2].bankDate.text,date("%Y-%m-%d  %H:%M",first.bank.updated))
+                d.click(m.back);d.search(m,"  LEathEr ")
+                eq(m.rows[1].stock.text,"22+");eq(m.rows[1].id,2318);assert(not m.rows[2]:IsShown())
+                d.search(m,"999855");eq(m.rows[1].stock.text,"4+")
+                d.search(m,"2320");eq(m.rows[1].stock.text,"0+")
+                d.search(m,"not a reagent");assert(m.empty:IsVisible() and not m.rows[1]:IsVisible())
+                d.search(m,"2318");d.click(m.rows[1])
+                send("BANKFRAME_OPENED");drain()
+                eq(m.rows[1].bank.text,"0");eq(m.total.text,a.Locale.Text("characters.quantity","22"))
+                d.click(m.rows[2]);eq(p.selected,"Player-11-001")
+                d.click(m.back);eq(m.query,"2318")
+                d.click(p.switch.progress);assert(p.details:IsVisible() and not m:IsVisible())
+                eq(p.selected,"Player-11-001");d.click(p.switch.overview)
+                eq(p.overview.rows[1].bank.text,"8")
+                a.UI.chronicle:Hide()
+            end)
+        end
+    end)
+
+    test("Compact roster and Chronicle preserve navigation and GUID across pages, languages and sort modes",function()
+        for _,language in ipairs({"plPL","enUS"}) do
+            altSession(language,function(login,s,prefs,d)
+                local a=login()
+                for i=1,13 do
+                    prefs.characters["Player-15-"..i]={name="Scout "..i, realm="Realm "..i, money=i*100, level=15-i}
+                end
+                local u=a.UI
+                u.frame:Show();drain()
+                u.globalSearch:SetText("Test");u.globalSearch.scripts.OnTextChanged(u.globalSearch,true)
+                drain()
+                local zone=a.settings.zoneID
+                local query=u.globalQuery
+                local page=u.globalSearchPage
+                d.click(u.altsButton)
+                local q=u.quickAlts
+                assert(q:IsVisible() and not u.viewTabs[1]:IsVisible() and u.chronicleButton:IsVisible())
+                eq(q.rows[1].id,"Player-15-13")
+                local name,button,zoneButton=bounds(u.character,u.frame),bounds(u.altsButton,u.frame),bounds(u.currentZone,u.frame)
+                assert(name.x+name.w<button.x and button.y+button.h<zoneButton.y)
+                local bottom=bounds(q.rows[10],u.frame)
+                assert(bottom.y+bottom.h<u.frame.height)
+                d.click(q.next);eq(q.page,2)
+                local selected=q.rows[2].id
+                inCombat=true;d.click(q.rows[2]);inCombat=false
+                assert(q:IsVisible() and not u.ChronicleVisible())
+                d.click(q.rows[2]);drain()
+                local p=u.chronicle.roster
+                eq(p.selected,selected);eq(p.view,"overview")
+                d.click(p.gold);assert(p.prev.enabled);eq(p.selected,selected)
+                d.click(p.switch.materials);eq(p.selected,selected)
+                d.click(p.switch.progress);eq(p.selected,selected)
+                assert(p.prev.enabled and p.details:IsVisible())
+                u.chronicle:Hide()
+                assert(not q:IsShown() and u.viewTabs[1]:IsVisible())
+                eq(a.settings.zoneID,zone);eq(u.globalQuery,query);eq(u.globalSearchPage,page)
+                d.click(u.altsButton);d.click(u.altsButton)
+                assert(u.viewTabs[1]:IsVisible());eq(u.globalQuery,query)
+                u.frame:Hide()
+            end)
+        end
+    end)
+    test("Empty purchased bank slots, incomplete tab lists and delayed bank events stay conservative",function()
+        altSession("enUS",function(login,s,prefs,d)
+            local inv=GetInventoryItemID
+            GetInventoryItemID=function(_,slot)
+                if slot~=70 and inv then return inv("player",slot) end
+            end
+            d.sizes[7]=0;d.stack(6,1,7)
+            C_Bank.FetchNumPurchasedBankTabs=function() return 2 end
+            C_Bank.BankBagTypeAndIDToInvSlot=function(kind,slot)
+                if kind==0 and slot==2 then return 69 end
+            end
+            local a,send=login()
+            local c=prefs.characters[s.guid]
+            send("BANKFRAME_OPENED");drain()
+            eq(c.bank.items[2318],7)
+            local visit=c.bank.updated
+            d.tabs={{ID=6}}
+            d.now=d.now+60
+            d.stack(6,1,nil);d.stack(0,1,7)
+            send("BAG_UPDATE",0);send("BANKFRAME_CLOSED");send("BAG_UPDATE_DELAYED");drain()
+            eq(c.bank.updated,visit);eq(a.AltStorage.Quantity(c,"bank",2318),nil)
+            eq(a.AltStorage.Materials({{data=c}},{},"2318")[1].total,7)
+            send("BANKFRAME_OPENED");drain();eq(c.bank.updated,visit)
+            d.tabs={{ID=6},{ID=7}}
+            send("BANK_TABS_CHANGED",0);drain()
+            eq(c.bank.updated,d.now);eq(a.AltStorage.Quantity(c,"bank",2318),0)
+            GetInventoryItemID=inv
+        end)
+    end)
+
+    test("Materials pages keep the query, find late item names and follow an alt beyond page one",function()
+        altSession("enUS",function(login,s,prefs,d)
+            d.sizes[0]=12
+            local name=C_Item.GetItemNameByID
+            local ready=false
+            C_Item.GetItemNameByID=function(id)
+                if id>=901001 and id<=901010 and ready then return "Twine "..id end
+                return name(id)
+            end
+            local info=C_Item.GetItemInfoInstant
+            C_Item.GetItemInfoInstant=function(id)
+                if id>=901001 and id<=901010 then return id,nil,nil,nil,nil,7 end
+                return info(id)
+            end
+            for i=1,10 do d.stack(0,i,i,901000+i) end
+            local a,send=login()
+            for i=1,12 do prefs.characters["Player-14-"..i]={name="Scout"..i,level=i} end
+            a.Characters.Open("Player-14-1","materials")
+            local p=a.UI.chronicle.roster
+            local m=p.materials
+            d.search(m,"twine");assert(m.empty:IsVisible())
+            ready=true;send("ITEM_DATA_LOAD_RESULT",901001,true);drain()
+            assert(m.next.enabled and not m.empty:IsVisible())
+            d.click(m.next);eq(m.page,2)
+            d.click(m.rows[1])
+            eq(m.focus,901002);eq(m.detailPage,2);assert(m.rows[5].selected:IsVisible())
+            eq(m.rows[5].bags.text,"—");eq(m.rows[5].bank.text,"—")
+            d.click(m.prev);eq(m.detailPage,1);eq(m.rows[1].bags.text,"2")
+            d.stack(0,2,nil)
+            send("BAG_UPDATE_DELAYED");drain()
+            eq(m.rows[1].bags.text,"0")
+            d.click(m.back);eq(m.query,"twine");eq(m.page,2)
+            d.click(m.clear);eq(m.page,1);eq(m.query,"")
+            a.UI.chronicle:Hide()
+        end)
+    end)
+
+    test("The alt overview and search fit the original Chronicle right pane in Polish and English",function()
+        for _,language in ipairs({"plPL","enUS"}) do
+            altSession(language,function(login,s,prefs,d)
+                d.stack(0,1,1)
+                local a=login()
+                a.Characters.Open()
+                local p=a.UI.chronicle.roster
+                local function before(x,y,root)
+                    if root==p or root==p.materials then root=a.UI.chronicle end
+                    local first,second=bounds(x,root),bounds(y,root)
+                    assert(first.x+first.w<=second.x)
+                end
+                before(p.heading,p.level,p)
+                before(p.level,p.progress,p)
+                before(p.progress,p.gold,p)
+                before(p.realm,p.switch.overview,p.summary)
+                before(p.switch.overview,p.switch.progress,p.summary)
+                before(p.switch.progress,p.switch.materials,p.summary)
+                before(p.rows[1].name,p.rows[1].amount,p.rows[1])
+                local m=p.materials
+                d.click(p.switch.materials)
+                before(m.title,m.search,m)
+                before(m.rows[1].title,m.rows[1].checked,m.rows[1])
+                local last=bounds(m.rows[8],a.UI.chronicle)
+                assert(last.y+last.h<bounds(m.next,a.UI.chronicle).y)
+                d.click(m.rows[1])
+                before(m.rows[1].name,m.rows[1].bags,m.rows[1])
+                before(m.rows[1].bagDate,m.rows[1].bankDate,m.rows[1])
+                before(m.title,m.back,m)
+                a.UI.chronicle:Hide()
             end)
         end
     end)

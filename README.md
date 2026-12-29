@@ -120,7 +120,9 @@ Each character’s archive is stored locally in WoW’s SavedVariables. Before m
 
 ## Character progress
 
-Open **Chronicle → Characters** or type `/fc alts` outside combat. Sort by level or quest completion. Your current character stays at the top. Pick an alt to see their last zone, next quest milestone and how many zones and dungeons they’ve completed.
+Choose **Characters** next to your name in the small window to see the total across checked wallets. Select a character to open their **Overview** in the Chronicle. Outside combat, you can also use `/fc alts`, `/fc characters` or `/fc postacie`. Sort by gold to find your richest character, check their last zone and free bag slots, or open **Progress** to compare quests and collections.
+
+Under **Materials**, enter a material name or item ID and pick a result. Each row shows bags and personal bank separately, with the time of each check. Log in on each character to refresh money and bags. Open their bank to confirm its contents. A dash means unknown, zero is a confirmed balance and **+** marks a partial material total. Mail, auctions and shared storage are excluded.
 
 ![The Characters tab shows ten characters and a level 57 shaman with one quest left in both Durotar and Desolace](docs/images/characters.png)
 
@@ -191,7 +193,7 @@ Open **What’s left?** with **`/fc here`**. In the example below, the player ha
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.43.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.44.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Use `/fc language` to choose **English** or **Polski** for all characters. If an earlier version switched to Polish unexpectedly, select **English** once to restore it.
 
