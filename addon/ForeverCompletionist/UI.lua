@@ -2245,6 +2245,55 @@ local function createCardSidebar(card)
     return side
 end
 
+-- Sidebar buttons are pooled across routes, preparation and story chapters.
+-- Keep the status clear of the portrait and reserve a second line only for
+-- a count or hint that is actually available.
+local function sidebarLayout(row, entry, width, minimum)
+    if entry.display and not row.badge then
+        local badge = CreateFrame("Frame", nil, row)
+        badge:SetSize(36, 36)
+        badge:SetPoint("LEFT", 1, 0)
+        badge.art = Skin.FramedIcon(badge, 0, 0, 36)
+        row.badge = badge
+    end
+    local portrait = entry.display and setPortrait(row.badge.art, entry.display)
+    if row.badge then row.badge:SetShown(not not portrait) end
+    row.icon:ClearAllPoints()
+    if portrait then row.icon:SetPoint("RIGHT", -3, 0)
+    else row.icon:SetPoint("LEFT", 5, 0) end
+    row.icon:SetShown(entry.icon ~= nil)
+    if entry.icon then Skin.SetIcon(row.icon, entry.icon, entry.selected) end
+
+    local left = portrait and 40 or entry.icon and 26 or 6
+    local right = portrait and 21 or 4
+    local detail = entry.hint
+    if portrait and entry.marker then
+        detail = detail and (entry.marker .. "  ·  " .. detail) or entry.marker
+    end
+    local marker = not portrait and entry.marker
+    row.marker:SetText(marker or "")
+    local available = width - left - right - (marker and 34 or 0)
+    row:SetText(entry.label)
+    row.caption:ClearAllPoints()
+    row.caption:SetWidth(available)
+    local height = math.ceil(row.caption:GetStringHeight())
+    local sub = 0
+    if detail then
+        row.hint = row.hint or label(row, "GameFontDisableSmall", 0, 0, available, true)
+        row.hint:ClearAllPoints()
+        row.hint:SetWidth(available)
+        row.hint:SetWordWrap(true)
+        row.hint:SetFont(Skin.FontPath(detail), 11, "")
+        row.hint:SetTextColor(unpack(entry.gold and {1, .79, .37} or {.81, .73, .60}))
+        row.hint:SetText(detail)
+        sub = math.ceil(row.hint:GetStringHeight()) + 3
+        row.hint:SetPoint("LEFT", left, -(height + 3) / 2)
+        row.hint:Show()
+    elseif row.hint then row.hint:Hide() end
+    row.caption:SetPoint("LEFT", left, sub / 2)
+    return math.max(portrait and 41 or minimum, height + sub + (detail and 10 or 8))
+end
+
 local function renderCardSidebar(card, sidebar, pageTop)
     local side = card.sidebar
     if not sidebar then
@@ -2285,7 +2334,7 @@ local function renderCardSidebar(card, sidebar, pageTop)
             row.caption:SetWordWrap(true)
             side.rows[i] = row
         end
-        local size = sidebar.reading and 13 or 11
+        local size = sidebar.reading and 13 or sidebar.plan and 12 or 11
         local path = Skin.FontPath(entry.label)
         if row.captionSize ~= size or row.captionPath ~= path then
             local theme = Skin.buttonThemes.action
@@ -2294,14 +2343,7 @@ local function renderCardSidebar(card, sidebar, pageTop)
             row:SetDisabledFontObject(addonFontObject(GameFontDisable, theme.disabled, size, path))
             row.captionSize, row.captionPath = size, path
         end
-        local left = entry.icon and 26 or 6
-        row:SetText(entry.label)
-        row.caption:ClearAllPoints()
-        row.caption:SetPoint("LEFT", left, 0)
-        row.caption:SetWidth(width - left - (entry.marker and 38 or 4))
-        row.icon:SetShown(entry.icon ~= nil)
-        if entry.icon then Skin.SetIcon(row.icon, entry.icon, entry.selected) end
-        row.marker:SetText(entry.marker or "")
+        local height = sidebarLayout(row, entry, width, sidebar.reading and 34 or sidebar.plan and 31 or 26)
         row.active:SetShown(entry.selected == true)
         row:SetEnabled(entry.run ~= nil or entry.section ~= nil)
         row.action = entry.run or function()
@@ -2310,7 +2352,6 @@ local function renderCardSidebar(card, sidebar, pageTop)
                 card.scroll:SetVerticalScroll(math.min(offset, card.scroll:GetVerticalScrollRange()))
             end
         end
-        local height = math.max(sidebar.reading and 34 or 26, math.ceil(row.caption:GetStringHeight()) + 8)
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", 0, -y)
         row:SetHeight(height)
@@ -3897,36 +3938,62 @@ local function dungeonQuestList(sections, labelKey, quests, reopen, endpoint, ho
     addSection(sections, L(labelKey), nil, actions)
 end
 
-local function dungeonSectionIndex(sections, footer)
-    local entries = {}
+local function dungeonSectionIndex(sections, footer, checklist)
+    local entries, notes = {}, {}
     for i, section in ipairs(sections) do
-        if section.title then entries[#entries + 1] = {label = section.title, section = i, icon = "pin"} end
+        if section.check then
+            section.check.section = i
+            entries[#entries + 1] = section.check
+        elseif section.title then
+            notes[#notes + 1] = {label = section.title, section = i, icon = "books"}
+        end
     end
-    return {title = L("guide.plan_sections"), entries = entries, footer = footer}
+    for _, entry in ipairs(notes) do entries[#entries + 1] = entry end
+    return {title = L(checklist and "guide.plan_checklist" or "guide.plan_sections"),
+        plan = true, entries = entries, footer = footer}
 end
 
 local function dungeonPreparation(summary, reopen, host)
     local guide, adapter = KH.DungeonGuide, KH.Adapter
     local groups, note, steps, noteTitle, tips = guide.Checklist(summary)
     local sections = {}
-    local keyActions = {}
+    local keyActions, carried, bank = {}, 0, 0
     for _, entry in ipairs(KH.DungeonKeys.ForDungeon(summary.zoneID)) do
         local key = entry
         local description = key.location == "bank" and L("next.bank", key.name) or L("keys.location." .. key.location)
-        keyActions[#keyActions + 1] = {label = key.name, visual = {icon = key.status == "owned" and "done" or "available",
+        local here = key.location == "bags" or key.location == "ring" or key.location == "equipped"
+        if here then carried = carried + 1 end
+        if key.location == "bank" then bank = bank + 1 end
+        keyActions[#keyActions + 1] = {label = key.name, visual = {icon = here and "done" or "available",
             detail = description}, run = function() UI.OpenCollectionEntry(UI.collections.keys, key, reopen, host) end}
     end
-    addSection(sections, L("keys.plan"), nil, keyActions)
+    if #keyActions > 0 then
+        addSection(sections, L("keys.plan"), nil, keyActions)
+        sections[#sections].check = {label = L("guide.plan_keys"), marker = carried .. "/" .. #keyActions,
+            icon = carried == #keyActions and "done" or "held", hint = bank > 0 and L("guide.plan_bank", bank) or nil}
+    end
     dungeonNotes(sections, steps, reopen, host)
     local entrance = waypointActions(adapter.DungeonEntrance(summary.zoneID, summary.zoneName),
         L("guide.plan_entrance_map"), nil, host)
     if entrance then entrance[1].icon = "pin" end
-    dungeonQuestList(sections, "guide.phase_before", groups.before, reopen, adapter.QuestStart, host)
-    dungeonQuestList(sections, "guide.phase_preparation", groups.preparation, reopen, adapter.QuestStart, host)
-    dungeonQuestList(sections, "guide.phase_outside", groups.outside, reopen, adapter.QuestStart, host)
-    dungeonQuestList(sections, "quest.in_progress", groups.run, reopen, nil, host)
-    dungeonQuestList(sections, "guide.phase_uncertain", groups.uncertain, reopen, adapter.QuestStart, host)
-    dungeonQuestList(sections, "guide.phase_optional", groups.optional, reopen, adapter.QuestStart, host)
+    -- Count the same rows the index opens. Tips and route notes may repeat
+    -- a quest, so they remain links without inflating the checklist.
+    local function include(quests, heading, short, icon, endpoint)
+        if #quests == 0 then return end
+        dungeonQuestList(sections, heading, quests, reopen, endpoint, host)
+        local blocked = 0
+        for _, q in ipairs(quests) do
+            if q.status == "blocked" then blocked = blocked + 1 end
+        end
+        sections[#sections].check = {label = L(short), icon = blocked == #quests and "blocked" or icon,
+            marker = tostring(#quests), hint = blocked > 0 and L("guide.plan_locked", blocked) or nil}
+    end
+    include(groups.before, "guide.phase_before", "guide.plan_pickup", "available", adapter.QuestStart)
+    include(groups.preparation, "guide.phase_preparation", "guide.plan_prep", "quests", adapter.QuestStart)
+    include(groups.outside, "guide.phase_outside", "guide.plan_outside", "pin", adapter.QuestStart)
+    include(groups.run, "quest.in_progress", "quest.in_progress", "active")
+    include(groups.uncertain, "guide.phase_uncertain", "guide.plan_verify", "search", adapter.QuestStart)
+    include(groups.optional, "guide.phase_optional", "guide.plan_optional", "books", adapter.QuestStart)
     if note then addSection(sections, noteTitle or L("guide.before_title"), note, nil, {icon = "report"}) end
     for _, tip in ipairs(tips or {}) do
         local body = L(tip[2])
@@ -3943,7 +4010,7 @@ local function dungeonPreparation(summary, reopen, host)
     end
     addSection(sections, L("lore.stories"), nil, stories)
     if #sections == 0 then addSection(sections, L("guide.plan_prepare"), L("guide.plan_prepare_empty")) end
-    return sections, dungeonSectionIndex(sections, entrance and entrance[1])
+    return sections, dungeonSectionIndex(sections, entrance and entrance[1], true)
 end
 
 local function dungeonAfter(summary, reopen, host)
@@ -3969,7 +4036,7 @@ local wingColors = {
     Princess = {.41, .70, .62},
 }
 
-local function dungeonStageSection(sections, stage, reopen, pendingOnly, labelKey, host)
+local function dungeonStageSection(sections, stage, reopen, pendingOnly, labelKey, host, stop, instance)
     local actions = {}
     for _, row in ipairs(stage.rows) do
         if not pendingOnly or row.pending then
@@ -3984,8 +4051,33 @@ local function dungeonStageSection(sections, stage, reopen, pendingOnly, labelKe
     local body = stage.note
     if #actions == 0 and labelKey and not body and not stage.direction then body = L("guide.plan_no_stop_quests") end
     if stage.direction then body = body and stage.direction .. "\n" .. body or stage.direction end
+    local display = stage.display or stop and stop.bosses[1].info.display
     local visual = labelKey and {kicker = L(labelKey), art = stage.art, color = wingColors[stage.wing],
-        display = stage.display} or nil
+        display = display} or nil
+    if stop then
+        for _, boss in ipairs(stop.bosses) do
+            local name, drops = boss.info.name, boss.drops
+            local first = drops and drops.missing[1]
+            local title, detail, texture
+            if first then
+                title = L("guide.plan_drops", #drops.missing)
+                detail = first.name .. (#drops.missing > 1 and ("  +" .. (#drops.missing - 1)) or "")
+                texture = Skin.CollectionIcon(first.gearSet and "sets" or "recipes", first)
+            elseif drops and next(drops.pending) then
+                title = L("guide.plan_unchecked")
+            elseif drops and drops.eligible then
+                title = L("guide.plan_collected")
+            end
+            if #stop.bosses > 1 then
+                detail = detail and (name .. "  ·  " .. detail) or name
+            end
+            actions[#actions + 1] = {
+                label = title or L("guide.plan_boss"), rewardItem = first and first.item,
+                visual = {icon = "album", texture = texture, detail = detail},
+                run = function() UI.ShowGearBoss(host, instance, name, reopen) end,
+            }
+        end
+    end
     if stage.ongoing then visual = {icon = "quests", color = {.35, .59, .66}} end
     addSection(sections, stage.title, body, actions, visual)
 end
@@ -3998,8 +4090,8 @@ local function completedGoals(rows)
     return done
 end
 
-local function dungeonRunSections(run, options, open, reopen)
-    local sections, sidebar = {}, nil
+local function dungeonRunSections(run, options, open, reopen, instance)
+    local sections, sidebar, stops = {}, nil, nil
     if run.warning then
         addSection(sections, L("guide.alcaz_keep_alive"), L("guide.alcaz_warning_steps"),
             nil, {icon = "available", color = {.92, .48, .24}})
@@ -4013,7 +4105,10 @@ local function dungeonRunSections(run, options, open, reopen)
         local done = completedGoals(run.unplaced) + completedGoals(run.ongoing)
         local nextStop, selectedStop
         local route = {}
+        stops = KH.BossLoot.ForRoute(instance, run.stages)
         for _, stage in ipairs(run.stages) do
+            local stop = stops[stage]
+            local missing = stop and stop.missing > 0
             local name, stageDone = stage.title, completedGoals(stage.rows)
             done = done + stageDone
             if name == options.stage then selectedStop = stage end
@@ -4026,6 +4121,9 @@ local function dungeonRunSections(run, options, open, reopen)
             route[#route + 1] = {
                 label = stage.wing and not options.wing and (name:match("^[^/]+ / (.+)$") or name) or name,
                 icon = icon, marker = total > 0 and (stageDone .. "/" .. total) or nil, stop = stage,
+                display = stage.display or stop and stop.bosses[1].info.display,
+                hint = missing and L("guide.plan_missing", stop.missing)
+                    or stop and stop.pending and L("guide.plan_check") or nil, gold = missing,
                 run = function() open("run", options.wing, name) end,
             }
         end
@@ -4038,7 +4136,7 @@ local function dungeonRunSections(run, options, open, reopen)
         local focusedStop = selectedStop or nextStop
         if focusedStop then
             local labelKey = selectedStop and "guide.plan_selected_stop" or "guide.plan_next_stop"
-            dungeonStageSection(sections, focusedStop, reopen, false, labelKey, options.host)
+            dungeonStageSection(sections, focusedStop, reopen, false, labelKey, options.host, stops[focusedStop], instance)
         end
         local entries = {}
         if options.wing or #run.wings > 0 then
@@ -4052,56 +4150,81 @@ local function dungeonRunSections(run, options, open, reopen)
         if #entries > 0 and #route > 0 then
             entries[#entries + 1] = {label = L("guide.plan_stops")}
         end
-        if selectedStop then
+        -- Selecting a boss must not insert a new row above the pointer.
+        if nextStop then
             entries[#entries + 1] = {label = L("guide.plan_resume"), icon = "pin",
-                run = function() open("run", options.wing) end}
+                run = selectedStop and function() open("run", options.wing) end or nil}
         end
         for _, entry in ipairs(route) do
             entry.selected = entry.stop == focusedStop
             entries[#entries + 1] = entry
         end
         dungeonStageSection(sections, {title = L("guide.run_trash"), rows = run.ongoing, ongoing = true}, reopen, false, nil, options.host)
-        sidebar = {title = L("guide.plan_route"), entries = entries, copy = true,
+        sidebar = {title = L("guide.plan_route"), entries = entries, copy = true, plan = true,
             footer = {label = L("guide.run_check"), icon = "ready", run = function() open("exit", options.wing) end}}
         if not focusedStop and total == 0 and #run.inside == 0 and #run.ongoing == 0 then
-            addSection(sections, L("guide.plan_inside"),
-                L(#run.ready > 0 and "guide.plan_clear" or "guide.run_empty"), nil, {icon = "dungeon"})
+            local message = L(#run.ready > 0 and "guide.plan_clear" or "guide.run_empty")
+            if next(stops) then message = message .. "\n" .. L("guide.plan_browse") end
+            addSection(sections, L("guide.plan_inside"), message, nil, {icon = "dungeon"})
         end
     end
     dungeonStageSection(sections, {title = L("guide.run_unplaced"), rows = run.unplaced}, reopen, true, nil, options.host)
     dungeonQuestList(sections, "guide.phase_inside", run.inside, reopen, KH.Adapter.QuestStart, options.host)
     if not sidebar then
-        sidebar = dungeonSectionIndex(sections, {label = L("guide.plan_resume"), icon = "pin",
+        sidebar = dungeonSectionIndex(sections, {label = L("guide.plan_return"), icon = "pin",
             run = function() open("run", options.wing) end})
     end
-    return sections, sidebar
+    return sections, sidebar, stops
 end
 
 function UI.OpenDungeonPlan(summary, previous, options)
     local phase, host = options.phase, options.host
-    local guide = KH.DungeonGuide
+    local guide, route = KH.DungeonGuide, KH.DungeonRunStages[summary.zoneID]
+    -- The plan and its children reuse one frame. Save both scrollers while
+    -- the plan is still on it, not in the child's Back callback.
+    local card, positions = nil, options.positions or {}
+    local function positionKey(tab, wing)
+        -- Only Inside has separate content per wing.
+        return tab == "run" and wing and ("run:" .. wing) or tab
+    end
+    local function remember()
+        positions[positionKey(phase, options.wing)] = {stage = options.stage,
+            scroll = card.scroll:GetVerticalScroll(), sidebarScroll = card.sidebar.scroll:GetVerticalScroll()}
+    end
+    local function restore(tab, wing)
+        local saved = positions[positionKey(tab, wing)] or {}
+        UI.OpenDungeonPlan(summary, previous, {phase = tab, wing = wing, host = host,
+            stage = saved.stage, scroll = saved.scroll, sidebarScroll = saved.sidebarScroll, positions = positions})
+    end
+    local function reopen() restore(phase, options.wing) end
     local function open(nextPhase, wing, stage)
         if nextPhase == "run" and phase == "run" and wing ~= options.wing
             and UI.DungeonTrackerVisible() and UI.dungeonTracker.summary.zoneID == summary.zoneID then
             UI.dungeonTracker.chosenWing = wing or false
             UI.ShowDungeonTracker(summary)
         end
-        local card = host and host.page or UI.questCard
-        local sidebarScroll = nextPhase == phase and wing == options.wing and card.sidebar.scroll:GetVerticalScroll() or nil
+        if nextPhase ~= phase or wing ~= options.wing then
+            remember()
+            return restore(nextPhase, wing)
+        end
+        local sidebarScroll = card.sidebar.scroll:GetVerticalScroll()
         UI.OpenDungeonPlan(summary, previous,
-            {phase = nextPhase, wing = wing, stage = stage, sidebarScroll = sidebarScroll, host = host})
+            {phase = nextPhase, wing = wing, stage = stage, sidebarScroll = sidebarScroll, host = host, positions = positions})
     end
-    local function reopen()
-        open(phase, options.wing, options.stage)
-    end
-    local sections, sidebar
+    local sections, sidebar, stops
     if phase == "prepare" then
         sections, sidebar = dungeonPreparation(summary, reopen, host)
     elseif phase == "after" then
         sections, sidebar = dungeonAfter(summary, reopen, host)
     else
         local run = guide.Run(summary, phase == "run" and options.wing or nil, nil, {includeIdle = phase == "run"})
-        sections, sidebar = dungeonRunSections(run, options, open, reopen)
+        sections, sidebar, stops = dungeonRunSections(run, options, open, reopen, route and route.name)
+    end
+    for _, section in ipairs(sections) do
+        for _, action in ipairs(section.actions or {}) do
+            local run = action.run
+            if run then action.run = function(...) remember(); return run(...) end end
+        end
     end
     sidebar.scroll = options.sidebarScroll
     local navigation = {}
@@ -4109,7 +4232,7 @@ function UI.OpenDungeonPlan(summary, previous, options)
         local key = tab[1]
         navigation[#navigation + 1] = {label = L(tab[2]), icon = tab[3],
             selected = phase == key or (phase == "exit" and key == "run"), run = function()
-            open(key, options.wing)
+            if key ~= phase then open(key, options.wing) end
         end}
     end
     local subtitle = L("guide.dungeon_button")
@@ -4117,20 +4240,24 @@ function UI.OpenDungeonPlan(summary, previous, options)
         subtitle = subtitle .. "  ·  " .. L("progress.count", summary.done, summary.total)
     end
     if phase == "run" and options.wing then subtitle = subtitle .. "  ·  " .. guide.WingName(options.wing) end
-    local route = KH.DungeonRunStages[summary.zoneID]
     if route then
         navigation[#navigation + 1] = {label = L("boss.tab"), icon = "album", run = function()
-            local card = host and host.page or UI.questCard
-            local scroll, side = card.scroll:GetVerticalScroll(), card.sidebar.scroll:GetVerticalScroll()
-            UI.ShowBossRecords(host, false, route.name, function()
-                UI.OpenDungeonPlan(summary, previous, {phase = phase, wing = options.wing,
-                    stage = options.stage, host = host, scroll = scroll, sidebarScroll = side})
-            end)
+            remember()
+            UI.ShowBossRecords(host, false, route.name, reopen)
         end}
     end
-    local card = showCard(summary.zoneName, subtitle, sections, previous, nil, nil, nil, navigation,
+    card = showCard(summary.zoneName, subtitle, sections, previous, nil, nil, nil, navigation,
         {sidebar = sidebar, portrait = route and route.portrait, host = host, backLabel = L("chronicle.back_overview")})
-    card.dungeonRun = {summary = summary, previous = previous, phase = phase, wing = options.wing, stage = options.stage}
+    card.dungeonRun = {summary = summary, previous = previous, phase = phase, wing = options.wing,
+        stage = options.stage, positions = positions}
+    if stops and next(stops) then
+        card.refreshLoot = function()
+            if KH.BossLoot.RouteChanged(stops) then
+                remember()
+                reopen()
+            end
+        end
+    end
     local scrollOffset = options.scroll
     if scrollOffset and scrollOffset > 0 then
         card.scroll:SetVerticalScroll(math.min(scrollOffset, card.scroll:GetVerticalScrollRange()))
@@ -4562,7 +4689,7 @@ function UI.RefreshDungeonRun(summary)
         local run = card.dungeonRun
         local current = summary.zoneID == run.summary.zoneID and summary or run.summary
         UI.OpenDungeonPlan(current, run.previous, {
-            phase = run.phase, wing = run.wing, stage = run.stage, scroll = card.scroll:GetVerticalScroll(),
+            phase = run.phase, wing = run.wing, stage = run.stage, positions = run.positions, scroll = card.scroll:GetVerticalScroll(),
             sidebarScroll = card.sidebar.scroll:GetVerticalScroll(), host = host,
         })
     end

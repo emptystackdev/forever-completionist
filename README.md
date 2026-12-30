@@ -205,7 +205,7 @@ Open **What’s left?** with **`/fc here`**. In the example below, the player ha
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.44.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.45.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Use `/fc language` to choose **English** or **Polski** for all characters. If an earlier version switched to Polish unexpectedly, select **English** once to restore it.
 
@@ -274,6 +274,10 @@ The journal tracks successful encounters reported by the game for each character
 ## Dungeon plans
 
 Open **Instances → Dungeons** or use **`/fc dungeon`** to browse the 28 supported instances, with boss portraits and quest progress. Open a plan to find quests and an entrance map under **Before entry**, follow the route by stop or wing under **Inside**, and see grouped turn-ins under **After the run**.
+
+Use the **Before entry** checklist to jump to a group of quests and check your keys. The count includes keys carried in bags, on the keyring or equipped. Keys last seen in the bank are listed separately.
+
+Under **Inside**, choose a wing and select a boss portrait. The route shows missing set appearances and recipes for this character’s professions. Open the boss for the list. Shared stops have a separate link for each boss. Unchecked drops stay out of the missing count. **Back** restores the plan, selected stop and both scroll positions.
 
 The compact tracker can open on entering a supported dungeon with outstanding objectives. It shows the next stop, important warnings, and objectives to collect along the way. Open it manually in the instance with **Show compact panel** or **`/fc dungeon step`**. The gear in the header contains the automatic tracker, Ultra Completionist, window scale, and language settings.
 

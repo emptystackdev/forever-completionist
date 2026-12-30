@@ -2,7 +2,7 @@
 
 Brakuje Ci jednego questa do 100% strefy? Otwórz Kronikę, znajdź brakujące zadanie i sprawdź, gdzie je zacząć. Porównuj postępy swoich postaci, uzupełniaj kolekcje i zdobywaj osiągnięcia.
 
-Wersja 0.44.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja 0.45.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
 
 **Jak dotrzeć** podpowiada drogę w 105 zadaniach. W 102 z nich możesz zaznaczyć nowe punkty na mapie. W **The Twin Bears** (#92066) wybierz najpierw bramę w Azsharze, potem portal w tunelu. W **Deviate Hides** (#1486) karta wskaże górną grotę przy odbiorze i oddaniu zadania, a główne wejście podczas polowania. Po oddaniu zadania wskazówki znikną.
 
@@ -100,7 +100,9 @@ Kliknij **Co zostało?** lub wpisz `/fc tutaj`, aby sprawdzić questy, eksplorac
 
 W ustawieniach postaci możesz wyłączyć powiadomienia o ukończeniu lub sam dźwięk. Poza walką wpisz `/fc preview`, aby przetestować włączone powiadomienia.
 
-`/fc klucze` pokazuje klucze i skróty zdobyte przez tę postać. Odwiedź bank, aby odświeżyć położenie przedmiotów. W planie dungeonu otwórz **Przed wejściem → Klucze i skróty**.
+`/fc klucze` pokazuje klucze i skróty zdobyte przez tę postać. Odwiedź bank, aby odświeżyć położenie przedmiotów. Poza instancją wpisz `/fc dungeony` i wybierz dungeon. W zakładce **Przed wejściem** kliknij **Klucze przy sobie**. Licznik obejmuje torby, kółko na klucze i wyposażenie. Osobno zobaczysz liczbę kluczy ostatnio widzianych w banku. Z listy przygotowań możesz też przejść do konkretnej grupy zadań.
+
+W zakładce **W środku** wybierz skrzydło i kliknij portret na trasie. Przy bossie sprawdzisz liczbę brakujących części zestawów i przepisów dla Twoich profesji. Kliknij podgląd łupów, aby otworzyć ich listę. Jeśli na przystanku jest dwóch bossów, każdy ma własną kartę. Niesprawdzone przedmioty nie zwiększają liczby braków. Po kliknięciu **Wstecz** wrócisz do tego samego przystanku, z zachowanym przewinięciem obu kolumn.
 
 Po listę wyglądów i wskazówki zdobycia wejdź w **Kolekcje → Tabardy** albo wpisz `/fc tabardy`. W szczegółach questa znajdziesz XP, pieniądze, przedmioty gwarantowane i nagrody do wyboru. Jeśli gra nie wczytała jeszcze nagród, bazowe XP z Questie ma osobną etykietę.
 
@@ -213,7 +215,11 @@ Use **Report a bug** on any quest card to preview the diagnostic text and open t
 
 The review covered all 6,098 quest records in QuestieDB 1.1.10 for Forever, including 908 repeatable or scheduled records. The initial selection covers 28 quest IDs, including Fish in a Bucket, the Feralas yeti hides, The Medallion of Faith, Healthy Dragon Scale and the Dire Maul librams. Each character receives only the entries their faction and class can do. Scheduled tasks, repeat copies of standard quests, consumable or reputation exchanges without a distinct objective, transport and item replacements stay out. Entries depending on unconfirmed raid or world event releases also stay out. The reviewed IDs are in `Core.firstTurnInQuests`.
 
-The **Dungeons** tab lists 28 instances with boss portraits and tracked quest progress. Open a plan to see where to pick up quests, open the entrance map, and review follow-ups. The plans are available in English and Polish. The English quest cards use Questie’s objectives and locations.
+**Instances → Dungeons** lists 28 instances with boss portraits and tracked quest progress. Open a plan to see where to pick up quests, open the entrance map, and review follow-ups. The plans are available in English and Polish. The English quest cards use Questie’s objectives and locations.
+
+Use the **Before entry** checklist to jump to a group of quests and check your keys. The count includes keys carried in bags, on the keyring or equipped. Keys last seen in the bank are listed separately.
+
+Under **Inside**, choose a wing and select a boss portrait. The route shows missing set appearances and recipes for this character’s professions. Open the boss for the list. Shared stops have a separate link for each boss. Unchecked drops stay out of the missing count. **Back** restores the plan, selected stop and both scroll positions.
 
 The six Shaper’s Terrace objectives now count under the instance. The two unreleased Krol’dok No More! escorts and the Riverglades REUSEME placeholder are no longer required for completion. [Krol’dok quest data](https://www.60.tools/quests/95056-kroldok-no-more) · [All The Things in-game verification](https://github.com/ATTWoWAddon/AllTheThings/releases/tag/5.4.15)
 

@@ -82,19 +82,6 @@ local function pendingHint(state)
     if #lines > 0 then return table.concat(lines, "\n") end
 end
 
--- Profession notifications also fire when unrelated spells change. Preserve
--- focus, scroll and model rotation unless the visible drops really changed.
-local function sameDrops(a, b)
-    if a == b then return true end
-    if not a or not b or a.info ~= b.info or #a.missing ~= #b.missing then return false end
-    for k in pairs(a.pending) do if not b.pending[k] then return false end end
-    for k in pairs(b.pending) do if not a.pending[k] then return false end end
-    for i, v in ipairs(a.missing) do
-        if v.item ~= b.missing[i].item or v.name ~= b.missing[i].name then return false end
-    end
-    return true
-end
-
 local function lootSection(sections, row, host, remember)
     local actions = {}
     for _, drop in ipairs(row.missing) do
@@ -304,12 +291,12 @@ local function render(host, embedded, view, instance, boss, previous, index, off
                 return card.refreshBossJournal()
             end
             for i, row in ipairs(rows) do
-                if not sameDrops(row, loot[i]) then return card.refreshBossJournal() end
+                if not KH.BossLoot.SameDrops(row, loot[i]) then return card.refreshBossJournal() end
             end
         end
     elseif boss and KH.BossLoot.Reviewed(instance, boss) then
         card.refreshLoot = function()
-            if not sameDrops(drops, KH.BossLoot.ForBoss(instance, boss, query)) then card.refreshBossJournal() end
+            if not KH.BossLoot.SameDrops(drops, KH.BossLoot.ForBoss(instance, boss, query)) then card.refreshBossJournal() end
         end
     end
     if embedded and host == UI.chronicle.album.panel and UI.chronicle.album.category == "raids" then

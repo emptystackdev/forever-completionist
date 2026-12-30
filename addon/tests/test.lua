@@ -5508,6 +5508,9 @@ test("keys shortcut, preparation link and live bank reminder use the same key ca
     ui.OpenDungeonPlan(summary,nil,{phase="prepare"})
     local card = ui.questCard
     eq(card.sections[1].title:GetText(), KH.Locale.Text("keys.plan"))
+    local keyRow=card.sidebar.rows[1]
+    eq(keyRow.marker.text,"0/1")
+    eq(keyRow.hint.text,KH.Locale.Text("guide.plan_bank",1))
     local action = card.actions[1]
     eq(action:GetText(), "Scepter of Celebras")
     action.action()
@@ -5520,6 +5523,7 @@ test("keys shortcut, preparation link and live bank reminder use the same key ca
     eq(card.sections.nextStep.frame:IsShown(),false)
     card.previous()
     eq(card.dungeonRun.phase,"prepare")
+    eq(keyRow.marker.text,"1/1");assert(not keyRow.hint:IsShown())
     card:Hide()
     C_Item, KH.settings.dungeonKeys = items, settings
     KH.DungeonKeys.Scan("BANKFRAME_CLOSED")
@@ -12316,15 +12320,239 @@ do
         methods.TryOn,methods.Undress=try,clear
     end)
 
-    test("Release notes appear once per account and open the character overview",function()
+    test("Preparation index counts the actual rows, flags blocked quests and jumps to the right section",function()
+        for _,language in ipairs({"plPL","enUS"}) do
+            session(language,function(login)
+                local a=login()
+                local ui,L=a.UI,a.Locale.Text
+                local q={id=701,name="Before the raid",status="available"}
+                local blocked={id=702,name="Requires a key",status="blocked"}
+                local active={id=703,name="In the log",status="active"}
+                a.DungeonGuide.Checklist=function()
+                    return {before={q,blocked},outside={},preparation={},run={active},uncertain={},optional={}},
+                        nil,{{title="Step",body="Check the entrance",quest=q}}
+                end
+                a.DungeonKeys.ForDungeon=function()return {}end
+                a.Adapter.QuestStart=function()return {"Town"}end
+                ui.OpenDungeonPlan({zoneID=2100,zoneName="Maraudon",rows={}},nil,{phase="prepare"})
+                local page=ui.questCard
+                local rows=page.sidebar.rows
+                eq(page.sidebar.title.text,L("guide.plan_checklist"))
+                eq(rows[1].caption.text,L("guide.plan_pickup"));eq(rows[1].marker.text,"2")
+                eq(rows[1].hint.text,L("guide.plan_locked",1))
+                eq(rows[2].caption.text,L("quest.in_progress"));eq(rows[2].marker.text,"1")
+                eq(rows[3].caption.text,"Step");eq(rows[3].marker.text,"")
+                page.scroll.GetVerticalScrollRange=function()return 800 end
+                rows[1].action()
+                eq(page.scroll:GetVerticalScroll(),page.sections[2].offset)
+                assert(page.sections[2].offset>0)
+                rows[2].action()
+                eq(page.scroll:GetVerticalScroll(),page.sections[3].offset)
+                page:Hide()
+            end)
+        end
+    end)
+
+    test("Dungeon routes use encounter names in this instance and count shared loot once at a stop",function()
+        session("enUS",function(login)
+            local a=login()
+            local loot=a.BossLoot
+            local paired={sourceName="Immol'thar / Prince Tortheldrin"}
+            local other={sourceName="Ras Frostwhisper",display=14173}
+            local stops=loot.ForRoute("Dire Maul",{paired,other})
+            eq(#stops[paired].bosses,2);eq(stops[other],nil)
+            eq(stops[paired].bosses[1].info.name,"Immol'thar")
+            eq(stops[paired].bosses[2].info.name,"Prince Tortheldrin")
+            local shared={sourceName="Doctor Theolen Krastinov / Instructor Malicia / Instructor Malicia"}
+            local unknown={sourceName="Great Ossuary"}
+            a.GearSets.Piece=function(set,index)
+                return {name="Test item",status="missing"}
+            end
+            a.RecipeBook.SetActive({})
+            stops=loot.ForRoute("Scholomance",{shared,unknown})
+            eq(stops[unknown],nil);eq(#stops[shared].bosses,2)
+            eq(#stops[shared].bosses[1].drops.missing,5)
+            eq(#stops[shared].bosses[2].drops.missing,5)
+            eq(stops[shared].missing,5)
+            local empty={sourceName="Warosh / Urok Doomhowl"}
+            eq(loot.ForRoute("Blackrock Spire",{empty})[empty].bosses[1].info.name,"Urok Doomhowl")
+        end)
+    end)
+
+    test("Plan portraits and loot refresh from profession data without adding objectives or showing unknown drops as missing",function()
+        for _,language in ipairs({"plPL","enUS"}) do
+            session(language,function(login)
+                local portrait,api=SetPortraitTextureFromCreatureDisplayID,C_TransmogCollection
+                SetPortraitTextureFromCreatureDisplayID=function(texture,id)texture:SetTexture(id)end
+                C_TransmogCollection=nil
+                local a=login()
+                local ui,book,L=a.UI,a.RecipeBook,a.Locale.Text
+                local skills={[171]=true}
+                book.PlayerSkills=function()return skills end
+                book.SetActive(skills)
+                a.settings.tradeRecipes[17637]=nil
+                a.settings.recipeScans[171]=nil
+                local summary={zoneID=2057,zoneName="Scholomance",rows={}}
+                local pending=a.DungeonGuide.Run(summary).pending
+                ui.OpenDungeonRun(summary)
+                local page,ras=ui.questCard
+                for _,row in ipairs(page.sidebar.rows) do
+                    if row.caption.text=="Ras Frostwhisper" then ras=row end
+                end
+                eq(ras.badge.art.portraitDisplay,7919)
+                eq(ras.hint.text,L("guide.plan_check"))
+                ras.action()
+                assert(page.copyText:find(L("guide.plan_unchecked"),1,true))
+                local saved=page.refreshLoot
+                ui.RefreshCollection("sets");ui.RefreshCollection("recipes")
+                eq(saved,page.refreshLoot)
+                eq(ras.caption.text,"Ras Frostwhisper")
+                a.settings.tradeRecipes[17637]=false
+                ui.RefreshCollection("recipes")
+                eq(ras.hint.text,L("guide.plan_missing",1))
+                eq(page.actions[1].rewardItem,13521)
+                eq(page.actions[1].text,L("guide.plan_drops",1))
+                page.actions[1].action()
+                eq(page.TitleText.text,"Ras Frostwhisper");eq(page.actions[1].rewardItem,13521)
+                page.previous()
+                eq(page.dungeonRun.stage,"Ras Frostwhisper")
+                a.settings.tradeRecipes[17637]=true
+                ui.RefreshCollection("recipes")
+                assert(not ras.hint:IsShown() or ras.hint.text==L("guide.plan_check"))
+                assert(not page.actions[1].rewardItem)
+                eq(a.DungeonGuide.Run(summary).pending,pending)
+                SetPortraitTextureFromCreatureDisplayID=nil
+                ui.RefreshDungeonRun(summary)
+                assert(not ras.badge:IsShown() and ras.icon:IsShown())
+                page:Hide()
+                SetPortraitTextureFromCreatureDisplayID,C_TransmogCollection=portrait,api
+            end)
+        end
+    end)
+
+    test("Inside keeps the wing, stop and both scroll offsets across boss, quest, list, phase and exit returns in both hosts",function()
+        session("plPL",function(login)
+            local quests,old=activeIDs,data[7044]
+            data[7044]={name="Legends of Maraudon",zoneOrSort=2100,requiredRaces=0}
+            activeIDs={[7044]=true}
+            local a=login()
+            local ui=a.UI
+            local summary={zoneID=2100,zoneName="Maraudon",rows={}}
+            for _,chronicle in ipairs({false,true}) do
+                if chronicle then ui.OpenChronicle() end
+                local host=chronicle and ui.chronicle or nil
+                local function back()
+                    if host then host.pageBack.scripts.OnClick(host.pageBack) else ui.questCard.previous() end
+                end
+                ui.OpenDungeonPlan(summary,nil,{phase="run",wing="Purple",host=host})
+                local page=host and host.page or ui.questCard
+                local side=page.sidebar
+                local function check()
+                    eq(page.dungeonRun.phase,"run");eq(page.dungeonRun.wing,"Purple")
+                    eq(page.dungeonRun.stage,"Lord Vyletongue")
+                    eq(page.scroll:GetVerticalScroll(),56);eq(side.scroll:GetVerticalScroll(),78)
+                    if host then assert(host.page:IsVisible() and not ui.questCard:IsShown()) end
+                end
+                page.scroll.GetVerticalScrollRange=function()return 500 end
+                side.scroll.GetVerticalScrollRange=function()return 300 end
+                side.scroll:SetVerticalScroll(78)
+                for _,row in ipairs(side.rows) do
+                    if row:IsShown() and row.caption.text=="Lord Vyletongue" then row.action();break end
+                end
+                page.scroll:SetVerticalScroll(56)
+                check()
+                eq(page.actions[1].text,"Legends of Maraudon")
+                page.actions[1].action()
+                eq(page.quest.id,7044)
+                page.scroll:SetVerticalScroll(4);side.scroll:SetVerticalScroll(1)
+                back();check()
+                page.actions[2].action()
+                eq(page.TitleText.text,"Lord Vyletongue")
+                page.scroll:SetVerticalScroll(9)
+                back();check()
+                page.navigation[4].action()
+                back();check()
+                side.action.action();eq(page.dungeonRun.phase,"exit")
+                ui.RefreshDungeonRun(summary)
+                side.action.action();check()
+                page.navigation[1].action();eq(page.dungeonRun.phase,"prepare")
+                page.navigation[2].action();check()
+                local function wing(name)
+                    for _,row in ipairs(side.rows) do
+                        if row:IsShown() and row.caption.text==a.DungeonGuide.WingName(name) then
+                            return row.action()
+                        end
+                    end
+                    error("Missing wing "..name)
+                end
+                wing("Orange")
+                eq(page.dungeonRun.wing,"Orange");eq(page.dungeonRun.stage,nil)
+                eq(page.scroll:GetVerticalScroll(),0);eq(side.scroll:GetVerticalScroll(),0)
+                wing("Purple");check()
+                page.scroll.GetVerticalScrollRange=function()return 16 end
+                ui.RefreshDungeonRun(summary)
+                eq(page.scroll:GetVerticalScroll(),16)
+                page:Hide()
+            end
+            activeIDs,data[7044]=quests,old
+        end)
+    end)
+
+    test("All dungeon plans fit the sidebar in English and Polish and release pooled portraits on return to preparation",function()
+        for _,language in ipairs({"plPL","enUS"}) do
+            session(language,function(login)
+                local a=login()
+                local portrait=SetPortraitTextureFromCreatureDisplayID
+                SetPortraitTextureFromCreatureDisplayID=function(texture,id)texture:SetTexture(id)end
+                local count,portraits=0,0
+                for area,route in pairs(a.DungeonRunStages) do
+                    if area==route.area then
+                        count=count+1
+                        local summary={zoneID=area,zoneName=route.name,rows={}}
+                        a.UI.OpenDungeonRun(summary)
+                        local page=a.UI.questCard
+                        for _,phase in ipairs({"run","prepare"}) do
+                            if phase=="prepare" then page.navigation[1].action() end
+                            local bottom=0
+                            for _,row in ipairs(page.sidebar.rows) do
+                                if row:IsShown() then
+                                    local b=bounds(row,page.sidebar.content)
+                                    assert(b.y>=bottom);bottom=b.y+b.h
+                                    local cap=bounds(row.caption,row)
+                                    assert(cap.y>=0 and cap.y+cap.h<=row.height and cap.w>0)
+                                    if row.badge and row.badge:IsShown() then
+                                        eq(phase,"run")
+                                        portraits=portraits+1
+                                        local badge,icon=bounds(row.badge,row),bounds(row.icon,row)
+                                        assert(badge.x+badge.w<cap.x and cap.x+cap.w<icon.x)
+                                    end
+                                    if row.hint and row.hint:IsShown() then
+                                        local hint=bounds(row.hint,row)
+                                        assert(hint.y>=cap.y+cap.h and hint.y+hint.h<=row.height)
+                                    end
+                                    if row.marker.text~="" then assert(cap.x+cap.w<=bounds(row.marker,row).x) end
+                                end
+                            end
+                            assert(bottom<=page.sidebar.content.height)
+                        end
+                    end
+                end
+                eq(count,28);assert(portraits>=100)
+                a.UI.questCard:Hide()
+                SetPortraitTextureFromCreatureDisplayID=portrait
+            end)
+        end
+    end)
+
+    test("Release notes appear once per account and open dungeon plans",function()
         for _,language in ipairs({"plPL","enUS"}) do
             session(language,function(login,state,prefs)
-                prefs.lastNews="0.43.0"
+                prefs.lastNews="0.44.0"
                 local a,send=login()
                 local f=a.UI.news
                 assert(f and f:IsShown())
-                eq(prefs.lastNews,"0.44.0")
-                assert(f.TitleText.text:find("0.44.0",1,true))
+                eq(prefs.lastNews,"0.45.0")
+                assert(f.TitleText.text:find("0.45.0",1,true))
                 f.dismiss.scripts.OnClick()
                 send("PLAYER_ENTERING_WORLD");drain();assert(not f:IsShown())
                 state.guid="Player-11-002"
@@ -12337,10 +12565,8 @@ do
                 manual.open.scripts.OnClick()
                 assert(not manual:IsShown())
                 assert(not alt.UI.questCard:IsShown())
-                local p=alt.UI.chronicle.roster
-                assert(p:IsVisible() and p.overview:IsVisible())
-                eq(p.selected,state.guid)
-                eq(p.view,"overview")
+                assert(alt.UI.frame:IsShown())
+                eq(alt.settings.view,"dungeons")
             end)
         end
     end)
@@ -12358,7 +12584,7 @@ do
             a.WhatsNew.Schedule();inCombat=true;drain()
             eq(prefs.lastNews,"0.34.1");assert(not a.UI.news:IsShown())
             inCombat=false;send("PLAYER_REGEN_ENABLED");drain()
-            assert(a.UI.news:IsShown());eq(prefs.lastNews,"0.44.0")
+            assert(a.UI.news:IsShown());eq(prefs.lastNews,"0.45.0")
         end)
     end)
 
@@ -12409,7 +12635,7 @@ do
             assert(not a.UI.news:IsShown() and prefs.lastNews==nil)
             a.UI.questCard:Hide();drain()
             assert(a.UI.news:IsShown())
-            eq(prefs.lastNews,"0.44.0")
+            eq(prefs.lastNews,"0.45.0")
             assert(not login().UI.news)
         end)
     end)

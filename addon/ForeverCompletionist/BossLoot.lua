@@ -173,6 +173,61 @@ function Loot.ForBoss(instance, name, query)
     if row.eligible or next(row.pending) then return row end
 end
 
+-- Read just the stops on this wing. A stop may name a boss and a quest
+-- object, or two bosses sharing a drop. Only journal names in this instance
+-- qualify. The display ID can belong to several different encounters.
+function Loot.ForRoute(instance, stages)
+    local read = reader()
+    local stops = {}
+    for _, stage in ipairs(stages) do
+        local stop = {bosses = {}, missing = 0}
+        local seen, items = {}, {}
+        for name in (stage.sourceName or ""):gmatch("[^/]+") do
+            local info = Journal.Find(instance, name)
+            if info and not seen[info] then
+                seen[info] = true
+                local row = byBoss[info] and read(byBoss[info])
+                stop.bosses[#stop.bosses + 1] = {info = info, drops = row}
+                if row then
+                    if next(row.pending) then stop.pending = true end
+                    for _, drop in ipairs(row.missing) do
+                        if not items[drop.item] then
+                            items[drop.item] = true
+                            stop.missing = stop.missing + 1
+                        end
+                    end
+                end
+            end
+        end
+        if #stop.bosses > 0 then stops[stage] = stop end
+    end
+    return stops
+end
+
+-- Profession notifications also fire when unrelated spells change. Preserve
+-- focus, scroll and model rotation unless the visible drops really changed.
+function Loot.SameDrops(a, b)
+    if a == b then return true end
+    if not a or not b or a.info ~= b.info or a.eligible ~= b.eligible
+        or #a.missing ~= #b.missing then return false end
+    for k in pairs(a.pending) do if not b.pending[k] then return false end end
+    for k in pairs(b.pending) do if not a.pending[k] then return false end end
+    for i, v in ipairs(a.missing) do
+        if v.item ~= b.missing[i].item or v.name ~= b.missing[i].name then return false end
+    end
+    return true
+end
+
+function Loot.RouteChanged(stops)
+    local read = reader()
+    for _, stop in pairs(stops) do
+        for _, boss in ipairs(stop.bosses) do
+            if boss.drops and not Loot.SameDrops(boss.drops, read(byBoss[boss.info])) then return true end
+        end
+    end
+    return false
+end
+
 function Loot.List(query)
     local read, state = reader(query)
     local rows = {}

@@ -4,7 +4,7 @@ local News = {}
 KH.WhatsNew = News
 
 -- Bump only when the release has new player-facing notes. Hotfixes can reuse them.
-local edition = "0.44.0"
+local edition = "0.45.0"
 local pending, scheduled
 
 function News.Start(prefs, returning)
@@ -36,9 +36,9 @@ local function create()
     table.insert(UISpecialFrames,"ForeverCompletionistWhatsNew")
     local y = 81
     for _, section in ipairs({
-        {"wallet","INV_Misc_Coin_01"},
-        {"storage","INV_Misc_Bag_10"},
-        {"inventory","INV_Ingot_02"},
+        {"plan","INV_Misc_Key_12"},
+        {"route","INV_Chest_Chain_03"},
+        {"resume","INV_Misc_Map_01"},
     }) do
         local icon = Skin.FramedIcon(frame,25,-y,43)
         icon:SetTexture("Interface\\Icons\\" .. section[2])
@@ -65,7 +65,8 @@ local function create()
     end
     frame.open = button("news.open",24,274,function()
         if InCombatLockdown() then print(KH.displayName .. " · " .. L("quest.open_after_combat")); return end
-        KH.Characters.Open(nil, "overview")
+        if UI.ChronicleVisible() then UI.chronicle:Hide() end
+        UI.OpenDungeonShortcut()
     end)
     frame.dismiss = button("news.close",308,162)
     frame:SetSize(494,y+93)
