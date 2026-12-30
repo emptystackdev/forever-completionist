@@ -281,7 +281,11 @@ Under **Inside**, choose a wing and select a boss portrait. The route shows miss
 
 The compact tracker can open on entering a supported dungeon with outstanding objectives. It shows the next stop, important warnings, and objectives to collect along the way. Open it manually in the instance with **Show compact panel** or **`/fc dungeon step`**. The gear in the header contains the automatic tracker, Ultra Completionist, window scale, and language settings.
 
-[Preview the Alcaz Prison route](docs/images/alcaz-dungeon-plan.png) · [See the in-instance tracker](docs/images/dungeon-tracker.png)
+![Maraudon before entry with the Scepter of Celebras in the bank and three quest pickups, including one locked quest](docs/images/maraudon-checklist.png)
+
+[See missing loot in Scholomance](docs/images/scholomance-loot.png) · [Follow the Alcaz Prison route](docs/images/alcaz-dungeon-plan.png) · [See the in-instance tracker](docs/images/dungeon-tracker.png)
+
+_Dungeon previews use sample progress. The route previews use illustrative icons in place of in-game portraits._
 
 ### Keys and shortcuts
 
