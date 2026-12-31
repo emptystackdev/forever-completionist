@@ -7414,6 +7414,36 @@ do
         RequestRaidInfo,GetNumSavedInstances,GetSavedInstanceInfo=request,count,saved
     end
 
+    test("Refresh and Boss journal share a row clear of the lockout summary in both languages",function()
+        for _,lang in ipairs({"plPL","enUS"}) do
+            lockoutSession(lang,function(a,send,s,L)
+                a.UI.OpenBossJournal("resets")
+                local page=a.UI.chronicle.album.panel.page
+                local function checkHeader()
+                    assert(page.headerAction:IsVisible() and page.back:IsVisible())
+                    local refresh,back=bounds(page.headerAction,page),bounds(page.back,page)
+                    local title,meta=bounds(page.TitleText,page),bounds(page.meta,page)
+                    eq(refresh.y,back.y);eq(refresh.h,back.h)
+                    assert(refresh.x+refresh.w+10<=back.x and back.x+back.w<=page.width-page.inset)
+                    assert(title.x+title.w+10<=refresh.x and meta.x==title.x)
+                    assert(meta.y>=back.y+back.h+8 and meta.y>=title.y+title.h)
+                    assert(bounds(page.scroll,page).y>=meta.y+meta.h+4)
+                end
+                checkHeader()
+                send("UPDATE_INSTANCE_INFO")
+                assert(page.copyText:find(L("locks.active",0),1,true))
+                checkHeader()
+                page.headerAction.scripts.OnClick(page.headerAction)
+                s.rows={{name="Onyxia's Lair",locked=true,seconds=3600,raid=true,id=1}}
+                send("UPDATE_INSTANCE_INFO")
+                checkHeader()
+                page.back.scripts.OnClick(page.back)
+                eq(page.TitleText.text,L("boss.title"))
+                assert(not page.back:IsVisible())
+            end)
+        end
+    end)
+
     test("Resets show confirmed IDs in time order and keep current progress separate from lifetime wins",function()
         for _,lang in ipairs({"plPL","enUS"}) do
             lockoutSession(lang,function(a,send,s,L)
