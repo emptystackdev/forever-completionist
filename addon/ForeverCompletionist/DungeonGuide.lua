@@ -521,7 +521,7 @@ function Guide.Run(summary, wing, snapshot, options)
                 local title = stageTitle(stage[1])
                 if stageWing and not wing then title = Guide.WingName(stageWing) .. " / " .. title end
                 result.stages[#result.stages + 1] = {
-                    title = title, note = stage.note and L(stage.note), rows = rows, pending = pending,
+                    title = title, sourceName = stage[1], note = stage.note and L(stage.note), rows = rows, pending = pending,
                     art = stage.art, wing = stage.wing, display = stage.display,
                     direction = stage.direction and L(stage.direction), encounter = stage.encounter, defeated = defeated,
                     bossPending = bossPending,

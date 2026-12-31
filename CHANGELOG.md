@@ -1,5 +1,21 @@
 # Forever Completionist
 
+## 0.45.0
+
+### English
+
+- **Check before you leave.** Open **Instances → Dungeons** or type `/fc dungeon` outside an instance. Choose a dungeon and use the checklist under **Before entry** to jump to a quest group. See how many keys you have with you, which are in the bank and how many quests have unmet requirements.
+- **Find your stop.** Under **Inside**, select a portrait on the route to open that encounter. Shared stops let you inspect each boss separately.
+- **See what you still need.** The route shows counts for missing set pieces and recipes for your professions. Select a stop for an item preview, then open the boss to see the list. Unchecked items stay separate. Loot does not affect quest progress or achievements.
+- **Pick up where you left off.** Back from a quest, key or boss restores the plan and the scroll positions of both columns. Returning to **Inside** also keeps your wing and selected stop.
+
+### Polski
+
+- **Sprawdź przygotowania.** Poza instancją wpisz `/fc dungeony` lub otwórz **Instancje → Dungeony**. Wybierz dungeon. W zakładce **Przed wejściem** przejdziesz z listy do konkretnej grupy zadań. Zobaczysz, ile kluczy jest przy Tobie, ile w banku i które zadania mają niespełnione wymagania.
+- **Znajdź przystanek.** W zakładce **W środku** wybierz portret na trasie. Jeśli na jednym przystanku jest dwóch bossów, możesz otworzyć kartę każdego z osobna.
+- **Sprawdź łupy.** Przy bossach zobaczysz, ilu części zestawów i przepisów dla Twoich profesji brakuje. Wybierz przystanek, żeby podejrzeć przedmiot, a potem otwórz kartę bossa z listą. Niesprawdzone łupy nie powiększają liczby braków. Łupy nie wpływają na postęp zadań ani osiągnięcia.
+- **Wróć do tego samego miejsca.** Po powrocie z zadania, klucza lub bossa obie kolumny zachowują przewinięcie. Po ponownym wybraniu zakładki **W środku** wrócisz do tego samego skrzydła i przystanku.
+
 ## 0.44.0
 
 ### English
