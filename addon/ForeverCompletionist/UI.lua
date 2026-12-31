@@ -1623,10 +1623,6 @@ local function createQuestCard(host, embedded)
     f.copy = copy
     f.back = button(f, L("panel.back"), inset, footer, embedded and 150 or 96,
         function() if f.previous then f.previous() end end, embedded and "standard" or "primary", embedded and 12 or nil)
-    if embedded then
-        f.back:ClearAllPoints()
-        f.back:SetPoint("TOPRIGHT", -inset, -12)
-    end
     f.report = button(f, L("report.quest_title"), CARD_INSET, footer, 120, function()
         if f.quest then openQuestReport(f.quest) end
     end, "standard")
@@ -2467,6 +2463,7 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
     end
     f.refreshLibrary, f.collection, f.refreshChecklist = nil, previewData, nil
     f.refreshReputations, f.refreshRaids, f.refreshBossJournal = nil, nil, nil
+    f.updateLockouts = nil
     f.refreshGearSet, f.refreshSecrets, f.refreshLoot = nil, nil, nil
     local sidebar = presentation and presentation.sidebar
     local extra = sidebar and CARD_SIDEBAR_WIDTH or 0
@@ -2481,12 +2478,16 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
     end
     if sidebar and not presentation.plainTitle then renderCardPortrait(f, presentation.portrait)
     elseif f.cover then f.cover:Hide() end
-    local titleEnd = width - (embedded and previous and 175 or 54)
+    local titleEnd = width - 54
     local visit = presentation and presentation.visit
     local titleTop = embedded and 12 or 13
     if visit then
         titleInset, titleEnd = 72, width - inset
         titleTop = journalQuestHeader(f, visit, quest, width)
+    elseif embedded and previous then
+        f.back:ClearAllPoints()
+        f.back:SetPoint("TOPRIGHT", -inset, -titleTop)
+        titleEnd = width - inset - f.back:GetWidth() - 10
     end
     local filter = presentation and presentation.headerFilter
     if filter then
@@ -2510,6 +2511,32 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
         f.headerFilter:Hide()
         f.headerFilter.change = nil
     end
+    local action = presentation and presentation.headerAction
+    local paired = action and embedded and previous and not visit
+    if action then
+        local b = f.headerAction
+        if not b then
+            b = button(f, "", 0, 0, 1, function(self) self.action() end, "standard", 12)
+            f.headerAction = b
+            buttonIcon(b, action.icon)
+        end
+        b.action = action.run
+        b:SetText(action.label)
+        Skin.SetIcon(b.icon, action.icon, true)
+        b:SetWidth(math.ceil(b.caption:GetUnboundedStringWidth()) + 38)
+        b:ClearAllPoints()
+        if not previous and not filter and embedded then titleEnd = width - inset end
+        titleEnd = titleEnd - b:GetWidth()
+        b:SetPoint("TOPLEFT", titleEnd, paired and -titleTop or -10)
+        titleEnd = titleEnd - 12
+        b:SetEnabled(not action.disabled)
+        b:SetScript("OnUpdate", action.tick)
+        b:Show()
+    elseif f.headerAction then
+        f.headerAction:SetScript("OnUpdate", nil)
+        f.headerAction.action = nil
+        f.headerAction:Hide()
+    end
     f.TitleText:ClearAllPoints()
     f.TitleText:SetPoint("TOPLEFT", titleInset, -titleTop)
     f.TitleText:SetWidth(titleEnd - titleInset)
@@ -2522,6 +2549,10 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
     local titleHeight = math.ceil(f.TitleText:GetStringHeight())
     f.TitleText:SetHeight(titleHeight + 3)
     local metaTop = (visit and titleTop or 13) + titleHeight + 6
+    -- On the lockout page the full-width summary belongs below both controls.
+    if paired then
+        metaTop = math.max(metaTop, titleTop + math.max(f.back:GetHeight(), f.headerAction:GetHeight()) + 8)
+    end
     f.meta:ClearAllPoints()
     f.meta:SetPoint("TOPLEFT", titleInset, -metaTop)
     f.meta:SetWidth(width - titleInset - inset)
@@ -2535,7 +2566,7 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
         Skin.HeaderHeight(f, headerHeight)
         f.dragHandle:SetHeight(headerHeight - 5)
     end
-    local pageTop = embedded and math.max(48, metaTop + metaHeight + 4) or headerHeight + 10
+    local pageTop = embedded and math.max(48, metaTop + metaHeight + (paired and 10 or 4)) or headerHeight + 10
     if visit then
         f.journalHeader.paper:SetHeight(headerHeight - 2)
         f.journalHeader.line:ClearAllPoints()

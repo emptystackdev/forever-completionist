@@ -2,7 +2,7 @@
 
 Brakuje Ci jednego questa do 100% strefy? Otwórz Kronikę, znajdź brakujące zadanie i sprawdź, gdzie je zacząć. Porównuj postępy swoich postaci, uzupełniaj kolekcje i zdobywaj osiągnięcia.
 
-Wersja 0.45.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja 0.46.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
 
 **Jak dotrzeć** podpowiada drogę w 105 zadaniach. W 102 z nich możesz zaznaczyć nowe punkty na mapie. W **The Twin Bears** (#92066) wybierz najpierw bramę w Azsharze, potem portal w tunelu. W **Deviate Hides** (#1486) karta wskaże górną grotę przy odbiorze i oddaniu zadania, a główne wejście podczas polowania. Po oddaniu zadania wskazówki znikną.
 
@@ -51,6 +51,10 @@ W zakładce **Postęp** sprawdzisz kolejny próg questów, dwie rozpoczęte stre
 Po aktualizacji zaloguj się raz na każdą postać i poczekaj na załadowanie licznika questów. Addon zapisuje wyniki lokalnie. Podgląd pokazuje datę ostatniego odczytu questów i nie zmienia punktów na mapie aktualnej postaci.
 
 **Dziennik bossów** otworzysz przez **Instancje → Bossowie** albo `/fc bossowie` poza walką. W Kronice wybierz dungeon lub rajd, a potem bossa, żeby sprawdzić daty i źródła zwycięstw tej postaci. Dziennik wczytuje jednorazowo wcześniejsze walki z datą z opcjonalnego Forever Dungeon Journal. Nowe zwycięstwa zapisuje samodzielnie, gdy gra potwierdzi wygraną. Brak zapisu może oznaczać lukę w historii. Walki nie zmieniają procentu ukończonych zadań.
+
+**Blokady instancji.** W Dzienniku bossów kliknij **Resety** lub wpisz `/fc resety` poza walką. Najbliższy znany reset jest na górze. Godziny są lokalne. Lista obejmuje wyłącznie aktywne blokady zgłoszone przez grę dla tej postaci. Jeśli gra nie podała terminu, wpis nadal będzie widoczny. Przy niepełnej odpowiedzi użyj **Odśwież**. Pusta lista nie gwarantuje prawa do łupu.
+
+Licznik bossów przy blokadzie opisuje bieżący zapis instancji. **Historia postaci** pokazuje zwycięstwa według dni, od najnowszych, także bez aktywnych blokad. Przy każdym znajdziesz bossa, instancję, godzinę lokalną i źródło zapisu. Strzałkami przejdziesz do starszych wpisów. Wybierz bossa, żeby zobaczyć wszystkie zwycięstwa nad nim. Przycisk **Wstecz** przywróci tę samą stronę.
 
 **Bossowie → Łupy** lub `/fc lupy` poza walką pokazuje, do których bossów warto wrócić. Baza obejmuje 113 części zestawów i 190 przepisów od 166 bossów w 25 dungeonach. Wpisz nazwę skrzydła, bossa, przedmiotu, zestawu albo ID. Kliknij bossa, potem łup. Wyszukane przedmioty pojawią się na początku listy. Na karcie przepisu zobaczysz również innych bossów, z których wypada. Wstecz prowadzi do bossa i poprzednich wyników. Każdy łup liczy się raz, a pasek łupów jest niezależny od zwycięstw i postępu zadań.
 
@@ -149,6 +153,10 @@ Activity includes repeat turn-ins. The game supplies XP and money for new turn-i
 **Moving to another computer.** WoW stores the archive for each character in `_forever_/WTF/Account/<account>/<realm>/<character>/SavedVariables/ForeverCompletionist.lua`. The archive keeps Questie entries separate from new turn-ins. With the game closed, copy `_forever_/WTF/Account` to preserve account settings and Questie history too. Back up any existing saves on the destination PC first. Replacing a file does not merge histories.
 
 Open **Instances → Bosses** or type **`/fc bosses`** outside combat. Select an instance and a boss for a dated history of victories on this character. Both dungeon plans and raid cards also link directly to the instance history. Forever Completionist records new successful encounters and imports earlier dated boss credits once from the optional Forever Dungeon Journal. Missing history does not affect quest percentages.
+
+**Instance lockouts.** Select **Resets** in the Boss journal or type `/fc resets` outside combat. The earliest known reset appears first, in local time. Only active lockouts reported by the game for this character appear here. Saves with no known reset time stay on the list. Use **Refresh** if the game returns incomplete information. An empty list does not guarantee loot eligibility.
+
+Boss counts on a lockout describe that save. **Character history** lists this character’s victories by day, newest first, even with no active lockouts. Each entry shows the boss, instance, local time and source. Use the arrows to browse older victories. Select a boss to see all your victories against it. Back returns to the same page.
 
 **Bosses → Loot** or `/fc loot` outside combat lists bosses with missing set appearances and recipes. The catalog covers 113 set pieces and 190 recipes from 166 bosses in 25 dungeons. Search by boss, wing, set, item or ID. Select a boss to see matching drops first, then a drop for its set or recipe card. Recipes list alternative bosses and keep the selected boss as your next step. Back returns to the boss and your results. Each item counts once on the loot bar, independently of boss wins and quests.
 
@@ -306,6 +314,7 @@ Wersja 0.3.0 zachowuje reguły liczenia: `Core.lua` jest identyczny bajtowo z we
 | `/fc rajdy` lub `/fc raids` | Dostęp do rajdów, wejścia i zapasy postaci |
 | `/fc lupy` lub `/fc loot` | Brakujące części zestawów i przepisy z dungeonów |
 | `/fc bossowie` lub `/fc bosses` | Dziennik pokonanych bossów w dungeonach i rajdach |
+| `/fc resety` lub `/fc resets` | Blokady instancji i najbliższy znany reset |
 | `/fc auto` | Śledzenie bieżącej strefy |
 | `/fc reset` | Przywrócenie położenia i skali oraz pokazanie panelu |
 | `/fc raport` | Raport wybranej strefy |

@@ -20,6 +20,15 @@ local function key(name)
 end
 Journal.SearchKey = key
 
+-- A saved ID can use a localized name or a wing name. Only link to a
+-- confirmed catalog entry, never create a journal record from a lockout.
+function Journal.SavedZone(name, map, isRaid)
+    local route = isRaid ~= true and KH.DungeonRunStages[KH.DungeonAreasByInstance[map]]
+    local zone = route and route.name or aliases[name] or name
+    if isRaid ~= false and raids[zone] then return zone end
+    if isRaid ~= true and aliases[zone] then return zone end
+end
+
 function Journal.Find(zone, name)
     if not name or not KH.BossData[zone] then return end
     local lookup = profiles[zone]

@@ -338,6 +338,7 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
     elseif command == "rares" or command == "rare" or command == "rzadkie" then KH.UI.ShowCompact("rares")
     elseif command == "raids" or command == "raid" or command == "rajdy" then KH.UI.OpenRaids()
     elseif command == "bosses" or command == "bossowie" or command == "journal" then KH.UI.OpenBossJournal()
+    elseif command == "resets" or command == "resety" or command == "lockouts" then KH.UI.OpenBossJournal("resets")
     elseif command == "loot" or command == "lupy" or command == "łupy" then KH.UI.OpenBossJournal("loot")
     elseif command == "rep" or command == "reputations" or command == "reputacje" then
         KH.UI.OpenReputations(KH.UI.ChronicleVisible() and KH.UI.chronicle or nil)
@@ -405,6 +406,12 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     if started then KH.AltStorage.Event(event, ...) end
     if event == "UPDATE_FACTION" or event == "QUEST_TURNED_IN" or event == "QUEST_ACCEPTED"
         or event == "QUEST_REMOVED" or event == "PLAYER_ENTERING_WORLD" then reputationsDirty = true end
+    if started and (event == "UPDATE_INSTANCE_INFO" or event == "PLAYER_REGEN_ENABLED"
+        or event == "PLAYER_ENTERING_WORLD") then
+        local frame = KH.UI.chronicle
+        local page = frame and frame.album.panel.page
+        if page and page.updateLockouts and page:IsVisible() then page.updateLockouts(event) end
+    end
     if event == "PLAYER_LOGIN" then init()
     elseif event == "PLAYER_LOGOUT" then
         if started then characters.Identify() end
@@ -562,6 +569,7 @@ eventFrame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 eventFrame:RegisterEvent("QUEST_TURNED_IN")
 eventFrame:RegisterEvent("ENCOUNTER_END")
 eventFrame:RegisterEvent("BOSS_KILL")
+pcall(eventFrame.RegisterEvent, eventFrame, "UPDATE_INSTANCE_INFO")
 eventFrame:RegisterEvent("QUEST_LOG_UPDATE")
 eventFrame:RegisterEvent("QUEST_ACCEPTED")
 eventFrame:RegisterEvent("QUEST_REMOVED")

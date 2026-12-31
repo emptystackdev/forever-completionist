@@ -205,7 +205,7 @@ Open **What’s left?** with **`/fc here`**. In the example below, the player ha
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.45.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.46.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Use `/fc language` to choose **English** or **Polski** for all characters. If an earlier version switched to Polish unexpectedly, select **English** once to restore it.
 
@@ -258,6 +258,20 @@ If you’ve finished one objective, the **Next step** on the quest card highligh
 ## Boss journal
 
 Open **Instances → Bosses** or type `/fc bosses` outside combat. In the Chronicle, browse recent victories or choose **Dungeons** or **Raids**. Select a boss to see when you first defeated it, how often you won and where each record came from. A dungeon plan or raid card also opens the journal for that instance.
+
+### When can I run Onyxia again?
+
+Select **Resets** in the Boss journal or type `/fc resets` outside combat. The next known reset appears first, in local time. In the example below, Onyxia is down and the raid resets in 8 hours and 30 minutes.
+
+![Onyxia’s Lair with one boss defeated and a reset at 05:00 above Ari’s victory history](docs/images/instance-lockouts.png)
+
+The list shows active saves reported by the game for this character. A save can have an unknown reset time. Use **Refresh** if the game returns incomplete information. An empty list does not guarantee loot eligibility.
+
+**Character history** lists your victories by day, newest first. [See the same character after the reset](docs/images/character-history.png). Each entry shows the instance, local time and source. Use the arrows to browse older victories. Select an entry to open that fight in the boss’s history. **Back** returns to the same page.
+
+*Both previews use sample progress and illustrative icons.*
+
+### Loot and the boss checklist
 
 Open **Bosses → Loot** or type `/fc loot` to plan another run. The [catalog](docs/BOSS_LOOT.md) covers 113 set pieces and 190 recipes from 166 bosses in 25 dungeons. Your wardrobe and trained professions determine what appears. Search for a wing, boss, set, recipe or ID, then select a boss to see matching drops first. Each drop counts once, even when several bosses share it. The loot bar is independent of boss kills and quest completion.
 
