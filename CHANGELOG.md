@@ -1,5 +1,19 @@
 # Forever Completionist
 
+## 0.46.0
+
+### English
+
+- **Check your lockouts.** Open **Boss journal → Resets** or type `/fc resets` outside combat. See active dungeon and raid saves for this character, starting with the next known reset in local time.
+- **See what the game confirmed.** A missing reset time, a partial response and an empty list have separate messages. Use **Refresh** to check again. After a timer expires, the open view asks the game for an update. A reset does not guarantee loot.
+- **Keep your history.** Boss counts in the current save are separate from your recorded victories across runs. Select an instance under **Character history** to open its journal. Back restores your journal search, filter and page.
+
+### Polski
+
+- **Sprawdź blokady.** Otwórz **Dziennik bossów → Resety** lub poza walką wpisz `/fc resety`. Zobaczysz aktywne blokady dungeonów i rajdów tej postaci. Najbliższy znany reset znajdziesz na górze, w czasie lokalnym.
+- **Sprawdź, co potwierdziła gra.** Nieznany termin, częściową odpowiedź i pustą listę opisują osobne komunikaty. Kliknij **Odśwież**, żeby ponowić odczyt. Po upływie terminu otwarty widok sam zapyta grę o aktualne blokady. Reset nie daje gwarancji łupu.
+- **Zachowaj historię.** Licznik bossów w bieżącym zapisie jest oddzielony od Twoich zwycięstw ze wszystkich wypraw. W **Historii postaci** wybierz instancję, by otworzyć jej dziennik. Po powrocie do dziennika znajdziesz swoje wyszukiwanie, filtr i stronę.
+
 ## 0.45.0
 
 ### English

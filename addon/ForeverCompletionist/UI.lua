@@ -2467,6 +2467,7 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
     end
     f.refreshLibrary, f.collection, f.refreshChecklist = nil, previewData, nil
     f.refreshReputations, f.refreshRaids, f.refreshBossJournal = nil, nil, nil
+    f.updateLockouts = nil
     f.refreshGearSet, f.refreshSecrets, f.refreshLoot = nil, nil, nil
     local sidebar = presentation and presentation.sidebar
     local extra = sidebar and CARD_SIDEBAR_WIDTH or 0
@@ -2509,6 +2510,31 @@ local function prepareCard(title, subtitle, previous, page, quest, previewData, 
     elseif f.headerFilter then
         f.headerFilter:Hide()
         f.headerFilter.change = nil
+    end
+    local action = presentation and presentation.headerAction
+    if action then
+        local b = f.headerAction
+        if not b then
+            b = button(f, "", 0, 0, 1, function(self) self.action() end, "standard", 12)
+            f.headerAction = b
+            buttonIcon(b, action.icon)
+        end
+        b.action = action.run
+        b:SetText(action.label)
+        Skin.SetIcon(b.icon, action.icon, true)
+        b:SetWidth(math.ceil(b.caption:GetUnboundedStringWidth()) + 38)
+        b:ClearAllPoints()
+        if not previous and not filter and embedded then titleEnd = width - inset end
+        titleEnd = titleEnd - b:GetWidth()
+        b:SetPoint("TOPLEFT", titleEnd, -10)
+        titleEnd = titleEnd - 12
+        b:SetEnabled(not action.disabled)
+        b:SetScript("OnUpdate", action.tick)
+        b:Show()
+    elseif f.headerAction then
+        f.headerAction:SetScript("OnUpdate", nil)
+        f.headerAction.action = nil
+        f.headerAction:Hide()
     end
     f.TitleText:ClearAllPoints()
     f.TitleText:SetPoint("TOPLEFT", titleInset, -titleTop)

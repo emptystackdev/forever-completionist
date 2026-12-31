@@ -277,6 +277,10 @@ local function render(host, embedded, view, instance, boss, previous, index, off
     card = show(title, subtitle, sections, previous, {index = index, total = pages, change = change}, nil, nil,
         navigation, {host = host, embedded = embedded, bossProfile = profile, headerProgress = percent,
             headerFilter = filter, search = search,
+            headerAction = navigation and {label = L("locks.button"), icon = "blocked", run = function()
+                scroll = card.scroll:GetVerticalScroll()
+                UI.ShowLockouts(host, reopen)
+            end},
             backLabel = medalFilter ~= nil and L("aw.back_medal") or view == "loot" and boss and L("loot.backList") or nil})
     if offset then card.scroll:SetVerticalScroll(math.min(offset, card.scroll:GetVerticalScrollRange())) end
     card.refreshBossJournal = function()
@@ -330,6 +334,7 @@ function UI.OpenBossJournal(view)
     if album.panel.page then album.panel.page:Hide() end
     album.selectCategory("bosses")
     if view == "loot" then render(album.panel, true, "loot") end
+    if view == "resets" then UI.ShowLockouts(album.panel, function() render(album.panel, true, "recent") end) end
 end
 
 local function visitPages(refresh)

@@ -779,6 +779,7 @@ assert(loadfile(ADDON_PATH.."BossJournal.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."BossData.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."BossLoot.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."BossCards.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."InstanceLockouts.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."GearCards.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."WhatsNew.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Chronicle.lua"))("ForeverCompletionist",KH)
@@ -7391,6 +7392,200 @@ do
         KronikaHordySettings, KronikaAzerothPreferences = oldSettings, oldPrefs
     end
 
+    local function lockoutSession(lang, run)
+        local oldTime, oldDate, oldFDJ = time, date, ForeverDungeonJournalCharacterDB
+        local request, count, saved = RequestRaidInfo, GetNumSavedInstances, GetSavedInstanceInfo
+        local server = {now=1800000000, calls=0, reads=0, rows={}}
+        time=function() return server.now end
+        date=function(format,stamp) return os.date("!"..format,stamp or server.now) end
+        ForeverDungeonJournalCharacterDB=nil
+        RequestRaidInfo=function() server.calls=server.calls+1 end
+        GetNumSavedInstances=function() server.reads=server.reads+1;return #server.rows end
+        GetSavedInstanceInfo=function(i)
+            local r=server.rows[i]
+            if r.fail then error("incomplete response") end
+            return r.name,r.id,r.seconds,r.difficulty or 1,r.locked,r.extended,0,r.raid,40,r.mode,r.total,r.killed,false,r.map
+        end
+        session(60,function(a,send,state)
+            state.side=lang=="plPL" and "Alliance" or "Horde"
+            run(a,send,server,a.Locale.Text)
+        end,lang)
+        time,date,ForeverDungeonJournalCharacterDB=oldTime,oldDate,oldFDJ
+        RequestRaidInfo,GetNumSavedInstances,GetSavedInstanceInfo=request,count,saved
+    end
+
+    test("Resets show confirmed IDs in time order and keep current progress separate from lifetime wins",function()
+        for _,lang in ipairs({"plPL","enUS"}) do
+            lockoutSession(lang,function(a,send,s,L)
+                eq(s.calls,0)
+                local j=a.BossJournal
+                a.settings.bossJournal.wins={{instance="Maraudon",boss="Princess Theradras",t=s.now-72000}}
+                j.Start()
+                local before=j.Snapshot()
+                eq(before.progress.recent.count,1)
+                s.rows={
+                    {name="Already over",locked=false,seconds=999,id=1},
+                    {name="Unknown date",locked=true,id=2},
+                    {name="Onyxia's Lair",locked=true,seconds=90000,raid=true,mode="40",id=3,extended=true},
+                    {name="Maraudon",locked=true,seconds=3800,raid=false,total=9,killed=4,id=4},
+                    {name="Stratholme: Living",locked=true,seconds=0,raid=false,id=5},
+                }
+                s.rows[6]=s.rows[4]
+                SlashCmdList.FOREVERCOMPLETIONIST(lang=="plPL" and "resety" or "resets")
+                local album=a.UI.chronicle.album
+                local page=album.panel.page
+                eq(album.category,"bosses");assert(album.tabs.bosses:IsVisible())
+                eq(s.calls,1);eq(s.reads,0)
+                local function has(text) return page.copyText:find(text,1,true) end
+                assert(has(L("locks.loading")) and not has(L("locks.empty")))
+                assert(not page.headerAction.enabled)
+                send("UPDATE_INSTANCE_INFO")
+                eq(s.reads,1);eq(s.calls,1);assert(page.headerAction.enabled)
+                assert(has(L("locks.active",4)) and has(L("locks.rewards")))
+                assert(not has("Already over") and not has(L("locks.partial")))
+                assert(has("Maraudon")<has("Onyxia's Lair") and has("Onyxia's Lair")<has("Unknown date"))
+                assert(has(L("locks.progress",4,9)) and has(L("locks.unknown")))
+                assert(has(L("locks.when",date("%Y-%m-%d  %H:%M",s.now+3800),L("locks.hours",1,3))))
+                eq(page.sections[1].kicker.text,L("locks.next"))
+                assert(has(L("locks.lifetime",1)) and has(L("boss.kills",1)))
+                eq(j.Snapshot(),before);eq(#a.settings.bossJournal.wins,1)
+                eq(page.actions[1].caption.text,"Maraudon")
+                eq(page.actions[3].caption.text,"Stratholme")
+                assert(bounds(page.headerAction,page).x+page.headerAction.width<=bounds(page.back,page).x)
+                assert(page.TitleText:GetUnboundedStringWidth()<=page.TitleText:GetWidth())
+                assert(page.meta:GetUnboundedStringWidth()<=page.meta:GetWidth())
+                page.actions[1].action()
+                assert(not page.headerAction:IsShown() and not page.headerAction.scripts.OnUpdate)
+                assert(has("Princess Theradras") and not has(L("locks.rewards")))
+                send("UPDATE_INSTANCE_INFO");eq(s.reads,1)
+                page.previous();eq(s.calls,2);send("UPDATE_INSTANCE_INFO")
+                page.previous();eq(page.TitleText.text,L("boss.title"))
+                assert(not page.updateLockouts and page.headerMeter:IsVisible())
+            end)
+        end
+    end)
+
+    test("An empty response, missing API, timeout, malformed entries and partial lists are distinct",function()
+        lockoutSession("enUS",function(a,send,s,L)
+            local request=RequestRaidInfo
+            RequestRaidInfo=nil
+            a.UI.OpenBossJournal("resets")
+            local page=a.UI.chronicle.album.panel.page
+            local function has(k) return page.copyText:find(L("locks."..k),1,true) end
+            eq(s.calls,0);assert(has("unavailable") and not has("empty"))
+            RequestRaidInfo=function() error("unsupported") end
+            page.headerAction.action();assert(has("unavailable"))
+            RequestRaidInfo=request
+            page.headerAction.action();page.headerAction.action();eq(s.calls,1)
+            clock=clock+9;page.headerAction.scripts.OnUpdate()
+            assert(has("unavailable") and not has("empty") and page.headerAction.enabled)
+            send("UPDATE_INSTANCE_INFO");assert(has("empty") and has("rewards"))
+            local count=GetNumSavedInstances
+            GetNumSavedInstances=function() error("unavailable") end
+            send("UPDATE_INSTANCE_INFO");assert(has("unavailable") and not has("empty"))
+            GetNumSavedInstances=count
+            s.rows={{fail=true},{name="No flag",id=1,seconds=15},{name="",locked=true}}
+            send("UPDATE_INSTANCE_INFO");assert(has("partial") and not has("empty"))
+            s.rows[4]={name="Uncatalogued",locked=true,seconds=9,total=2,killed=3}
+            s.rows[5]={name="Local name",locked=true,seconds=60,raid=false,map=349}
+            send("UPDATE_INSTANCE_INFO")
+            assert(has("partial") and has("soon") and not has("empty"))
+            assert(page.copyText:find(L("locks.confirmed",2),1,true))
+            assert(not page.copyText:find(L("locks.progress",3,2),1,true))
+            eq(page.actions[1].caption.text,"Maraudon")
+            assert(not page.actions[2] or not page.actions[2]:IsVisible())
+            eq(a.BossJournal.Snapshot().unique,0)
+        end)
+    end)
+
+    test("Visible reset countdown updates locally and expiry waits for a new answer, including in combat",function()
+        lockoutSession("plPL",function(a,send,s,L)
+            s.rows={{name="Molten Core",id=11,locked=true,raid=true,seconds=125}}
+            SlashCmdList.FOREVERCOMPLETIONIST("lockouts")
+            local page=a.UI.chronicle.album.panel.page
+            send("UPDATE_INSTANCE_INFO")
+            local function tick(n)
+                s.now=s.now+n;clock=clock+n;page.headerAction.scripts.OnUpdate()
+            end
+            tick(61);eq(s.calls,1);eq(s.reads,1)
+            assert(page.copyText:find(L("locks.minutes",1),1,true))
+            tick(64);eq(s.calls,2)
+            assert(page.copyText:find(L("locks.loading"),1,true) and not page.copyText:find("Molten Core",1,true))
+            s.rows={};send("UPDATE_INSTANCE_INFO")
+            assert(page.copyText:find(L("locks.empty"),1,true) and not page.headerAction.scripts.OnUpdate)
+            inCombat=true;send("UPDATE_INSTANCE_INFO");eq(s.reads,2)
+            inCombat=false;send("PLAYER_REGEN_ENABLED");eq(s.calls,3)
+            send("UPDATE_INSTANCE_INFO");eq(s.reads,3)
+            a.UI.chronicle:Hide();send("UPDATE_INSTANCE_INFO");eq(s.reads,3)
+            eq(#a.settings.bossJournal.wins,0)
+        end)
+    end)
+
+    test("The lockout shortcut leaves all five tabs intact and restores filters, search and pages",function()
+        for _,lang in ipairs({"enUS","plPL"}) do
+            lockoutSession(lang,function(a,send,s,L)
+                a.UI.OpenBossJournal()
+                local page=a.UI.chronicle.album.panel.page
+                for _,index in ipairs({1,2,3,4,5}) do
+                    page.navigation[index].action()
+                    local button=page.headerAction
+                    assert(button:IsVisible() and button.enabled and button.text==L("locks.button"))
+                    assert(bounds(button,page).x>bounds(page.TitleText,page).x+page.TitleText:GetUnboundedStringWidth())
+                    if page.headerFilter and page.headerFilter:IsVisible() then
+                        assert(bounds(button,page).x+button.width<=bounds(page.headerFilter,page).x)
+                    end
+                    button.action();send("UPDATE_INSTANCE_INFO")
+                    assert(not page.navigation[1]:IsVisible() and not page.cardSearch:IsVisible())
+                    page.previous();assert(page.navigation[index].selected:IsVisible())
+                end
+                page.navigation[2].action()
+                page.headerFilter.check.captionButton.scripts.OnClick()
+                page.cardSearch:SetText("Maraudon");page.cardSearch.scripts.OnTextChanged(page.cardSearch,true)
+                page.headerAction.action();page.previous()
+                eq(page.cardSearch:GetText(),"Maraudon");assert(page.headerFilter.check:GetChecked())
+                page.cardSearch:SetText("");page.cardSearch.scripts.OnTextChanged(page.cardSearch,true)
+                page.navigation[4].action();page.pageAfter.scripts.OnClick()
+                local first=page.actions[1].caption.text
+                page.headerAction.action();page.previous()
+                eq(page.actions[1].caption.text,first);assert(page.pageNumber.text:find("2 /",1,true))
+                local text=page.copyText
+                send("UPDATE_INSTANCE_INFO");eq(page.copyText,text)
+            end)
+        end
+    end)
+
+    test("Lockouts are read on demand, survive refresh in a long list and never leak into a reload",function()
+        local w,h=UIParent:GetWidth(),UIParent:GetHeight()
+        UIParent:SetSize(1024,768)
+        lockoutSession("plPL",function(a,send,s,L)
+            for i=1,20 do
+                s.rows[i]={name="Long dungeon "..i,id=i,raid=false,seconds=120*i,locked=true}
+            end
+            inCombat=true;SlashCmdList.FOREVERCOMPLETIONIST("resety");eq(s.calls,0);inCombat=false
+            a.UI.OpenBossJournal("resets")
+            local page=a.UI.chronicle.album.panel.page
+            send("UPDATE_INSTANCE_INFO")
+            assert(page.scroll:GetVerticalScrollRange()>150)
+            page.scroll:SetVerticalScroll(150)
+            page.headerAction.action();send("UPDATE_INSTANCE_INFO")
+            eq(page.scroll:GetVerticalScroll(),150)
+            assert(page.copyText:find("Long dungeon 20",1,true))
+            eq(a.settings.lockouts,nil);eq(KronikaAzerothPreferences.lockouts,nil)
+            eq(#a.settings.bossJournal.wins,0)
+            a.UI.chronicle:Hide()
+            local fresh,notify=freshSession(a.settings)
+            notify("PLAYER_LOGIN");drain()
+            s.rows={}
+            fresh.UI.OpenBossJournal("resets")
+            local after=fresh.UI.chronicle.album.panel.page
+            assert(not after.copyText:find("Long dungeon",1,true))
+            notify("UPDATE_INSTANCE_INFO")
+            assert(after.copyText:find(L("locks.empty"),1,true))
+            assert(not after.copyText:find("Long dungeon",1,true))
+        end)
+        UIParent:SetSize(w,h)
+    end)
+
     test("Boss journal imports only this character's dated FDJ credits, one per encounter per run",function()
         local oldTime, oldFDJ, account = time, ForeverDungeonJournalCharacterDB, ForeverDungeonJournalDB
         local ns=ForeverDungeonJournal_NS
@@ -12544,15 +12739,15 @@ do
         end
     end)
 
-    test("Release notes appear once per account and open dungeon plans",function()
+    test("Release notes appear once per account and open instance lockouts",function()
         for _,language in ipairs({"plPL","enUS"}) do
             session(language,function(login,state,prefs)
-                prefs.lastNews="0.44.0"
+                prefs.lastNews="0.45.0"
                 local a,send=login()
                 local f=a.UI.news
                 assert(f and f:IsShown())
-                eq(prefs.lastNews,"0.45.0")
-                assert(f.TitleText.text:find("0.45.0",1,true))
+                eq(prefs.lastNews,"0.46.0")
+                assert(f.TitleText.text:find("0.46.0",1,true))
                 f.dismiss.scripts.OnClick()
                 send("PLAYER_ENTERING_WORLD");drain();assert(not f:IsShown())
                 state.guid="Player-11-002"
@@ -12565,8 +12760,10 @@ do
                 manual.open.scripts.OnClick()
                 assert(not manual:IsShown())
                 assert(not alt.UI.questCard:IsShown())
-                assert(alt.UI.frame:IsShown())
-                eq(alt.settings.view,"dungeons")
+                local album=alt.UI.chronicle.album
+                eq(album.category,"bosses")
+                eq(album.panel.page.TitleText.text,alt.Locale.Text("locks.title"))
+                assert(album.panel.page:IsVisible())
             end)
         end
     end)
@@ -12584,7 +12781,7 @@ do
             a.WhatsNew.Schedule();inCombat=true;drain()
             eq(prefs.lastNews,"0.34.1");assert(not a.UI.news:IsShown())
             inCombat=false;send("PLAYER_REGEN_ENABLED");drain()
-            assert(a.UI.news:IsShown());eq(prefs.lastNews,"0.45.0")
+            assert(a.UI.news:IsShown());eq(prefs.lastNews,"0.46.0")
         end)
     end)
 
@@ -12635,7 +12832,7 @@ do
             assert(not a.UI.news:IsShown() and prefs.lastNews==nil)
             a.UI.questCard:Hide();drain()
             assert(a.UI.news:IsShown())
-            eq(prefs.lastNews,"0.45.0")
+            eq(prefs.lastNews,"0.46.0")
             assert(not login().UI.news)
         end)
     end)
