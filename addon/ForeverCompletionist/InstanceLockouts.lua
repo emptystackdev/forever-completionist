@@ -3,6 +3,7 @@ local UI, L, Journal = KH.UI, KH.Locale.Text, KH.BossJournal
 local add = UI.Cards.AddSection
 local gold, muted = {.86, .59, .22}, {.49, .43, .32}
 local TIMEOUT = 8
+local WINS_PER_PAGE = 6
 
 -- The client reports remaining seconds, not a calendar or individual loot rights.
 -- Never persist these answers or feed encounterProgress into the kill journal.
@@ -58,8 +59,7 @@ local function resetLabel(entry, now)
     return L("locks.when", date("%Y-%m-%d  %H:%M", entry.reset), remaining)
 end
 
-local function entries(sections, rows, now, host, back)
-    local history = Journal.Snapshot()
+local function entries(sections, rows, now, history, host, remember)
     local actions, listed = {}, {}
     for index, entry in ipairs(rows) do
         local first = index == 1 and entry.reset
@@ -77,49 +77,77 @@ local function entries(sections, rows, now, host, back)
             listed[zone.name] = true
             actions[#actions + 1] = {label = zone.name, visual = {icon = "album",
                 detail = zone.count > 0 and L("boss.kills", zone.count) or L("boss.noRecords")},
-                run = function() UI.ShowBossRecords(host, true, zone.name, back) end}
+                run = function() UI.ShowBossRecords(host, true, zone.name, remember()) end}
         end
     end
     if rows.partial then add(sections, L("locks.partial"), L("locks.retry"), nil, {icon = "info"}) end
     if #rows == 0 and not rows.partial then
         add(sections, L("locks.empty"), L("locks.scope"), nil, {icon = "info", color = muted})
     end
-    add(sections, L("locks.history"), L("locks.lifetime", history.progress.recent.count), actions)
+    if #actions > 0 then add(sections, L("locks.journals"), nil, actions) end
+end
+
+-- Only the character's journal supplies these rows, even when the save query fails.
+local function victories(sections, wins, index, host, remember)
+    add(sections, L("locks.history"), #wins > 0 and L("locks.lifetime", #wins) or L("locks.noWins"))
+    local day, actions
+    for i = (index - 1) * WINS_PER_PAGE + 1, math.min(index * WINS_PER_PAGE, #wins) do
+        local win = wins[i]
+        local stamp = date("%Y-%m-%d", win.t)
+        if stamp ~= day then
+            if actions then add(sections, day, nil, actions) end
+            day, actions = stamp, {}
+        end
+        actions[#actions + 1] = UI.BossHistoryAction(host, win, remember)
+    end
+    if actions then add(sections, day, nil, actions) end
 end
 
 -- Keep the request local to the visible page. Only UPDATE_INSTANCE_INFO confirms
 -- a response (including a genuine zero). Late events cannot reopen a closed page.
-function UI.ShowLockouts(host, back)
+function UI.ShowLockouts(host, back, index, savedScroll)
     if InCombatLockdown() then print(KH.displayName .. " · " .. L("boss.combat")); return end
-    local card, rows, deadline, nextTick, nextLabel, deferred, update, savedScroll
-    local function draw()
+    local card, rows, deadline, nextTick, nextLabel, deferred, update
+    local function remember()
+        local scroll = card.scroll:GetVerticalScroll()
+        return function() UI.ShowLockouts(host, back, index, scroll) end
+    end
+    local function draw(focusHistory)
         local sections = {}
         local scroll = savedScroll or (card and card.scroll:GetVerticalScroll()) or 0
+        local history = Journal.Snapshot()
         if rows then
             local now = time()
-            entries(sections, rows, now, host, function() UI.ShowLockouts(host, back) end)
+            entries(sections, rows, now, history, host, remember)
             nextLabel = now + 60
         elseif deadline then
             add(sections, L("locks.loading"), L("locks.scope"), nil, {icon = "active"})
         else
             add(sections, L("locks.unavailable"), L("locks.retry"), nil, {icon = "info"})
         end
+        local start = #sections + 1
+        local pages = math.max(1, math.ceil(#history.recent / WINS_PER_PAGE))
+        index = math.max(1, math.min(index or 1, pages))
+        victories(sections, history.recent, index, host, remember)
+        local page = {index = index, total = pages, change = function(delta)
+            index = index + delta
+            draw(true)
+        end}
         local subtitle = UnitName("player") or ""
         if rows then
             subtitle = subtitle .. "  ·  " .. L(rows.partial and "locks.confirmed" or "locks.active", #rows)
         end
         subtitle = subtitle .. "  ·  " .. L("locks.rewards")
         local timed = rows and rows[1] and rows[1].reset
-        card = UI.Cards.Show(L("locks.title"), subtitle, sections, back, nil, nil, nil, nil, {
+        card = UI.Cards.Show(L("locks.title"), subtitle, sections, back, page, nil, nil, nil, {
             embedded = true, host = host, backLabel = L("locks.back"),
             headerAction = {label = L("panel.refresh"), icon = "active", disabled = deadline ~= nil,
                 run = function() update("refresh") end,
                 tick = (deadline or timed) and function() update("tick") end or nil}
         })
-        if not deadline then
-            savedScroll = nil
-            if scroll > 0 then card.scroll:SetVerticalScroll(math.min(scroll, card.scroll:GetVerticalScrollRange())) end
-        end
+        if focusHistory then scroll = card.sections[start].offset end
+        if not deadline or focusHistory then savedScroll = nil end
+        if scroll > 0 then card.scroll:SetVerticalScroll(math.min(scroll, card.scroll:GetVerticalScrollRange())) end
         card.updateLockouts = update
         card.refreshBossJournal = function() update("refresh") end
         nextTick = GetTime() + 1

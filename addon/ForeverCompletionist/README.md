@@ -54,7 +54,7 @@ Po aktualizacji zaloguj się raz na każdą postać i poczekaj na załadowanie l
 
 **Blokady instancji.** W Dzienniku bossów kliknij **Resety** lub wpisz `/fc resety` poza walką. Najbliższy znany reset jest na górze. Godziny są lokalne. Lista obejmuje wyłącznie aktywne blokady zgłoszone przez grę dla tej postaci. Jeśli gra nie podała terminu, wpis nadal będzie widoczny. Przy niepełnej odpowiedzi użyj **Odśwież**. Pusta lista nie gwarantuje prawa do łupu.
 
-Licznik bossów przy blokadzie opisuje bieżący zapis instancji. W **Historii postaci** zobaczysz osobno swoje zwycięstwa ze wszystkich wypraw. Wybierz rozpoznaną instancję, żeby przejść do dziennika.
+Licznik bossów przy blokadzie opisuje bieżący zapis instancji. **Historia postaci** pokazuje zwycięstwa według dni, od najnowszych, także bez aktywnych blokad. Przy każdym znajdziesz bossa, instancję, godzinę lokalną i źródło zapisu. Strzałkami przejdziesz do starszych wpisów. Wybierz bossa, żeby zobaczyć wszystkie zwycięstwa nad nim. Przycisk **Wstecz** przywróci tę samą stronę.
 
 **Bossowie → Łupy** lub `/fc lupy` poza walką pokazuje, do których bossów warto wrócić. Baza obejmuje 113 części zestawów i 190 przepisów od 166 bossów w 25 dungeonach. Wpisz nazwę skrzydła, bossa, przedmiotu, zestawu albo ID. Kliknij bossa, potem łup. Wyszukane przedmioty pojawią się na początku listy. Na karcie przepisu zobaczysz również innych bossów, z których wypada. Wstecz prowadzi do bossa i poprzednich wyników. Każdy łup liczy się raz, a pasek łupów jest niezależny od zwycięstw i postępu zadań.
 
@@ -156,7 +156,7 @@ Open **Instances → Bosses** or type **`/fc bosses`** outside combat. Select an
 
 **Instance lockouts.** Select **Resets** in the Boss journal or type `/fc resets` outside combat. The earliest known reset appears first, in local time. Only active lockouts reported by the game for this character appear here. Saves with no known reset time stay on the list. Use **Refresh** if the game returns incomplete information. An empty list does not guarantee loot eligibility.
 
-Boss counts on a lockout describe that save. **Character history** shows your recorded victories across runs. Select a recognized instance there to open its journal.
+Boss counts on a lockout describe that save. **Character history** lists this character’s victories by day, newest first, even with no active lockouts. Each entry shows the boss, instance, local time and source. Use the arrows to browse older victories. Select a boss to see all your victories against it. Back returns to the same page.
 
 **Bosses → Loot** or `/fc loot` outside combat lists bosses with missing set appearances and recipes. The catalog covers 113 set pieces and 190 recipes from 166 bosses in 25 dungeons. Search by boss, wing, set, item or ID. Select a boss to see matching drops first, then a drop for its set or recipe card. Recipes list alternative bosses and keep the selected boss as your next step. Back returns to the boss and your results. Each item counts once on the loot bar, independently of boss wins and quests.
 

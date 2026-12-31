@@ -72,6 +72,15 @@ local function source(win)
     return win.fdj and "Forever Dungeon Journal" or KH.displayName
 end
 
+-- Recent and the dated list under Resets use the same encounter and attribution.
+local function victoryAction(win, run, stamp)
+    local info = find(win.instance, win.boss)
+    return {label = info and info.name or win.boss, run = run,
+        visual = {icon = win.raid and "raids" or "dungeon", color = win.fdj and gold or green,
+            display = info and info.display, bossArt = artwork(info),
+            detail = (win.wing or win.instance) .. "  ·  " .. (stamp or when(win.t)) .. "  ·  " .. source(win)}}
+end
+
 local function pendingHint(state)
     local lines = {}
     if state.pending.player then lines[#lines + 1] = L("loot.loading") end
@@ -214,11 +223,7 @@ local function render(host, embedded, view, instance, boss, previous, index, off
                 visual = {icon = row.wins and "done" or "raids", color = row.wins and green or nil,
                     display = info and info.display, bossArt = artwork(info), muted = not row.wins, detail = hint}}
         elseif view == "recent" then
-            local info = find(row.instance, row.boss)
-            actions[#actions + 1] = {label = info and info.name or row.boss, run = function() drill(row.instance, row.boss) end,
-                visual = {icon = row.raid and "raids" or "dungeon", color = row.fdj and gold or green,
-                    display = info and info.display, bossArt = artwork(info),
-                    detail = (row.wing or row.instance) .. "  ·  " .. when(row.t) .. "  ·  " .. source(row)}}
+            actions[#actions + 1] = victoryAction(row, function() drill(row.instance, row.boss) end)
         else
             local fill, fraction = progress(row)
             local info = row.count > 0 and L("boss.kills", row.count)
@@ -306,6 +311,21 @@ local function render(host, embedded, view, instance, boss, previous, index, off
     if embedded and host == UI.chronicle.album.panel and UI.chronicle.album.category == "raids" then
         card.refreshRaids = card.refreshBossJournal
     end
+end
+
+function UI.BossHistoryAction(host, win, remember)
+    return victoryAction(win, function()
+        -- Both lists point at the same saved fight, even for repeated kills and aliases.
+        local zone = Journal.Snapshot().byName[win.instance]
+        local record = zone and zone.byName[win.boss]
+        local page = 1
+        if record then
+            for i, fight in ipairs(record.wins) do
+                if fight == win then page = math.ceil(i / PAGE); break end
+            end
+        end
+        render(host, true, "recent", win.instance, win.boss, remember(), page)
+    end, date("%H:%M", win.t))
 end
 
 function UI.ShowMedalBoss(panel, item, missing, previous)

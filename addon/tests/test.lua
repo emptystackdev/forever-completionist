@@ -7444,6 +7444,88 @@ do
         end
     end)
 
+    test("Resets page through all 115 personal wins without a save and restore the selected day after a boss",function()
+        for _,lang in ipairs({"plPL","enUS"}) do
+            lockoutSession(lang,function(a,send,s,L)
+                local wins=a.settings.bossJournal.wins
+                for i=1,115 do
+                    wins[i]={instance="Maraudon",boss="Princess Theradras",t=s.now-(116-i)*43200,fdj=i<114}
+                end
+                wins[115]={instance="Onyxia's Lair",boss="Onyxia",t=s.now-60,raid=true}
+                a.BossJournal.Start()
+                a.UI.OpenBossJournal("resets")
+                local album=a.UI.chronicle.album
+                local page=album.panel.page
+                local function has(text) return page.copyText:find(text,1,true) end
+                assert(has(L("locks.loading")) and has(L("locks.lifetime",115)))
+                send("UPDATE_INSTANCE_INFO")
+                assert(has(L("locks.empty")) and not has(L("locks.journals")))
+                eq(page.actions[1].caption.text,"Onyxia")
+                assert(page.actions[1].subline.text:find(a.displayName,1,true))
+                assert(page.actions[3].subline.text:find("Forever Dungeon Journal",1,true))
+                assert(not page.pageBefore.enabled)
+                local count=0
+                for p=1,20 do
+                    eq(page.pageNumber.text,p.." / 20")
+                    for _,b in ipairs(page.actions) do
+                        if b:IsVisible() then
+                            local win=wins[115-count]
+                            eq(b.caption.text,win.boss)
+                            assert(has(date("%Y-%m-%d",win.t)) and b.subline.text:find(date("%H:%M",win.t),1,true))
+                            assert(b.subline.text:find(win.instance,1,true))
+                            count=count+1
+                        end
+                    end
+                    if p<20 then page.pageAfter.scripts.OnClick() end
+                end
+                eq(count,115);eq(s.calls,1);eq(s.reads,1)
+                assert(not page.pageAfter.enabled and not page.actions[2].action)
+                page.pageBefore.scripts.OnClick()
+                page.scroll:SetVerticalScroll(40)
+                page.actions[1].action()
+                assert(album.tabs.bosses:IsVisible() and has(L("boss.kills",114)))
+                eq(page.pageNumber.text,"14 / 15")
+                assert(has(date("%Y-%m-%d  %H:%M",wins[7].t)))
+                assert(not page.updateLockouts and not has(L("locks.history")))
+                page.previous();send("UPDATE_INSTANCE_INFO")
+                eq(page.pageNumber.text,"19 / 20");eq(page.scroll:GetVerticalScroll(),40)
+                page.headerAction.action();send("UPDATE_INSTANCE_INFO")
+                eq(page.pageNumber.text,"19 / 20");eq(page.scroll:GetVerticalScroll(),40)
+                eq(#wins,115);eq(a.BossJournal.Snapshot().unique,2)
+            end)
+        end
+    end)
+
+    test("Resets retain wing and source during unavailable, active and expired saves without creating credits",function()
+        lockoutSession("enUS",function(a,send,s,L)
+            local request=RequestRaidInfo
+            RequestRaidInfo=nil
+            a.UI.OpenBossJournal("resets")
+            local page=a.UI.chronicle.album.panel.page
+            local function has(text) return page.copyText:find(text,1,true) end
+            assert(has(L("locks.noWins")) and not page.pageAfter:IsVisible())
+            a.settings.bossJournal.wins={{instance="Stratholme",wing="Stratholme: Undead",
+                boss="Baron Rivendare",t=s.now-1000,fdj=true}}
+            a.BossJournal.Start()
+            page.headerAction.action()
+            assert(has(L("locks.unavailable")) and not has(L("locks.noWins")))
+            assert(has("Stratholme: Undead") and has("Forever Dungeon Journal"))
+            eq(page.actions[1].caption.text,"Baron Rivendare")
+            RequestRaidInfo=request
+            s.rows={{name="Onyxia's Lair",locked=true,seconds=1,raid=true,id=1,total=1,killed=1}}
+            page.headerAction.action();send("UPDATE_INSTANCE_INFO")
+            assert(has(L("locks.journals"))<has(L("locks.history")))
+            eq(page.actions[1].caption.text,"Onyxia's Lair")
+            eq(page.actions[2].caption.text,"Baron Rivendare")
+            s.now=s.now+2;clock=clock+2;page.headerAction.scripts.OnUpdate()
+            assert(has(L("locks.loading")) and has("Baron Rivendare"))
+            s.rows={};send("UPDATE_INSTANCE_INFO")
+            eq(page.actions[1].caption.text,"Baron Rivendare")
+            assert(not page.actions[2]:IsVisible() and not has("Onyxia's Lair"))
+            eq(#a.settings.bossJournal.wins,1)
+        end)
+    end)
+
     test("Resets show confirmed IDs in time order and keep current progress separate from lifetime wins",function()
         for _,lang in ipairs({"plPL","enUS"}) do
             lockoutSession(lang,function(a,send,s,L)

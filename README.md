@@ -261,7 +261,7 @@ Open **Instances → Bosses** or type `/fc bosses` outside combat. In the Chroni
 
 **Instance lockouts.** Select **Resets** in the Boss journal or type `/fc resets` outside combat. The earliest known reset appears first, in local time. Only active lockouts reported by the game for this character appear here. Saves with no known reset time stay on the list. Use **Refresh** if the game returns incomplete information. An empty list does not guarantee loot eligibility.
 
-Boss counts on a lockout describe that save. **Character history** shows your recorded victories across runs. Select a recognized instance there to open its journal.
+Boss counts on a lockout describe that save. **Character history** lists this character’s victories by day, newest first, even with no active lockouts. Each entry shows the boss, instance, local time and source. Use the arrows to browse older victories. Select a boss to see all your victories against it. Back returns to the same page.
 
 Open **Bosses → Loot** or type `/fc loot` to plan another run. The [catalog](docs/BOSS_LOOT.md) covers 113 set pieces and 190 recipes from 166 bosses in 25 dungeons. Your wardrobe and trained professions determine what appears. Search for a wing, boss, set, recipe or ID, then select a boss to see matching drops first. Each drop counts once, even when several bosses share it. The loot bar is independent of boss kills and quest completion.
 
