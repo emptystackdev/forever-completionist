@@ -1,6 +1,6 @@
 local _, KH = ...
 local L, lower = KH.Locale.Text, strlower or string.lower
-local Looks = {families=KH.WeaponCatalog}
+local Looks = {families=KH.WeaponCatalog, revision=0}
 KH.WeaponLooks = Looks
 
 -- Short fallback names for the original sample while the client's item
@@ -133,11 +133,18 @@ local function weapon(data, visual, source, status)
     return part
 end
 
--- Cache only totals for this session. Names, icons, Questie lookups and
--- item requests are unnecessary when the picker just needs a fraction.
-local totals = {}
+-- Keep verified IDs in memory so All can merge visuals shared by types.
+-- No item requests, names or Questie lookups are needed for counters.
+local totals, visuals, overview = {}, {}, nil
 function Looks.InvalidateCounts()
-    totals = {}
+    totals, visuals, overview = {}, {}, nil
+    Looks.revision = Looks.revision + 1
+end
+
+local function merged(a, b)
+    if a == "owned" or b == "owned" then return "owned" end
+    if a == "unknown" or b == "unknown" then return "unknown" end
+    return "missing"
 end
 
 local function groups(family, countsOnly)
@@ -153,7 +160,7 @@ local function groups(family, countsOnly)
             rows[#rows+1] = row
             if visual then byVisual[visual] = row end
         end
-        if row.status ~= "owned" and status ~= "missing" then row.status = status end
+        row.status = merged(row.status, status)
         if countsOnly then return end
         local part = weapon(data, visual, source, status)
         row.sources[#row.sources+1] = part
@@ -170,7 +177,9 @@ local function groups(family, countsOnly)
             if row.status == "owned" then counts.owned = counts.owned + 1 end
         end
     end
-    totals[family] = counts
+    local states = {}
+    for id, row in pairs(byVisual) do states[id] = row.status end
+    totals[family], visuals[family], overview = counts, states, nil
     return rows, byItem, counts
 end
 
@@ -181,6 +190,25 @@ function Looks.Counts(family, cachedOnly)
         groups(family, true)
     end
     return totals[family]
+end
+
+-- Never mix weapon visuals with completed gear sets or report a partial
+-- sum as final while the remaining types are being read.
+function Looks.Overview()
+    if overview then return overview end
+    for i in ipairs(Looks.families) do if not totals[i] then return end end
+    local unique = {}
+    local counts = {owned=0, verified=0, unknown=0}
+    for i, family in ipairs(visuals) do
+        counts.unknown = counts.unknown + totals[i].unknown
+        for id, status in pairs(family) do unique[id] = merged(unique[id],status) end
+    end
+    for _, status in pairs(unique) do
+        if status ~= "unknown" then counts.verified = counts.verified + 1 end
+        if status == "owned" then counts.owned = counts.owned + 1 end
+    end
+    overview = counts
+    return overview
 end
 
 function Looks.Fraction(counts)
@@ -212,7 +240,7 @@ function Looks.Find(item)
     return look
 end
 
-function Looks.List(onlyMissing, query, family)
+function Looks.List(onlyMissing, query, family, exactItem)
     family = family or 1
     indexCatalog()
     discover(family)
@@ -223,7 +251,7 @@ function Looks.List(onlyMissing, query, family)
         if not onlyMissing or row.status == "missing" then
             for _, part in ipairs(row.sources) do
                 local haystack = part.name .. " " .. (names[part.item] or "") .. " #" .. part.item .. " " .. part.route
-                if term == "" or lower(haystack):find(term, 1, true) then
+                if exactItem == part.item or (not exactItem and (term == "" or lower(haystack):find(term, 1, true))) then
                     row.item, row.name, row.group = part.item, part.name, part.route
                     if #row.sources > 1 then row.group = L("weapons.routes",#row.sources) .. "  ·  " .. row.group end
                     rows[#rows+1] = row
@@ -233,4 +261,38 @@ function Looks.List(onlyMissing, query, family)
         end
     end
     return rows, counts
+end
+
+-- The Chronicle's All tab also searches the weapon catalog. A known ID
+-- needs only its own family. For text, debounce typing and visit one type
+-- per frame. Keep just the matching labels and item anchors for paging.
+function Looks.SearchAll(query, missing, active, finished)
+    indexCatalog()
+    local term = lower(query:match("^%s*(.-)%s*$"))
+    local item = tonumber(term:match("^#?(%d+)$"))
+    local family = item and familyOf[item]
+    local results, seen = {}, {}
+    local function scan(i)
+        local title = Looks.Title(i)
+        local byType = lower(title):find(term,1,true)
+        for _, row in ipairs(Looks.List(missing, byType and "" or term, i, item)) do
+            if not seen[row.visualID] then
+                if row.visualID then seen[row.visualID] = true end
+                results[#results+1] = {weapon=true, item=row.item, name=row.name, status=row.status,
+                    group=title .. "  ·  " .. row.group}
+            end
+        end
+    end
+    if family then
+        scan(family)
+        return results
+    end
+    local i = 1
+    local function step()
+        if not active() then return end
+        scan(i)
+        i = i + 1
+        if i <= #Looks.families then C_Timer.After(0, step) else finished(results) end
+    end
+    C_Timer.After(.12, step)
 end

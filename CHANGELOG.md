@@ -5,14 +5,14 @@
 ### English
 
 - **Try on a weapon.** Open **Chronicle → Progress → Gear sets → Weapons** or use `/fc weapons` outside combat. See your unlocked and verified appearance counts for each of the 18 categories covering 2,472 items. Drag to rotate, scroll to zoom and right-click to reset.
-- **Compare sources.** Search by name, item ID, dungeon or boss. Items with the same wardrobe appearance share a card. Select a boss drop to open the journal and return to your search.
+- **Search across gear.** Open **All** to see weapon progress alongside your sets. Search by name, item ID, dungeon or boss to open a weapon directly. Items with the same wardrobe appearance share a card. Select a boss drop to open the journal and return to your search.
 - **Find Sunken Temple** under its Dungeon Finder name. Searching for ST or Atal’Hakkar also works.
 - **Check what you still need.** Only verified looks count in this list. Unverified entries stay out of the missing filter. Weapon looks do not change achievements or completion percentages.
 
 ### Polski
 
 - **Przymierz broń.** Wybierz **Kronika → Postęp → Zestawy → Broń** lub poza walką wpisz `/fc bron`. Katalog zawiera 2472 przedmioty. Na każdym z 18 kafelków widać, ile sprawdzonych wyglądów masz już w garderobie. Przeciągnij postać, aby ją obrócić. Kółko zmienia zbliżenie, a prawy przycisk przywraca widok.
-- **Porównaj źródła.** Szukaj po nazwie, ID przedmiotu, dungeonie lub bossie. Przedmioty o tym samym wyglądzie mają wspólną kartę. Kliknij łup, by przejść do bossa i wrócić do wyników wyszukiwania.
+- **Przeszukuj całą garderobę.** W zakładce **Wszystkie** obok zestawów zobaczysz postęp broni. Wpisz nazwę, ID przedmiotu, dungeon lub bossa, żeby otworzyć kartę broni. Przedmioty o tym samym wyglądzie mają wspólną kartę. Kliknij łup, by przejść do bossa i wrócić do wyników wyszukiwania.
 - **Sunken Temple** ma teraz nazwę z Dungeon Findera. Nadal znajdziesz go też po wpisaniu ST lub Atal’Hakkar.
 - **Sprawdź, czego brakuje.** Licznik i filtr braków uwzględniają tylko wyglądy sprawdzone przez grę. Wyglądy broni nie zmieniają punktów osiągnięć ani procentów ukończenia.
 

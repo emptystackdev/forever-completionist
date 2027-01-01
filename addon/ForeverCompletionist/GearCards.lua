@@ -352,7 +352,7 @@ function UI.OpenWeaponLook(item, previous, host, offset)
     local preview = {id="weapon:" .. item, weapon=true, item=item, total=1,
         pieces={{item=item, weapon=true, status=look.status}}}
     card = show(selected.name,subtitle,sections,previous,nil,nil,nil,nil,
-        {host=host,embedded=true,backLabel=L("weapons.back"),
+        {host=host,embedded=true,backLabel=L(host.list.scope == 1 and "weapons.backResults" or "weapons.back"),
             gearPreview={row=preview,open=function() openItem(item) end}})
     if offset then card.scroll:SetVerticalScroll(math.min(offset,card.scroll:GetVerticalScrollRange())) end
     trackSet(card,host,reopen)
