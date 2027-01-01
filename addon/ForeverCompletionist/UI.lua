@@ -5711,7 +5711,7 @@ function UI.CreateGearPanel(frame, text)
     list.title = text(list, "GameFontNormal", 16, -14, 158, 19)
     local scopes = {unpack(KH.GearSets.scopes)}
     scopes[#scopes+1] = "weapons.tab"
-    local function selectScope(index)
+    local function selectScope(index, page)
         local weapons = index == #scopes
         if weapons ~= (list.scope == #scopes) then
             local query, missing = list.search:GetText(), list.missing:GetChecked()
@@ -5719,8 +5719,8 @@ function UI.CreateGearPanel(frame, text)
             list.missing:SetChecked(list.otherMissing == true)
             list.otherQuery, list.otherMissing = query, missing
         end
-        list.scope = index
-        reset()
+        list.scope, list.page = index, page or 1
+        panel.refresh()
     end
     -- Keep the weapon categories inside the Chronicle, with no second window.
     local picker = CreateFrame("Frame", nil, panel)
@@ -5775,6 +5775,11 @@ function UI.CreateGearPanel(frame, text)
     end
 
     function panel.showWeapons()
+        -- A type list is a child of the picker. Going up from it must
+        -- not replace the original sets tab with the list we just left.
+        if list.scope ~= #scopes then
+            picker.returnScope, picker.returnPage = list.scope, list.page
+        end
         if panel.page then panel.page:Hide() end
         list:Hide()
         picker:Show()
@@ -5783,7 +5788,7 @@ function UI.CreateGearPanel(frame, text)
     picker.back = button(picker, L("panel.back"), 16 + width - 150, -10, 150, function()
         picker:Hide()
         list:Show()
-        panel.refresh()
+        selectScope(picker.returnScope or 1, picker.returnPage)
     end)
     local columns = math.floor((width - 10) / 2)
     for i, family in ipairs(KH.WeaponLooks.families) do
@@ -5953,7 +5958,9 @@ function UI.CreateGearPanel(frame, text)
         local query = list.search:GetText() or ""
         local weapons = list.scope == #scopes
         local all = list.scope == 1
-        if not all then search = nil end
+        -- Retain the All results while browsing weapon types so the
+        -- pager can restore the original page before the next refresh.
+        if not all and not weapons then search = nil end
         local countWidth = all and 164 or 110
         list.tip:SetWidth(width - countWidth - 4)
         list.count:SetWidth(countWidth)

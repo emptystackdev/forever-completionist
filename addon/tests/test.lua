@@ -13320,6 +13320,57 @@ do
         end)
     end)
 
+    test("Weapon Back climbs from one-handed axes to types and then All without cycling or losing filters",function()
+        for _,language in ipairs({"plPL","enUS"}) do
+            session(language,function(login)
+                local a=login()
+                local api=C_TransmogCollection
+                C_TransmogCollection={
+                    GetItemInfo=function(id) return id,id end,
+                    GetAppearanceInfoBySource=function() return {appearanceIsCollected=false} end,
+                }
+                a.UI.OpenChronicle();a.UI.chronicle.album.selectCategory("sets");drain()
+                local browser=a.UI.chronicle.album.gear
+                local list,picker=browser.list,browser.weaponPicker
+                list.classes.captionButton.scripts.OnClick()
+                list.missing.captionButton.scripts.OnClick()
+                local first=list.rows[1]
+                assert(first.entry.weaponIndex)
+                first.scripts.OnClick(first)
+                picker.tiles[2].scripts.OnClick()
+                eq(list.title.text,a.Locale.Text("weapons.type.OneHAxe"))
+                eq(list.pickWeapon:GetText(),a.Locale.Text("panel.back"))
+                list.search:SetText("axe");list.search.scripts.OnTextChanged(list.search,true)
+                list.pickWeapon.scripts.OnClick()
+                assert(picker:IsVisible() and not list:IsShown())
+                picker.back.scripts.OnClick()
+                assert(list:IsVisible() and not picker:IsShown() and list.tabs[1].selected:IsShown())
+                eq(list.scope,1);eq(list.search:GetText(),"")
+                assert(list.classes:GetChecked() and list.missing:GetChecked() and first.entry.weaponIndex)
+                list.missing.captionButton.scripts.OnClick()
+                list.search:SetText(a.WeaponLooks.Title(1));list.search.scripts.OnTextChanged(list.search,true)
+                drain()
+                list.next.scripts.OnClick();eq(list.page,2)
+                local anchor=first.entry.item
+                list.tabs[5].scripts.OnClick()
+                for _,family in ipairs({2,5}) do
+                    picker.tiles[family].scripts.OnClick()
+                    list.pickWeapon.scripts.OnClick()
+                end
+                picker.back.scripts.OnClick()
+                eq(list.scope,1);eq(list.page,2);eq(first.entry.item,anchor)
+                eq(list.search:GetText(),a.WeaponLooks.Title(1))
+                list.search:SetText("");list.search.scripts.OnTextChanged(list.search,true)
+                list.tabs[2].scripts.OnClick()
+                list.tabs[5].scripts.OnClick()
+                picker.tiles[3].scripts.OnClick()
+                list.pickWeapon.scripts.OnClick();picker.back.scripts.OnClick()
+                eq(list.scope,2);assert(list.tabs[2].selected:IsShown())
+                C_TransmogCollection=api
+            end)
+        end
+    end)
+
     test("All weapon families fit, switch and return inside the Chronicle in Polish and English",function()
         for _,lang in ipairs({"plPL","enUS"}) do
             session(lang,function(login)
@@ -13358,8 +13409,7 @@ do
                     list.pickWeapon.scripts.OnClick()
                 end
                 picker.back.scripts.OnClick()
-                eq(list.family,18);assert(list:IsVisible())
-                list.tabs[1].scripts.OnClick()
+                eq(list.scope,1);assert(list:IsVisible() and not picker:IsShown())
                 assert(not list.weaponInfo:IsVisible() and not list.pickWeapon:IsShown())
                 eq(list.title.text,a.Locale.Text("sets.tab"))
                 local last=bounds(list.tabs[#list.tabs],browser)
