@@ -339,9 +339,21 @@ A faction-specific pet quest is assigned to its documented faction. Pets with a 
 
 Choose **Open Chronicle → Progress → Gear sets** to browse the catalog and its boss cards alongside the category menu. For the compact list, use **Collections → Gear sets** or type `/fc sets`. Try on a full outfit, drag the model to rotate it, then select a piece to see its sources. Follow a boss link into the journal, look up a quest step or mark a PvP vendor on the map.
 
-**Weapon appearances.** In **Chronicle → Progress → Gear sets → Weapons** or with `/fc weapons` outside combat, choose from 18 categories covering 2,472 items, including shields and off-hands. The game may supply additional items. Search by item name, item ID, boss or dungeon. Drag to rotate, scroll to zoom and right-click to reset. Select a boss drop to open the journal. Items sharing an appearance ID count once. Unverified entries stay out of **Only missing** and the verified total. This list has no effect on achievements or completion.
-
 The catalog has 118 variants across both factions, including dungeon sets, Tier 0.5 upgrades, Tier 1 and PvP armor. The default list and the three gear set achievements use your class and armor type. **All classes** expands the list for your faction without changing achievement progress. The wardrobe supplies the counts. A question mark means the game has not confirmed that appearance. **Only missing** skips unconfirmed pieces.
+
+## Weapon appearances
+
+Looking for **Ravager**? In **Chronicle → Progress → Gear sets → All**, search for `Ravager`, `7717` or `Herod`. Open the weapon to try it on, then follow the drop to Herod’s card in the Boss journal. Drag the model to rotate it, scroll to zoom and right-click to reset the view.
+
+![The All tab shows weapon progress above the character’s gear sets](docs/images/wardrobe-overview.png)
+
+Choose **Weapons** or type `/fc weapons` outside combat to browse 18 categories, including shields, off-hands and fishing poles. The catalog starts with 2,472 items. The game can supply more. Each tile shows how many verified appearances you’ve unlocked. Items with the same appearance share one card and count once. Unverified entries stay out of the total and **Only missing**. Weapon appearances do not affect achievements or completion percentages.
+
+![All 18 weapon categories with unlocked and verified appearance counts](docs/images/weapon-appearances.png)
+
+From a weapon list, **Back** takes you to the categories. Select **Back** again to return to the original gear tab with your search, filters and page intact.
+
+*Both previews use sample progress and illustrative icons.*
 
 ## Flight paths
 
