@@ -13134,6 +13134,85 @@ do
         end)
     end)
 
+    test("Wardrobe tiles share list totals, deduplicate visual IDs and refresh after learning or losing a source",function()
+        session("plPL",function(login)
+            local a,send=login()
+            local api=C_TransmogCollection
+            local known=false
+            local visuals={[6687]=801,[7717]=801,[17730]=802}
+            local other=a.WeaponLooks.families[2].items[1][1]
+            visuals[other]=803
+            C_TransmogCollection={
+                GetItemInfo=function(id) if visuals[id] then return visuals[id],id+30 end end,
+                GetAppearanceInfoBySource=function(id)
+                    return {appearanceIsCollected=id==7717+30 or (id==17730+30 and known)}
+                end,
+            }
+            SlashCmdList.FOREVERCOMPLETIONIST("bron");drain()
+            local browser=a.UI.chronicle.album.gear
+            local picker,list=browser.weaponPicker,browser.list
+            eq(picker.tiles[1].count.text,"1 / 2")
+            eq(picker.tiles[2].count.text,"0 / 1")
+            eq(picker.tiles[3].count.text,"—")
+            picker.tiles[1].scripts.OnClick()
+            list.missing.captionButton.scripts.OnClick()
+            list.search:SetText("17730");list.search.scripts.OnTextChanged(list.search,true)
+            eq(list.count.text,"1 / 2")
+            list.pickWeapon.scripts.OnClick()
+            eq(picker.tiles[1].count.text,list.count.text)
+            known=true
+            send("TRANSMOG_COLLECTION_SOURCE_ADDED",17760);drain()
+            eq(picker.tiles[1].count.text,"2 / 2")
+            known=false
+            send("TRANSMOG_COLLECTION_SOURCE_REMOVED",17760);drain()
+            eq(picker.tiles[1].count.text,"1 / 2")
+            C_TransmogCollection=nil
+            send("TRANSMOG_COLLECTION_UPDATED");drain()
+            for _,tile in ipairs(picker.tiles) do eq(tile.count.text,"—") end
+            C_TransmogCollection=api
+        end)
+    end)
+
+    test("Weapon summaries read one family at a time, stop while hidden and reuse results on return",function()
+        session("enUS",function(login)
+            local a=login()
+            local api=C_TransmogCollection
+            local browser,looks
+            local calls,active,requests=0,false,0
+            C_TransmogCollection={
+                GetItemInfo=function(id)
+                    if active then calls=calls+1 end
+                    return id,id
+                end,
+                GetAppearanceInfoBySource=function() return {appearanceIsCollected=true} end,
+            }
+            SlashCmdList.FOREVERCOMPLETIONIST("weapons")
+            browser,looks=a.UI.chronicle.album.gear,a.WeaponLooks
+            local picker=browser.weaponPicker
+            local request=a.GearSets.Request
+            a.GearSets.Request=function() requests=requests+1 end
+            active=true
+            eq(picker.tiles[1].count.text,"…")
+            flush()
+            eq(calls,#looks.families[1].items)
+            eq(picker.tiles[1].count.text,"132 / 132")
+            eq(picker.tiles[2].count.text,"…")
+            picker:Hide();drain()
+            eq(calls,132)
+            browser.showWeapons();drain()
+            eq(calls,2472);eq(requests,0)
+            for i,tile in ipairs(picker.tiles) do
+                local n=#looks.families[i].items
+                eq(tile.count.text,n.." / "..n)
+                assert(tile.count:GetUnboundedStringWidth()<=tile.count.width)
+            end
+            browser.refresh();drain();eq(calls,2472)
+            active=false
+            a.GearSets.Request=request
+            C_TransmogCollection=api
+        end)
+    end)
+
     test("All weapon families fit, switch and return inside the Chronicle in Polish and English",function()
         for _,lang in ipairs({"plPL","enUS"}) do
             session(lang,function(login)
@@ -13148,6 +13227,8 @@ do
                     assert(b.x>=0 and b.y>=0 and b.x+b.w<=browser.width and b.y+b.h<=browser.height)
                     assert(tile.name:GetUnboundedStringWidth()<=tile.name.width)
                     eq(tile.name.text,a.WeaponLooks.Title(i))
+                    local title,count,arrow=bounds(tile.name,tile),bounds(tile.count,tile),bounds(tile.arrow,tile)
+                    assert(title.x+title.w+6<=count.x and count.x+count.w+6<=arrow.x)
                     tile.scripts.OnClick()
                     eq(list.family,i);eq(list.rows[1].entry.family,i)
                     eq(list.pickWeapon:GetText(),"‹  "..tile.name.text)

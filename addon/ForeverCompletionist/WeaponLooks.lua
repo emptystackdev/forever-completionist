@@ -34,7 +34,7 @@ function Looks.Title(index)
 end
 
 -- Keep the shipped catalog independent of the player's class and wardrobe
--- filters. Only expand the family being viewed and never change native filters.
+-- filters. Expand one family at a time without changing native filters.
 local familyOf, extras, seenVisual, bosses = {}, {}, {}, {}
 local function indexCatalog()
     if next(familyOf) then return end
@@ -110,46 +110,82 @@ local function route(part, data)
     return text
 end
 
-local function weapon(data)
+local function appearance(item)
+    local api = C_TransmogCollection
+    if not api or not api.GetItemInfo then return nil, nil, "unknown" end
+    local ok, visual, source = pcall(api.GetItemInfo, item)
+    if not ok or not positive(visual) then return nil, nil, "unknown" end
+    if not positive(source) then source = nil end
+    local known, owned = pcall(KH.Tabards.AppearanceState, item, visual, source)
+    if not known or type(owned) ~= "boolean" then return visual, source, "unknown" end
+    return visual, source, owned and "owned" or "missing"
+end
+
+local function weapon(data, visual, source, status)
     local item = data[1]
-    local part = {item=item, weapon=true, status="unknown"}
+    local part = {item=item, weapon=true, visualID=visual, sourceID=source, status=status}
     if C_Item and C_Item.GetItemNameByID and
         (not C_Item.IsItemDataCachedByID or C_Item.IsItemDataCachedByID(item)) then
         part.name = validName(C_Item.GetItemNameByID(item))
     end
     part.name = part.name or names[item] or validName(KH.Adapter.ItemName(item)) or ("#" .. item)
     part.route = route(part,data)
-    local api = C_TransmogCollection
-    if not api or not api.GetItemInfo then return part end
-    local ok, visual, source = pcall(api.GetItemInfo, item)
-    if not ok or not positive(visual) then return part end
-    part.visualID = visual
-    if positive(source) then part.sourceID = source end
-    local known, owned = pcall(KH.Tabards.AppearanceState, item, visual, part.sourceID)
-    if known and type(owned) == "boolean" then part.status = owned and "owned" or "missing" end
     return part
 end
 
--- Fetch only visible items. A wardrobe refresh can merge previously
--- unresolved items, so navigation always keeps the original item anchor.
-local function groups(family)
+-- Cache only totals for this session. Names, icons, Questie lookups and
+-- item requests are unnecessary when the picker just needs a fraction.
+local totals = {}
+function Looks.InvalidateCounts()
+    totals = {}
+end
+
+local function groups(family, countsOnly)
     local rows, byVisual, byItem = {}, {}, {}
     local function append(data)
-        local part = weapon(data)
-        local id = part.visualID
-        local row = byVisual[id]
+        local visual, source, status = appearance(data[1])
+        local row = byVisual[visual]
         if not row then
-            row = {weapon=true, family=family, sources={}, visualID=id, status="missing"}
+            row = {status="missing"}
+            if not countsOnly then
+                row.weapon, row.family, row.sources, row.visualID = true, family, {}, visual
+            end
             rows[#rows+1] = row
-            if id then byVisual[id] = row end
+            if visual then byVisual[visual] = row end
         end
+        if row.status ~= "owned" and status ~= "missing" then row.status = status end
+        if countsOnly then return end
+        local part = weapon(data, visual, source, status)
         row.sources[#row.sources+1] = part
         byItem[part.item] = row
-        if row.status ~= "owned" and part.status ~= "missing" then row.status = part.status end
     end
     for _, data in ipairs(Looks.families[family].items) do append(data) end
     for _, data in ipairs(extras[family]) do append(data) end
-    return rows, byItem
+    local counts = {owned=0, verified=0, unknown=0, items=#Looks.families[family].items + #extras[family]}
+    for _, row in ipairs(rows) do
+        if row.status == "unknown" then
+            counts.unknown = counts.unknown + 1
+        else
+            counts.verified = counts.verified + 1
+            if row.status == "owned" then counts.owned = counts.owned + 1 end
+        end
+    end
+    totals[family] = counts
+    return rows, byItem, counts
+end
+
+function Looks.Counts(family, cachedOnly)
+    if not totals[family] and not cachedOnly then
+        indexCatalog()
+        discover(family)
+        groups(family, true)
+    end
+    return totals[family]
+end
+
+function Looks.Fraction(counts)
+    if not counts then return "…" end
+    return counts.verified > 0 and L("chronicle.fraction",counts.owned,counts.verified) or "—"
 end
 
 function Looks.Find(item)
@@ -180,15 +216,10 @@ function Looks.List(onlyMissing, query, family)
     family = family or 1
     indexCatalog()
     discover(family)
-    local rows, counts = {}, {owned=0, verified=0, unknown=0, items=#Looks.families[family].items + #extras[family]}
+    local all, _, counts = groups(family)
+    local rows = {}
     local term = lower((query or ""):match("^%s*(.-)%s*$"))
-    for _, row in ipairs(groups(family)) do
-        if row.status == "unknown" then
-            counts.unknown = counts.unknown + 1
-        else
-            counts.verified = counts.verified + 1
-            if row.status == "owned" then counts.owned = counts.owned + 1 end
-        end
+    for _, row in ipairs(all) do
         if not onlyMissing or row.status == "missing" then
             for _, part in ipairs(row.sources) do
                 local haystack = part.name .. " " .. (names[part.item] or "") .. " #" .. part.item .. " " .. part.route

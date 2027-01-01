@@ -5729,11 +5729,53 @@ function UI.CreateGearPanel(frame, text)
     panel.weaponPicker, picker.tiles = picker, {}
     text(picker, "GameFontNormal", 16, -14, width - 190, 18):SetText(L("weapons.choose"))
     text(picker, "GameFontDisableSmall", 16, -44, width, 11):SetText(L("weapons.browse"))
+    local looks = KH.WeaponLooks
+    local function showCount(tile, counts)
+        tile.count:SetText(looks.Fraction(counts))
+        if not counts or counts.verified == 0 then
+            tile.count:SetTextColor(.76, .70, .59)
+        elseif counts.owned == counts.verified and counts.unknown == 0 then
+            tile.count:SetTextColor(.63, .82, .64)
+        else
+            tile.count:SetTextColor(.99, .80, .48)
+        end
+    end
+
+    -- Paint known counts immediately. Read at most one uncached type per
+    -- frame and stop when the player opens a list or leaves the Chronicle.
+    local pending
+    local function fillNext()
+        pending = false
+        if not picker:IsVisible() then return end
+        for i, tile in ipairs(picker.tiles) do
+            if not looks.Counts(i, true) then
+                showCount(tile, looks.Counts(i))
+                if i < #picker.tiles then
+                    pending = true
+                    C_Timer.After(0, fillNext)
+                end
+                return
+            end
+        end
+    end
+    local function refreshPicker()
+        local missing = false
+        for i, tile in ipairs(picker.tiles) do
+            local counts = looks.Counts(i, true)
+            if counts then showCount(tile, counts) else missing = true end
+            tile.selected:SetShown(i == list.family)
+        end
+        if missing and not pending then
+            pending = true
+            C_Timer.After(0, fillNext)
+        end
+    end
+
     function panel.showWeapons()
         if panel.page then panel.page:Hide() end
         list:Hide()
         picker:Show()
-        for i, tile in ipairs(picker.tiles) do tile.selected:SetShown(i == list.family) end
+        refreshPicker()
     end
     picker.back = button(picker, L("panel.back"), 16 + width - 150, -10, 150, function()
         picker:Hide()
@@ -5759,8 +5801,11 @@ function UI.CreateGearPanel(frame, text)
         tile.icon = Skin.FramedIcon(tile, 3, -2, 39)
         tile.icon:SetTexture(Skin.CollectionIcon("weapons",{item=family.icon}))
         tile.icon:SetTexCoord(.07,.93,.07,.93)
-        tile.name = text(tile, "GameFontHighlight", 50, -12, columns - 82, 13)
-        tile.name:SetText(KH.WeaponLooks.Title(i))
+        tile.name = text(tile, "GameFontHighlight", 50, -12, columns - 174, 13)
+        tile.name:SetText(looks.Title(i))
+        tile.count = text(tile, "GameFontNormal", columns - 115, -13, 82, 12)
+        tile.count:SetJustifyH("RIGHT")
+        showCount(tile, nil)
         tile.arrow = Skin.RightArrow(tile, 10)
         selectionMarker(tile)
         picker.tiles[i] = tile
@@ -5843,7 +5888,7 @@ function UI.CreateGearPanel(frame, text)
     list.pages:SetJustifyH("CENTER")
 
     function panel.refresh()
-        if picker:IsShown() then return end
+        if picker:IsShown() then return refreshPicker() end
         if not list:IsShown() then
             local page = panel.page
             if page and page.refreshGearSet then page.refreshGearSet() end
@@ -5865,7 +5910,7 @@ function UI.CreateGearPanel(frame, text)
             rows, counts = KH.WeaponLooks.List(list.missing:GetChecked(), query, list.family)
             info.label:SetText(L("weapons.sample", counts.items))
             list.tip:SetText(L("weapons.tip", counts.unknown))
-            list.count:SetText(counts.verified > 0 and L("chronicle.fraction",counts.owned,counts.verified) or "—")
+            list.count:SetText(looks.Fraction(counts))
         else
             rows, counts = KH.GearSets.List(false, list.missing:GetChecked(), query, false,
                 list.scope, list.classes:GetChecked())

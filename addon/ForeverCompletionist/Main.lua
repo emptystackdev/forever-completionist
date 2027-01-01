@@ -361,6 +361,7 @@ end
 local dirty, refreshQueued = {}, false
 local function collectionChanged(view)
     if not started then return end
+    if view == "sets" then KH.WeaponLooks.InvalidateCounts() end
     -- Keep journal callbacks synchronous while browsing a collection.
     -- Legacy criteria and wardrobe item data arrive in bursts. Refresh them once per batch.
     if view ~= "exploration" and view ~= "sets" and not InCombatLockdown() and KH.UI.HasVisibleWindow() then
@@ -467,6 +468,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "TOYS_UPDATED" then
         collectionChanged("toys")
     elseif event == "PLAYER_ENTERING_WORLD" then
+        KH.WeaponLooks.InvalidateCounts()
         dungeonLocationDirty = true
         if started then
             KH.WhatsNew.Schedule()
