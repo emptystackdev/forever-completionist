@@ -535,7 +535,7 @@ function UI.RenderDungeons()
     local catalog, list, zones = adapter.DungeonList(), {}, {}
     local query = (UI.dungeonQuery or ""):lower()
     for _, dungeon in ipairs(catalog) do
-        if dungeon.name:lower():find(query, 1, true) or tostring(dungeon.id):find(query, 1, true) then
+        if adapter.MatchesZone(dungeon.id, dungeon.name, query, true) then
             list[#list + 1] = dungeon
         end
     end
@@ -1445,7 +1445,7 @@ function UI.RenderZones()
     local query = (f.query or ""):lower()
     f.searchHint:SetShown(query == "")
     for _, z in ipairs(f.list or {}) do
-        if query == "" or z.name:lower():find(query, 1, true) or tostring(z.id):find(query, 1, true) then
+        if query == "" or KH.Adapter.MatchesZone(z.id, z.name, query) then
             list[#list + 1] = z
         end
     end
@@ -5722,9 +5722,53 @@ function UI.CreateGearPanel(frame, text)
         list.scope = index
         reset()
     end
-    function panel.showWeapons() selectScope(#scopes) end
+    -- Keep the weapon categories inside the Chronicle, with no second window.
+    local picker = CreateFrame("Frame", nil, panel)
+    picker:SetAllPoints()
+    picker:Hide()
+    panel.weaponPicker, picker.tiles = picker, {}
+    text(picker, "GameFontNormal", 16, -14, width - 190, 18):SetText(L("weapons.choose"))
+    text(picker, "GameFontDisableSmall", 16, -44, width, 11):SetText(L("weapons.browse"))
+    function panel.showWeapons()
+        if panel.page then panel.page:Hide() end
+        list:Hide()
+        picker:Show()
+        for i, tile in ipairs(picker.tiles) do tile.selected:SetShown(i == list.family) end
+    end
+    picker.back = button(picker, L("panel.back"), 16 + width - 150, -10, 150, function()
+        picker:Hide()
+        list:Show()
+        panel.refresh()
+    end)
+    local columns = math.floor((width - 10) / 2)
+    for i, family in ipairs(KH.WeaponLooks.families) do
+        local tile = button(picker, "", 16 + (i-1)%2 * (columns+10), -68 - math.floor((i-1)/2)*47,
+            columns, function()
+                if InCombatLockdown() then return end
+                local changed = list.family ~= i
+                list.family = i
+                picker:Hide()
+                list:Show()
+                if changed then
+                    if list.scope == #scopes then list.search:SetText("") else list.otherQuery = "" end
+                end
+                if list.scope ~= #scopes or changed then selectScope(#scopes) else panel.refresh() end
+            end, "action")
+        tile:SetHeight(43)
+        Skin.CardAction(tile)
+        tile.icon = Skin.FramedIcon(tile, 3, -2, 39)
+        tile.icon:SetTexture(Skin.CollectionIcon("weapons",{item=family.icon}))
+        tile.icon:SetTexCoord(.07,.93,.07,.93)
+        tile.name = text(tile, "GameFontHighlight", 50, -12, columns - 82, 13)
+        tile.name:SetText(KH.WeaponLooks.Title(i))
+        tile.arrow = Skin.RightArrow(tile, 10)
+        selectionMarker(tile)
+        picker.tiles[i] = tile
+    end
+    list.pickWeapon = button(list, "", 16, -9, 150, panel.showWeapons, "standard", 12)
     for index, key in ipairs(scopes) do
         local tab = button(list, L(key), 0, 0, 1, function()
+            if index == #scopes then return panel.showWeapons() end
             selectScope(index)
         end, "tab", 13)
         selectionMarker(tab)
@@ -5739,6 +5783,20 @@ function UI.CreateGearPanel(frame, text)
     end)
     list.missing = preferenceCheck(list, L("pets.only_missing"), 314, -51, 119, reset)
     list.classes = preferenceCheck(list, L("sets.classes"), 464, -51, 135, reset)
+    local info = CreateFrame("Frame", nil, list)
+    list.weaponInfo = info
+    info:SetPoint("TOPLEFT", 464, -51)
+    info:SetSize(width - 448, 22)
+    info:EnableMouse(true)
+    rowIcon(info, "info", 18, 0)
+    info.label = text(info, "GameFontHighlightSmall", 23, -4, info:GetWidth() - 23, 11)
+    info:SetScript("OnEnter", function(self)
+        UI.ShowTooltip(self, L("weapons.about"), {
+            L("weapons.selection"), L("weapons.shared"), L("weapons.verified"),
+        })
+    end)
+    info:SetScript("OnLeave", UI.HideTooltip)
+    info:SetScript("OnHide", UI.HideTooltip)
     list.tip = text(list, "GameFontDisableSmall", 16, -85, width - 114, 11)
     list.count = text(list, "GameFontNormal", 16 + width - 110, -84, 110, 12)
     list.count:SetJustifyH("RIGHT")
@@ -5746,6 +5804,7 @@ function UI.CreateGearPanel(frame, text)
 
     function panel.open()
         if panel.page then panel.page:Hide() end
+        picker:Hide()
         list:Show()
         panel.refresh()
     end
@@ -5784,6 +5843,7 @@ function UI.CreateGearPanel(frame, text)
     list.pages:SetJustifyH("CENTER")
 
     function panel.refresh()
+        if picker:IsShown() then return end
         if not list:IsShown() then
             local page = panel.page
             if page and page.refreshGearSet then page.refreshGearSet() end
@@ -5791,14 +5851,19 @@ function UI.CreateGearPanel(frame, text)
         end
         local query = list.search:GetText() or ""
         local weapons = list.scope == #scopes
-        list.title:SetText(L(weapons and "weapons.axes" or "sets.tab"))
+        list.title:SetShown(not weapons)
+        list.title:SetText(L("sets.tab"))
+        list.pickWeapon:SetShown(weapons)
+        if weapons then list.pickWeapon:SetText("‹  " .. KH.WeaponLooks.Title(list.family)) end
         list.searchHint:SetText(L(weapons and "weapons.search" or "sets.search"))
         list.searchHint:SetShown(query == "")
         list.classes:SetShown(not weapons)
         list.classes.captionButton:SetShown(not weapons)
+        info:SetShown(weapons)
         local rows, counts
         if weapons then
-            rows, counts = KH.WeaponLooks.List(list.missing:GetChecked(), query)
+            rows, counts = KH.WeaponLooks.List(list.missing:GetChecked(), query, list.family)
+            info.label:SetText(L("weapons.sample", counts.items))
             list.tip:SetText(L("weapons.tip", counts.unknown))
             list.count:SetText(counts.verified > 0 and L("chronicle.fraction",counts.owned,counts.verified) or "—")
         else
@@ -5819,6 +5884,7 @@ function UI.CreateGearPanel(frame, text)
             row.entry = entry
             row:SetShown(entry ~= nil)
             if entry then
+                if weapons then KH.GearSets.Request(entry.item) end
                 row.name:SetText(entry.name)
                 row.group:SetText(entry.group)
                 row.icon:SetTexture(Skin.CollectionIcon(weapons and "weapons" or "sets",entry))

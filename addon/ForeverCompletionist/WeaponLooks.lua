@@ -1,49 +1,124 @@
 local _, KH = ...
 local L, lower = KH.Locale.Text, strlower or string.lower
-local Looks = {}
+local Looks = {families=KH.WeaponCatalog}
 KH.WeaponLooks = Looks
 
--- Two-handed axes, ordered by acquisition route. These are Forever item IDs,
--- not source IDs. Only the running client's wardrobe can group the appearances.
-local axes = {
-    {6687, "Corpsemaker", "Razorfen Kraul", "Overlord Ramtusk"},
-    {7717, "Ravager", "Scarlet Monastery: Armory", "Herod"},
-    {17730, "Gatorbite Axe", "Maraudon", "Rotgrip"},
-    {11816, "Angerforge's Battle Axe", "Blackrock Depths", "General Angerforge"},
-    {11931, "Dreadforge Retaliator", "Blackrock Depths", "Emperor Dagran Thaurissan"},
-    {13285, "The Blackrock Slicer", "Lower Blackrock Spire", "Spirestone Battle Lord"},
-    {6905, "Reef Axe", "Blackfathom Deeps", "Gelihast"},
-    {18324, "Waveslicer", "Dire Maul: East", "Hydrospawn"},
-    {250612, "Charged Mithril Battleaxe", "smith"},
-    {12769, "Bleakwood Hew", "smith"},
-    {12775, "Huge Thorium Battleaxe", "smith"},
-    {11607, "Dark Iron Sunderer", "smith"},
-    {250617, "Stormcarver", "smith"},
-    {284257, "Icesworn Decapitator", "Winterspring", rare="General Colbatann"},
-    {13003, "Lord Alexander's Battle Axe", "chest"},
-    {2291, "Kang the Decapitator", "world"},
+-- Short fallback names for the original sample while the client's item
+-- cache warms up. Other names use the game or the installed QuestieDB.
+local names = {
+    [6687]="Corpsemaker", [7717]="Ravager", [17730]="Gatorbite Axe",
+    [11816]="Angerforge's Battle Axe", [11931]="Dreadforge Retaliator",
+    [13285]="The Blackrock Slicer", [6905]="Reef Axe", [18324]="Waveslicer",
+    [250612]="Charged Mithril Battleaxe", [12769]="Bleakwood Hew",
+    [12775]="Huge Thorium Battleaxe", [11607]="Dark Iron Sunderer", [250617]="Stormcarver",
+    [284257]="Icesworn Decapitator", [13003]="Lord Alexander's Battle Axe",
+    [2291]="Kang the Decapitator",
 }
 
 local function positive(id)
     return type(id) == "number" and id > 0 and id < math.huge and id == math.floor(id)
 end
 
+local function safe(fn, ...)
+    if not fn then return end
+    local ok, value = pcall(fn, ...)
+    if ok then return value end
+end
+
+local function validName(name)
+    return type(name) == "string" and name:find("%S") and name or nil
+end
+
+function Looks.Title(index)
+    return L("weapons.type." .. Looks.families[index or 1].key)
+end
+
+-- Keep the shipped catalog independent of the player's class and wardrobe
+-- filters. Only expand the family being viewed and never change native filters.
+local familyOf, extras, seenVisual, bosses = {}, {}, {}, {}
+local function indexCatalog()
+    if next(familyOf) then return end
+    for family, spec in ipairs(Looks.families) do
+        extras[family], seenVisual[family] = {}, {}
+        for _, row in ipairs(spec.items) do familyOf[row[1]] = family end
+    end
+    for instance, rows in pairs(KH.BossData) do
+        for _, row in ipairs(rows) do
+            if row[2] then bosses[row[2]] = {zone=row[5] or instance, name=row[1]} end
+        end
+    end
+end
+
+local function discover(family)
+    local api = C_TransmogCollection
+    local kinds = Enum and Enum.TransmogCollectionType
+    local category = kinds and kinds[Looks.families[family].key]
+    if not category or not api or not (api.GetAllAppearanceSources or api.GetAppearanceSources) then return end
+    local visuals = safe(api.GetCategoryAppearances, category)
+    if type(visuals) ~= "table" then return end
+    for _, info in ipairs(visuals) do
+        local visual = type(info) == "table" and info.visualID
+        if positive(visual) and not info.isHideVisual and not seenVisual[family][visual] then
+            local sources = safe(api.GetAllAppearanceSources,visual)
+            if type(sources) ~= "table" or #sources == 0 then
+                sources = safe(api.GetAppearanceSources,visual,category)
+            end
+            if type(sources) == "table" and #sources > 0 then
+                local complete = true
+                for _, entry in ipairs(sources) do
+                    local details = type(entry) == "table" and entry
+                    local source = details and details.sourceID or entry
+                    local item = details and details.itemID
+                    if not positive(item) and positive(source) then item = safe(api.GetSourceItemID,source) end
+                    if not positive(item) then
+                        complete = false
+                    elseif not familyOf[item] then
+                        local kind = details and details.categoryID
+                        if not kind and positive(source) then kind = safe(api.GetCategoryForItem,source) end
+                        if not kind or kind == category then
+                            familyOf[item] = family
+                            local list = extras[family]
+                            list[#list+1] = {item, "unspecified"}
+                        end
+                    end
+                end
+                seenVisual[family][visual] = complete
+            end
+        end
+    end
+end
+
+local function route(part, data)
+    local id, kind, from, area, side = unpack(data)
+    local boss = kind == "drop" and bosses[from]
+    local text
+    if boss then
+        part.zone, part.boss = boss.zone, boss.name
+        text = boss.name .. "  ·  " .. boss.zone
+    elseif id == 284257 then
+        text = "General Colbatann  ·  Winterspring"
+    else
+        local name = positive(from) and validName(KH.Adapter.WeaponSourceName(kind,from))
+        text = L("weapons." .. kind)
+        if name then text = text .. "  ·  " .. name end
+        if positive(area) then
+            local place = KH.Adapter.ZoneName(area)
+            if place and not place:find(L("zone.category_prefix"),1,true) then text = text .. "  ·  " .. place end
+        end
+    end
+    if side == 1 or side == 2 then text = text .. "  ·  " .. L(side == 1 and "weapons.alliance" or "weapons.horde") end
+    return text
+end
+
 local function weapon(data)
-    local item, name, place, boss = unpack(data)
-    KH.GearSets.Request(item)
-    local part = {item=item, weapon=true, name=name, english=name, status="unknown", boss=boss}
+    local item = data[1]
+    local part = {item=item, weapon=true, status="unknown"}
     if C_Item and C_Item.GetItemNameByID and
         (not C_Item.IsItemDataCachedByID or C_Item.IsItemDataCachedByID(item)) then
-        part.name = C_Item.GetItemNameByID(item) or name
+        part.name = validName(C_Item.GetItemNameByID(item))
     end
-    if boss then
-        part.zone = place
-        part.route = boss .. "  ·  " .. place
-    elseif data.rare then
-        part.route = data.rare .. "  ·  " .. place
-    else
-        part.route = L("weapons." .. place)
-    end
+    part.name = part.name or names[item] or validName(KH.Adapter.ItemName(item)) or ("#" .. item)
+    part.route = route(part,data)
     local api = C_TransmogCollection
     if not api or not api.GetItemInfo then return part end
     local ok, visual, source = pcall(api.GetItemInfo, item)
@@ -55,16 +130,16 @@ local function weapon(data)
     return part
 end
 
--- Rebuild on demand so late item data can merge previously unresolved items.
--- Keep an item anchor for navigation even when the group changes.
-local function groups()
+-- Fetch only visible items. A wardrobe refresh can merge previously
+-- unresolved items, so navigation always keeps the original item anchor.
+local function groups(family)
     local rows, byVisual, byItem = {}, {}, {}
-    for _, data in ipairs(axes) do
+    local function append(data)
         local part = weapon(data)
         local id = part.visualID
         local row = byVisual[id]
         if not row then
-            row = {weapon=true, sources={}, visualID=id, status="missing"}
+            row = {weapon=true, family=family, sources={}, visualID=id, status="missing"}
             rows[#rows+1] = row
             if id then byVisual[id] = row end
         end
@@ -72,18 +147,42 @@ local function groups()
         byItem[part.item] = row
         if row.status ~= "owned" and part.status ~= "missing" then row.status = part.status end
     end
+    for _, data in ipairs(Looks.families[family].items) do append(data) end
+    for _, data in ipairs(extras[family]) do append(data) end
     return rows, byItem
 end
 
 function Looks.Find(item)
-    local _, byItem = groups()
-    return byItem[item]
+    indexCatalog()
+    local family = familyOf[item]
+    if not family then return end
+    local _, byItem = groups(family)
+    local look = byItem[item]
+    for _, part in ipairs(look.sources) do
+        KH.GearSets.Request(part.item)
+        if part.sourceID and not part.boss and C_TransmogCollection then
+            local drops = safe(C_TransmogCollection.GetAppearanceSourceDrops, part.sourceID)
+            if type(drops) == "table" then
+                for _, drop in ipairs(drops) do
+                    if type(drop) == "table" and validName(drop.instance) and validName(drop.encounter) then
+                        part.route = drop.encounter .. "  ·  " .. drop.instance
+                        part.boss, part.zone = drop.encounter, drop.instance
+                        break
+                    end
+                end
+            end
+        end
+    end
+    return look
 end
 
-function Looks.List(onlyMissing, query)
-    local rows, counts = {}, {owned=0, verified=0, unknown=0}
+function Looks.List(onlyMissing, query, family)
+    family = family or 1
+    indexCatalog()
+    discover(family)
+    local rows, counts = {}, {owned=0, verified=0, unknown=0, items=#Looks.families[family].items + #extras[family]}
     local term = lower((query or ""):match("^%s*(.-)%s*$"))
-    for _, row in ipairs(groups()) do
+    for _, row in ipairs(groups(family)) do
         if row.status == "unknown" then
             counts.unknown = counts.unknown + 1
         else
@@ -92,7 +191,7 @@ function Looks.List(onlyMissing, query)
         end
         if not onlyMissing or row.status == "missing" then
             for _, part in ipairs(row.sources) do
-                local haystack = part.name .. " " .. part.english .. " #" .. part.item .. " " .. part.route
+                local haystack = part.name .. " " .. (names[part.item] or "") .. " #" .. part.item .. " " .. part.route
                 if term == "" or lower(haystack):find(term, 1, true) then
                     row.item, row.name, row.group = part.item, part.name, part.route
                     if #row.sources > 1 then row.group = L("weapons.routes",#row.sources) .. "  ·  " .. row.group end

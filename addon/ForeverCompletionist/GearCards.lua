@@ -24,6 +24,9 @@ function UI.GearHover(owner, id)
         gearTip:SetOwner(owner,"ANCHOR_RIGHT")
         gearTip:ClearLines()
         if id then gearTip:SetHyperlink("item:" .. id)
+        elseif owner.weapon then
+            gearTip:AddLine(L("pets.rotate_model"),1,.82,0)
+            gearTip:AddLine(L("weapons.reset"),.95,.95,.95)
         else gearTip:AddLine(L("chronicle.rotate_character"),1,.82,0) end
         gearTip:Show()
     end)
@@ -31,6 +34,17 @@ end
 
 local function gearIcon(entry)
     return Skin.CollectionIcon(entry.weapon and "weapons" or "sets", entry)
+end
+
+-- A two-hander swings beyond the shoulders. DressUpModel frames by width,
+-- so widening its viewport alone would crop the head and feet even more.
+local function frameOutfit(model, pane, weapon)
+    local height = pane:GetHeight() - 6
+    local width = math.min(math.floor(height * (weapon and 1.45 or 1.08)), pane:GetWidth() - 180)
+    model:SetSize(width, height)
+    model.defaultDistance = weapon and 1.8 or 1
+    model.cameraScale = model.defaultDistance
+    model:EnableMouseWheel(weapon == true)
 end
 
 local function dress(model)
@@ -52,6 +66,7 @@ local function dress(model)
         end
     end
     if model.weapon and model.SetSheathed then pcall(model.SetSheathed,model,false,false) end
+    model:SetCamDistanceScale(model.cameraScale)
     model:SetRotation(model.angle, false)
     return true
 end
@@ -87,6 +102,7 @@ local function updateModel(pane, row)
     if not model then return end
     if model.weapon and not row.weapon and model.SetSheathed then pcall(model.SetSheathed,model,true) end
     model.weapon = row.weapon
+    frameOutfit(model, pane, row.weapon)
     model.angle, model.gearPieces, model.setID = 0, row.pieces, row.id
     model.dressing, model.awaitingLoad = true, true
     model:Show()
@@ -114,10 +130,6 @@ local function makePreview(card)
             self.awaitingLoad = false
             applyOutfit(self)
         end)
-        -- DressUpModel frames the player by width. A fixed width crops the
-        -- helm and boots in the shorter Chronicle pane.
-        local height = pane:GetHeight() - 6
-        model:SetSize(math.min(math.floor(height * 1.08), card.textWidth - 180), height)
         model:SetPoint("CENTER")
         model:SetPortraitZoom(0)
         model:EnableMouse(true)
@@ -126,6 +138,18 @@ local function makePreview(card)
         model:SetScript("OnEnter", function(self) UI.GearHover(self) end)
         model:SetScript("OnLeave", UI.HideGearHover)
         local function stop(self) self:SetScript("OnUpdate", nil) end
+        model:SetScript("OnMouseWheel", function(self, delta)
+            if not self.weapon then return end
+            self.cameraScale = math.max(1, math.min(3, self.cameraScale * 1.12 ^ -delta))
+            self:SetCamDistanceScale(self.cameraScale)
+        end)
+        model:SetScript("OnMouseUp", function(self, key)
+            if not self.weapon or key ~= "RightButton" then return end
+            stop(self)
+            self.angle, self.cameraScale = 0, self.defaultDistance
+            self:SetRotation(self.angle, false)
+            self:SetCamDistanceScale(self.cameraScale)
+        end)
         model:SetScript("OnDragStop", stop)
         model:SetScript("OnHide", function(self)
             stop(self)
@@ -303,7 +327,8 @@ function UI.OpenWeaponLook(item, previous, host, offset)
     end
     for _, part in ipairs(look.sources) do
         if part.item == item then selected = part end
-        local label = part.name .. "  ·  #" .. part.item
+        local label = part.name
+        if label ~= "#" .. part.item then label = label .. "  ·  #" .. part.item end
         if part.sourceID then label = label .. "  ·  " .. L("weapons.source",part.sourceID) end
         local function visit()
             if part.boss then
@@ -321,9 +346,9 @@ function UI.OpenWeaponLook(item, previous, host, offset)
         action.visual.color = colors[look.status]
         actions[#actions+1] = action
     end
-    add(sections,L("weapons.routes",#actions),nil,actions)
+    add(sections,L("weapons.obtain",#actions),nil,actions)
     local identity = look.visualID and L("weapons.visual",look.visualID) or L("weapons.pending")
-    local subtitle = L("weapons.axes") .. "  ·  " .. L("sets." .. look.status) .. "  ·  " .. identity
+    local subtitle = KH.WeaponLooks.Title(look.family) .. "  ·  " .. L("weapons." .. look.status) .. "  ·  " .. identity
     local preview = {id="weapon:" .. item, weapon=true, item=item, total=1,
         pieces={{item=item, weapon=true, status=look.status}}}
     card = show(selected.name,subtitle,sections,previous,nil,nil,nil,nil,

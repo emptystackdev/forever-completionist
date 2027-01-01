@@ -180,7 +180,26 @@ function A.RareIndex()
     end
 end
 
+-- The map calls instance 109 The Temple of Atal'Hakkar. Use the same
+-- display name as the dungeon finder and journal for both area IDs.
+local function isSunkenTemple(id)
+    local route = KH.DungeonRunStages and KH.DungeonRunStages[id]
+    return route and route.instance == 109
+end
+
+function A.MatchesZone(id, name, query, dungeonList)
+    if query == "st" and dungeonList then return isSunkenTemple(id) end
+    if name:lower():find(query,1,true) or tostring(id):find(query,1,true) then return true end
+    if isSunkenTemple(id) then
+        local term = query:gsub("’",""):gsub("'","")
+        return term == "st" or term == "1417" or term ~= "" and
+            ("the temple of atalhakkar"):find(term,1,true) ~= nil
+    end
+    return false
+end
+
 function A.ZoneName(id)
+    if isSunkenTemple(id) then return KH.DungeonRunStages[id].name end
     if categoryLabels[id] then return L(categoryLabels[id]) end
     local name = id and id > 0 and call(C_Map.GetAreaInfo, id)
     if name and name ~= "" then return name end
@@ -614,7 +633,7 @@ function A.ScanOverallAsync(callback)
     for category, entries in pairs(categories) do
         for id, name in pairs(entries) do
             metadata[id] = {continent = category == 1 and "eastern" or category == 2 and "kalimdor" or nil,
-                name = categoryLabels[id] and A.ZoneName(id) or name, group = category == 9 and "dungeons"
+                name = (categoryLabels[id] or isSunkenTemple(id)) and A.ZoneName(id) or name, group = category == 9 and "dungeons"
                 or (category >= 1 and category <= 8 and id > 0) and "world" or "other"}
         end
     end
@@ -834,6 +853,14 @@ end
 -- Keep acquisition data in Questie so Forever corrections apply without an addon release.
 function A.ItemName(id)
     return A.Ready() and call(db.QueryItemSingle, id, "name") or nil
+end
+
+function A.WeaponSourceName(kind, id)
+    if not id or not A.Ready() then return end
+    if kind == "quest" or kind == "questVendor" then return A.QuestTitle(id) end
+    if kind == "object" then return call(db.QueryObjectSingle, id, "name") end
+    local lookup = db.QueryNPCSingle
+    return call(lookup, id, "name")
 end
 
 function A.CookingSources(recipe, questID)

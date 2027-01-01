@@ -4,14 +4,16 @@
 
 ### English
 
-- **Try on a weapon.** Open **Chronicle → Progress → Gear sets → Weapons** or use `/fc weapons` outside combat. Start with 16 two-handed axes and drag the preview to rotate your character.
-- **Compare sources.** Search by name, item ID, dungeon or boss. Axes with the same wardrobe appearance share a card. Select a boss drop to open the journal and return to your search.
+- **Try on a weapon.** Open **Chronicle → Progress → Gear sets → Weapons** or use `/fc weapons` outside combat. Choose from 18 categories covering 2,472 items. Drag to rotate, scroll to zoom and right-click to reset.
+- **Compare sources.** Search by name, item ID, dungeon or boss. Items with the same wardrobe appearance share a card. Select a boss drop to open the journal and return to your search.
+- **Find Sunken Temple** under its Dungeon Finder name. Searching for ST or Atal’Hakkar also works.
 - **Check what you still need.** Only verified looks count in this list. Unverified entries stay out of the missing filter. Weapon looks do not change achievements or completion percentages.
 
 ### Polski
 
-- **Przymierz broń.** Wybierz **Kronika → Postęp → Zestawy → Broń** lub poza walką wpisz `/fc bron`. Na początek możesz obejrzeć 16 toporów dwuręcznych. Przeciągnij postać myszą, aby ją obrócić.
-- **Porównaj źródła.** Szukaj po nazwie, ID przedmiotu, dungeonie lub bossie. Topory o tym samym wyglądzie mają wspólną kartę. Kliknij łup, by przejść do bossa i wrócić do wyników wyszukiwania.
+- **Przymierz broń.** Wybierz **Kronika → Postęp → Zestawy → Broń** lub poza walką wpisz `/fc bron`. Wybierz spośród 2472 przedmiotów w 18 kategoriach. Przeciągnij postać, aby ją obrócić. Kółko zmienia zbliżenie, a prawy przycisk przywraca widok.
+- **Porównaj źródła.** Szukaj po nazwie, ID przedmiotu, dungeonie lub bossie. Przedmioty o tym samym wyglądzie mają wspólną kartę. Kliknij łup, by przejść do bossa i wrócić do wyników wyszukiwania.
+- **Sunken Temple** ma teraz nazwę z Dungeon Findera. Nadal znajdziesz go też po wpisaniu ST lub Atal’Hakkar.
 - **Sprawdź, czego brakuje.** Licznik i filtr braków uwzględniają tylko wyglądy sprawdzone przez grę. Wyglądy broni nie zmieniają punktów osiągnięć ani procentów ukończenia.
 
 ## 0.46.0

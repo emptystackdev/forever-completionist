@@ -82,7 +82,7 @@ W **Ustawieniach → Ikony książek na mapie** wybierz **Wszystkie** (domyślni
 
 Kliknij **Otwórz Kronikę → Postęp → Zestawy**, żeby przejrzeć garderobę i karty bossów. W małym oknie wybierz **Kolekcje → Zestawy** (`/fc zestawy`). Przeciągnij postać, aby ją obrócić. Kliknij część zestawu, żeby znaleźć bossa, etap zadania lub sprzedawcę PvP. Filtr brakujących pomija wyglądy ze znakiem zapytania. Do osiągnięć za 1, 3 i 5 zestawów liczą się zestawy klasy i typu pancerza postaci. Wybór wszystkich klas służy do przeglądania.
 
-**Wyglądy broni.** Wybierz **Kronika → Postęp → Zestawy → Broń** lub poza walką wpisz `/fc bron`. Na początek znajdziesz tu 16 toporów dwuręcznych. Szukaj po nazwie, ID przedmiotu, bossie lub dungeonie. Obróć postać i kliknij łup, by przejść do karty bossa. Przedmioty o wspólnym ID wyglądu liczą się raz. Niesprawdzone wpisy pomijamy w liczniku i filtrze braków. Lista nie wpływa na osiągnięcia ani procent ukończenia.
+**Wyglądy broni.** Wybierz **Kronika → Postęp → Zestawy → Broń** lub poza walką wpisz `/fc bron`. Wybierz jedną z 18 kategorii. Katalog zawiera 2472 przedmioty, w tym tarcze i broń do drugiej ręki. Gra może podać dodatkowe pozycje. Szukaj po nazwie, ID przedmiotu, bossie lub dungeonie. Przeciągnij postać, aby ją obrócić. Kółko myszy zmienia zbliżenie, a prawy przycisk przywraca widok. Kliknij łup bossa, by otworzyć jego kartę. Przedmioty o wspólnym ID wyglądu liczą się raz. Niesprawdzone wpisy pomijamy w liczniku i filtrze braków. Lista nie wpływa na osiągnięcia ani procent ukończenia.
 
 Okno **Co nowego** pojawia się po aktualizacji raz na konto. Otwórz je ponownie poleceniem `/fc nowosci` lub `/fc news`.
 
@@ -207,7 +207,7 @@ Results depend on Questie’s location data and your character’s progress. An 
 
 Choose **Open Chronicle → Progress → Gear sets** or open the compact list with `/fc sets`. Drag to rotate the outfit preview. Select a piece to check its boss, quest or PvP vendor. The wardrobe tracks unlocked appearances. Unverified pieces show a question mark and stay out of **Only missing**. Your class and armor type determine which sets count toward the three achievements. **All classes** expands browsing within your faction.
 
-**Weapon appearances.** In **Chronicle → Progress → Gear sets → Weapons** or with `/fc weapons` outside combat, browse a selection of 16 two-handed axes. Search by item name, item ID, boss or dungeon. Rotate the preview and select a boss drop to open the journal. Items sharing an appearance ID count once. Unverified entries stay out of **Only missing** and the verified total. This list has no effect on achievements or completion.
+**Weapon appearances.** In **Chronicle → Progress → Gear sets → Weapons** or with `/fc weapons` outside combat, choose from 18 categories covering 2,472 items, including shields and off-hands. The game may supply additional items. Search by item name, item ID, boss or dungeon. Drag to rotate, scroll to zoom and right-click to reset. Select a boss drop to open the journal. Items sharing an appearance ID count once. Unverified entries stay out of **Only missing** and the verified total. This list has no effect on achievements or completion.
 
 **What’s new** appears once per account after this update. Type `/fc news` to open it again.
 

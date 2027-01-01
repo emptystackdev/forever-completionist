@@ -33,6 +33,7 @@ Toys.lua
 Tabards.lua
 GearSetData.lua
 GearSets.lua
+WeaponData.lua
 WeaponLooks.lua
 DungeonKeys.lua
 NextStep.lua
