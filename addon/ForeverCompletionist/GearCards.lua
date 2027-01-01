@@ -29,16 +29,29 @@ function UI.GearHover(owner, id)
     end)
 end
 
+local function gearIcon(entry)
+    return Skin.CollectionIcon(entry.weapon and "weapons" or "sets", entry)
+end
+
 local function dress(model)
-    model:Undress()
+    -- Keep the player's armour on when previewing just a weapon.
+    if not model.weapon then model:Undress() end
     model.pendingItems = {}
     for _, piece in ipairs(model.gearPieces) do
         if C_Item and C_Item.IsItemDataCachedByID and not C_Item.IsItemDataCachedByID(piece.item) then
             model.pendingItems[piece.item] = true
         end
         -- DressUpModel treats a number as a source ID. This is an item ID.
-        model:TryOn("item:" .. piece.item)
+        local applied = model:TryOn("item:" .. piece.item)
+        -- A pending item can finish loading. A rejected one would leave the
+        -- character's original weapon on screen and give a misleading preview.
+        if model.weapon then
+            local reason = Enum and Enum.ItemTryOnReason
+            if applied == false or applied == (reason and reason.WrongRace or 1)
+                or applied == (reason and reason.NotEquippable or 2) then return false end
+        end
     end
+    if model.weapon and model.SetSheathed then pcall(model.SetSheathed,model,false,false) end
     model:SetRotation(model.angle, false)
     return true
 end
@@ -49,6 +62,7 @@ local function applyOutfit(model)
     local ok, dressed = pcall(dress,model)
     model.dressing = false
     model.fallback:SetShown(not (ok and dressed))
+    if model.weapon and not (ok and dressed) then model:Hide() end
 end
 
 local function updateModel(pane, row)
@@ -59,14 +73,20 @@ local function updateModel(pane, row)
         for id in pairs(model.pendingItems or {}) do
             if C_Item and C_Item.IsItemDataCachedByID and C_Item.IsItemDataCachedByID(id) then
                 model.pendingItems[id] = nil
+                if model.weapon then
+                    applyOutfit(model)
+                    return
+                end
                 pcall(model.TryOn, model, "item:" .. id)
             end
         end
         return
     end
-    pane.fallback:SetTexture(Skin.CollectionIcon("sets", row))
+    pane.fallback:SetTexture(gearIcon(row))
     pane.fallback:Show()
     if not model then return end
+    if model.weapon and not row.weapon and model.SetSheathed then pcall(model.SetSheathed,model,true) end
+    model.weapon = row.weapon
     model.angle, model.gearPieces, model.setID = 0, row.pieces, row.id
     model.dressing, model.awaitingLoad = true, true
     model:Show()
@@ -168,7 +188,7 @@ function UI.GearPreview(card, preview)
             if slot.item ~= piece.item then UI.HideGearHover(slot) end
             slot.item = piece.item
             slot.open = function() preview.open(i) end
-            slot.icon:SetTexture(Skin.CollectionIcon("sets",piece))
+            slot.icon:SetTexture(gearIcon(piece))
             local tint = piece.status == "owned" and 1 or .69
             slot.icon:SetVertexColor(tint,tint,tint)
             Skin.SetIcon(slot.mark,piece.status == "owned" and "done" or piece.status == "missing" and "available" or "blocked")
@@ -179,7 +199,7 @@ end
 
 local function itemAction(part, label, detail, open)
     return {label=label, rewardItem=part.item, gearItem=part.item, visual={icon="available",
-        texture=Skin.CollectionIcon("sets",part), detail=detail, color=colors[part.status]}, run=open}
+        texture=gearIcon(part), detail=detail, color=colors[part.status]}, run=open}
 end
 
 local function trackSet(card, host, reopen)
@@ -256,4 +276,59 @@ function UI.OpenGearSet(entry, previous, host, missing, offset, focus)
             gearPreview={row=row,open=open}})
     if offset then card.scroll:SetVerticalScroll(math.min(offset,card.scroll:GetVerticalScrollRange())) end
     trackSet(card, host, function() UI.OpenGearSet(row,previous,host,missing,card.scroll:GetVerticalScroll(),focus) end)
+end
+
+function UI.OpenWeaponLooks()
+    if InCombatLockdown() then
+        print(KH.displayName .. " · " .. L("quest.open_after_combat"))
+        return
+    end
+    UI.OpenChronicle()
+    local album = UI.chronicle.album
+    if album.panel.page then album.panel.page:Hide() end
+    album.selectCategory("sets")
+    album.gear.showWeapons()
+end
+
+local function openItem(id)
+    if SetItemRef then SetItemRef("item:" .. id,"[" .. id .. "]","LeftButton") end
+end
+
+function UI.OpenWeaponLook(item, previous, host, offset)
+    local look = KH.WeaponLooks.Find(item)
+    if not look then return previous() end
+    local sections, actions, selected, card = {}, {}
+    local function reopen()
+        UI.OpenWeaponLook(item, previous, host, card.scroll:GetVerticalScroll())
+    end
+    for _, part in ipairs(look.sources) do
+        if part.item == item then selected = part end
+        local label = part.name .. "  ·  #" .. part.item
+        if part.sourceID then label = label .. "  ·  " .. L("weapons.source",part.sourceID) end
+        local function visit()
+            if part.boss then
+                local boss, instance = KH.BossJournal.FindDrop(part.zone, part.boss)
+                if boss then
+                    local scroll = card.scroll:GetVerticalScroll()
+                    return UI.ShowGearBoss(host, instance, boss.name, function()
+                        UI.OpenWeaponLook(item, previous, host, scroll)
+                    end)
+                end
+            end
+            openItem(part.item)
+        end
+        local action = itemAction(part,label,part.route,visit)
+        action.visual.color = colors[look.status]
+        actions[#actions+1] = action
+    end
+    add(sections,L("weapons.routes",#actions),nil,actions)
+    local identity = look.visualID and L("weapons.visual",look.visualID) or L("weapons.pending")
+    local subtitle = L("weapons.axes") .. "  ·  " .. L("sets." .. look.status) .. "  ·  " .. identity
+    local preview = {id="weapon:" .. item, weapon=true, item=item, total=1,
+        pieces={{item=item, weapon=true, status=look.status}}}
+    card = show(selected.name,subtitle,sections,previous,nil,nil,nil,nil,
+        {host=host,embedded=true,backLabel=L("weapons.back"),
+            gearPreview={row=preview,open=function() openItem(item) end}})
+    if offset then card.scroll:SetVerticalScroll(math.min(offset,card.scroll:GetVerticalScrollRange())) end
+    trackSet(card,host,reopen)
 end

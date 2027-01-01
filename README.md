@@ -205,7 +205,7 @@ Open **What’s left?** with **`/fc here`**. In the example below, the player ha
 
 ## Install
 
-Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.46.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
+Install the WoW: Forever versions of **Questie** and **QuestieDB**. Install the `ForeverCompletionist` addon folder in `World of Warcraft/_forever_/Interface/AddOns`. Version **0.47.0** targets game version **1.60.1 (Forever)**. See the [addon guide](addon/ForeverCompletionist/README.md) for details.
 
 Use `/fc language` to choose **English** or **Polski** for all characters. If an earlier version switched to Polish unexpectedly, select **English** once to restore it.
 
@@ -338,6 +338,8 @@ A faction-specific pet quest is assigned to its documented faction. Pets with a 
 ## Gear sets
 
 Choose **Open Chronicle → Progress → Gear sets** to browse the catalog and its boss cards alongside the category menu. For the compact list, use **Collections → Gear sets** or type `/fc sets`. Try on a full outfit, drag the model to rotate it, then select a piece to see its sources. Follow a boss link into the journal, look up a quest step or mark a PvP vendor on the map.
+
+**Weapon appearances.** In **Chronicle → Progress → Gear sets → Weapons** or with `/fc weapons` outside combat, browse a selection of 16 two-handed axes. Search by item name, item ID, boss or dungeon. Rotate the preview and select a boss drop to open the journal. Items sharing an appearance ID count once. Unverified entries stay out of **Only missing** and the verified total. This list has no effect on achievements or completion.
 
 The catalog has 118 variants across both factions, including dungeon sets, Tier 0.5 upgrades, Tier 1 and PvP armor. The default list and the three gear set achievements use your class and armor type. **All classes** expands the list for your faction without changing achievement progress. The wardrobe supplies the counts. A question mark means the game has not confirmed that appearance. **Only missing** skips unconfirmed pieces.
 

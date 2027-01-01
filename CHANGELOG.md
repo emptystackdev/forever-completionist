@@ -1,5 +1,19 @@
 # Forever Completionist
 
+## 0.47.0
+
+### English
+
+- **Try on a weapon.** Open **Chronicle → Progress → Gear sets → Weapons** or use `/fc weapons` outside combat. Start with 16 two-handed axes and drag the preview to rotate your character.
+- **Compare sources.** Search by name, item ID, dungeon or boss. Axes with the same wardrobe appearance share a card. Select a boss drop to open the journal and return to your search.
+- **Check what you still need.** Only verified looks count in this list. Unverified entries stay out of the missing filter. Weapon looks do not change achievements or completion percentages.
+
+### Polski
+
+- **Przymierz broń.** Wybierz **Kronika → Postęp → Zestawy → Broń** lub poza walką wpisz `/fc bron`. Na początek możesz obejrzeć 16 toporów dwuręcznych. Przeciągnij postać myszą, aby ją obrócić.
+- **Porównaj źródła.** Szukaj po nazwie, ID przedmiotu, dungeonie lub bossie. Topory o tym samym wyglądzie mają wspólną kartę. Kliknij łup, by przejść do bossa i wrócić do wyników wyszukiwania.
+- **Sprawdź, czego brakuje.** Licznik i filtr braków uwzględniają tylko wyglądy sprawdzone przez grę. Wyglądy broni nie zmieniają punktów osiągnięć ani procentów ukończenia.
+
 ## 0.46.0
 
 ### English

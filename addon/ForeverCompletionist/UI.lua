@@ -5708,11 +5708,24 @@ function UI.CreateGearPanel(frame, text)
         list.page = 1
         panel.refresh()
     end
-    text(list, "GameFontNormal", 16, -14, 158, 19):SetText(L("sets.tab"))
-    for index, key in ipairs(KH.GearSets.scopes) do
+    list.title = text(list, "GameFontNormal", 16, -14, 158, 19)
+    local scopes = {unpack(KH.GearSets.scopes)}
+    scopes[#scopes+1] = "weapons.tab"
+    local function selectScope(index)
+        local weapons = index == #scopes
+        if weapons ~= (list.scope == #scopes) then
+            local query, missing = list.search:GetText(), list.missing:GetChecked()
+            list.search:SetText(list.otherQuery or "")
+            list.missing:SetChecked(list.otherMissing == true)
+            list.otherQuery, list.otherMissing = query, missing
+        end
+        list.scope = index
+        reset()
+    end
+    function panel.showWeapons() selectScope(#scopes) end
+    for index, key in ipairs(scopes) do
         local tab = button(list, L(key), 0, 0, 1, function()
-            list.scope = index
-            reset()
+            selectScope(index)
         end, "tab", 13)
         selectionMarker(tab)
         list.tabs[index] = tab
@@ -5721,7 +5734,9 @@ function UI.CreateGearPanel(frame, text)
     Skin.Divider(list, 16, -41, width)
     list.search = edit(list, 16, -51, 284, L("sets.search"), reset)
     list.searchHint = text(list.search, "GameFontDisableSmall", 8, -4, 268, 11)
-    list.searchHint:SetText(L("sets.search"))
+    list.search:SetScript("OnEnter", function(self)
+        UI.ShowTooltip(self, list.searchHint:GetText(), {L("search.by_name_or_id")})
+    end)
     list.missing = preferenceCheck(list, L("pets.only_missing"), 314, -51, 119, reset)
     list.classes = preferenceCheck(list, L("sets.classes"), 464, -51, 135, reset)
     list.tip = text(list, "GameFontDisableSmall", 16, -85, width - 114, 11)
@@ -5737,6 +5752,7 @@ function UI.CreateGearPanel(frame, text)
     local function openRow(self)
         if not self.entry or InCombatLockdown() then return end
         list:Hide()
+        if self.entry.weapon then return UI.OpenWeaponLook(self.entry.item, panel.open, panel) end
         UI.OpenGearSet(self.entry, panel.open, panel, list.missing:GetChecked() == true)
     end
     for i = 1, 8 do
@@ -5774,17 +5790,29 @@ function UI.CreateGearPanel(frame, text)
             return
         end
         local query = list.search:GetText() or ""
-        local rows, counts = KH.GearSets.List(false, list.missing:GetChecked(), query, false,
-            list.scope, list.classes:GetChecked())
+        local weapons = list.scope == #scopes
+        list.title:SetText(L(weapons and "weapons.axes" or "sets.tab"))
+        list.searchHint:SetText(L(weapons and "weapons.search" or "sets.search"))
         list.searchHint:SetShown(query == "")
-        list.tip:SetText(L(counts.ready and "sets.tip" or "sets.waiting"))
-        list.count:SetText(counts.ready and L("chronicle.fraction",counts.owned,counts.target) or "—")
+        list.classes:SetShown(not weapons)
+        list.classes.captionButton:SetShown(not weapons)
+        local rows, counts
+        if weapons then
+            rows, counts = KH.WeaponLooks.List(list.missing:GetChecked(), query)
+            list.tip:SetText(L("weapons.tip", counts.unknown))
+            list.count:SetText(counts.verified > 0 and L("chronicle.fraction",counts.owned,counts.verified) or "—")
+        else
+            rows, counts = KH.GearSets.List(false, list.missing:GetChecked(), query, false,
+                list.scope, list.classes:GetChecked())
+            list.tip:SetText(L(counts.ready and "sets.tip" or "sets.waiting"))
+            list.count:SetText(counts.ready and L("chronicle.fraction",counts.owned,counts.target) or "—")
+        end
         for i, tab in ipairs(list.tabs) do
             tab.selected:SetShown(i == list.scope)
             tab:SetEnabled(i ~= list.scope)
         end
         list.empty:SetShown(#rows == 0)
-        list.empty:SetText(L(query:find("%S") and "search.no_matches" or "sets.empty"))
+        list.empty:SetText(L(query:find("%S") and "search.no_matches" or weapons and "weapons.empty" or "sets.empty"))
         local offset = collectionPage(list,#rows)
         for i, row in ipairs(list.rows) do
             local entry = rows[offset+i]
@@ -5793,11 +5821,18 @@ function UI.CreateGearPanel(frame, text)
             if entry then
                 row.name:SetText(entry.name)
                 row.group:SetText(entry.group)
-                row.icon:SetTexture(Skin.CollectionIcon("sets",entry))
+                row.icon:SetTexture(Skin.CollectionIcon(weapons and "weapons" or "sets",entry))
                 Skin.SetIcon(row.status,entry.status == "owned" and "done" or entry.status == "missing" and "available" or "blocked")
-                row.progress:SetText(L("chronicle.fraction",entry.done,entry.total) .. "  ·  " ..
-                    (entry.unknown > 0 and "?" or entry.percent .. "%"))
-                Skin.SetMeterProgress(row.bar, entry.unknown == 0 and entry.percent or nil)
+                row.bar:SetShown(not weapons)
+                row.progress:ClearAllPoints()
+                row.progress:SetPoint("TOPLEFT", width - 159, weapons and -13 or -5)
+                if weapons then
+                    row.progress:SetText(L("sets." .. entry.status))
+                else
+                    row.progress:SetText(L("chronicle.fraction",entry.done,entry.total) .. "  ·  " ..
+                        (entry.unknown > 0 and "?" or entry.percent .. "%"))
+                    Skin.SetMeterProgress(row.bar, entry.unknown == 0 and entry.percent or nil)
+                end
             end
         end
     end
