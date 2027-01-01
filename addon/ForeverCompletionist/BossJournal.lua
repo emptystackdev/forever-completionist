@@ -14,6 +14,9 @@ for _, raid in pairs(KH.RaidPrep.raids) do raids[raid.name] = raid end
 
 -- A portrait, a credit and a row in the catalog all refer to the same encounter.
 -- Resolve names within an instance, keeping the original saved history intact.
+local temple = KH.DungeonRunStages[1477].name
+local templeAlias = "The Temple of Atal'Hakkar"
+aliases[templeAlias] = temple
 local profiles = {}
 local function key(name)
     return (name:lower():gsub("’", ""):gsub("[%s%p]", ""))
@@ -52,6 +55,7 @@ end
 -- A source can name a whole dungeon or a wing. "Excavation Site: Wetlands"
 -- is a dungeon in its own right, while both Spires share one journal.
 function Journal.FindDrop(source, name)
+    if source == templeAlias then source = temple end
     local instance = aliases[source] or source
     local info = Journal.Find(instance, name)
     if info and (info.wing or instance) == source then return info, instance end
@@ -136,6 +140,7 @@ local function searchIndex(zone)
     if zone.searchIndex then return zone.searchIndex end
     local index = {}
     local instance = key(zone.name)
+    if zone.name == temple then instance = instance .. "\n" .. key(templeAlias) end
     for _, row in ipairs(Journal.Encounters(zone)) do
         local info = Journal.Find(zone.name, row.name)
         local fields = {instance, key(row.name)}
@@ -159,6 +164,7 @@ function Journal.Search(snapshot, view, zone, onlyMissing, query)
         if term ~= "" then terms[#terms + 1] = term end
     end
     if #terms == 0 then return matches end
+    if #terms == 1 and terms[1] == "st" then terms[1] = key(temple) end
     local function include(row)
         if (onlyMissing or view == "missing") and not row.missing then return false end
         for _, term in ipairs(terms) do

@@ -759,6 +759,8 @@ assert(loadfile(ADDON_PATH.."Toys.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."Tabards.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."GearSetData.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."GearSets.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."WeaponData.lua"))("ForeverCompletionist",KH)
+assert(loadfile(ADDON_PATH.."WeaponLooks.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."DungeonKeys.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."NextStep.lua"))("ForeverCompletionist",KH)
 assert(loadfile(ADDON_PATH.."QuestRewardData.lua"))("ForeverCompletionist",KH)
@@ -4295,6 +4297,16 @@ test("run guide covers all 28 dungeons and the separate wings", function()
     assert(ui.dungeonPages.text:find("28", 1, true))
     ui.dungeonNext.scripts.OnClick()
     eq(ui.dungeonPage, 2)
+    for _,term in ipairs({"ST","Sunken Temple","Atal","The Temple of Atal'Hakkar","Atal’Hakkar","1417"}) do
+        ui.dungeonSearch:SetText(term)
+        ui.dungeonSearch.scripts.OnTextChanged(ui.dungeonSearch, true)
+        eq(ui.dungeonRows[1].area,1477)
+        eq(ui.dungeonRows[1].name.text,"Sunken Temple")
+        assert(not ui.dungeonRows[2]:IsShown())
+    end
+    eq(KH.Adapter.ZoneName(1417),"Sunken Temple")
+    eq(KH.Adapter.ZoneName(1477),"Sunken Temple")
+    ui.dungeonNext.scripts.OnClick()
     ui.dungeonSearch:SetText("  Alcaz  ")
     ui.dungeonSearch.scripts.OnTextChanged(ui.dungeonSearch, true)
     eq(ui.dungeonPage, 1)
@@ -8192,6 +8204,13 @@ do
                 assert(bar.x==list.x and bar.w==list.w)
                 assert(field.hint:IsVisible() and not field.clear:IsVisible())
                 eq(field.hint.text,L("boss.search"))
+                for _,term in ipairs({"ST","Sunken Temple","The Temple of Atal'Hakkar","Atal’Hakkar"}) do
+                    typeQuery(term)
+                    assert(page.actions[1].subline.text:find("Sunken Temple",1,true))
+                    eq(field.count.text,L("boss.results",#addon.BossData["Sunken Temple"]))
+                end
+                local shade,place=j.FindDrop("The Temple of Atal'Hakkar","Shade of Eranikus")
+                eq(place,"Sunken Temple");eq(shade.npc,5709)
                 typeQuery("  olAF ")
                 eq(page.navigation[1].caption.text,L("quest.all"))
                 eq(page.actions[1].caption.text,"The Lost Dwarves")
@@ -12851,15 +12870,15 @@ do
         end
     end)
 
-    test("Release notes appear once per account and open instance lockouts",function()
+    test("Release notes appear once per account and open weapon looks",function()
         for _,language in ipairs({"plPL","enUS"}) do
             session(language,function(login,state,prefs)
-                prefs.lastNews="0.45.0"
+                prefs.lastNews="0.46.0"
                 local a,send=login()
                 local f=a.UI.news
                 assert(f and f:IsShown())
-                eq(prefs.lastNews,"0.46.0")
-                assert(f.TitleText.text:find("0.46.0",1,true))
+                eq(prefs.lastNews,"0.47.0")
+                assert(f.TitleText.text:find("0.47.0",1,true))
                 f.dismiss.scripts.OnClick()
                 send("PLAYER_ENTERING_WORLD");drain();assert(not f:IsShown())
                 state.guid="Player-11-002"
@@ -12873,9 +12892,14 @@ do
                 assert(not manual:IsShown())
                 assert(not alt.UI.questCard:IsShown())
                 local album=alt.UI.chronicle.album
-                eq(album.category,"bosses")
-                eq(album.panel.page.TitleText.text,alt.Locale.Text("locks.title"))
-                assert(album.panel.page:IsVisible())
+                eq(album.category,"sets")
+                local list=album.gear.list
+                local picker=album.gear.weaponPicker
+                assert(picker:IsVisible() and #picker.tiles==18)
+                picker.tiles[1].scripts.OnClick()
+                eq(list.title:GetText(),alt.Locale.Text("weapons.type.TwoHAxe"))
+                eq(list.pickWeapon:GetText(),alt.Locale.Text("panel.back"))
+                assert(list:IsVisible() and list.rows[1].entry.weapon)
             end)
         end
     end)
@@ -12893,7 +12917,7 @@ do
             a.WhatsNew.Schedule();inCombat=true;drain()
             eq(prefs.lastNews,"0.34.1");assert(not a.UI.news:IsShown())
             inCombat=false;send("PLAYER_REGEN_ENABLED");drain()
-            assert(a.UI.news:IsShown());eq(prefs.lastNews,"0.46.0")
+            assert(a.UI.news:IsShown());eq(prefs.lastNews,"0.47.0")
         end)
     end)
 
@@ -12944,8 +12968,589 @@ do
             assert(not a.UI.news:IsShown() and prefs.lastNews==nil)
             a.UI.questCard:Hide();drain()
             assert(a.UI.news:IsShown())
-            eq(prefs.lastNews,"0.46.0")
+            eq(prefs.lastNews,"0.47.0")
             assert(not login().UI.news)
+        end)
+    end)
+
+    test("All 18 weapon families have unique sources, matching journal links and no guesses without the wardrobe",function()
+        session("enUS",function(login)
+            local a=login()
+            local api=C_TransmogCollection
+            C_TransmogCollection=nil
+            local looks=a.WeaponLooks
+            eq(#looks.families,18)
+            local seen,total,bosses={},0,0
+            for index,category in ipairs(looks.families) do
+                local rows,count=looks.List(false,"",index)
+                eq(#rows,#category.items);eq(count.items,#rows);eq(count.unknown,#rows)
+                eq(count.verified,0);eq(#looks.List(true,"",index),0)
+                for _,row in ipairs(rows) do
+                    local part=row.sources[1]
+                    eq(#row.sources,1);eq(part.status,"unknown");eq(row.item,part.item)
+                    assert(not seen[part.item] and part.route~="" and not part.route:find("weapons.",1,true))
+                    seen[part.item]=true;total=total+1
+                    if part.boss then
+                        assert(a.BossJournal.FindDrop(part.zone,part.boss),part.zone.." / "..part.boss)
+                        bosses=bosses+1
+                    end
+                end
+            end
+            eq(total,2472);assert(bosses>150);assert(seen[250612]);assert(#looks.List(false,"Blacksmithing")>=5)
+            eq(looks.List(false,"Winterspring")[1].item,284257)
+            assert(#looks.List(false,"BLACKROCK DEPTHS")>=2)
+            eq(#looks.List(false,"["),0);eq(#looks.List(false,"  7717 "),1)
+            eq(#a.GearSets.scopes,4)
+            C_TransmogCollection=api
+        end)
+    end)
+
+    test("A shared weapon visual counts once even with two sources, including when searching the second one",function()
+        session("enUS",function(login)
+            local a=login()
+            local api=C_TransmogCollection
+            local appearances={[6687]=100,[7717]=100,[17730]=101}
+            local state={[6687]=false,[7717]=true,[17730]=false}
+            C_TransmogCollection={
+                GetItemInfo=function(id) return appearances[id],id+1000 end,
+                GetAppearanceInfoBySource=function(id)
+                    return {appearanceIsCollected=state[id-1000],sourceIsCollected=false}
+                end,
+                PlayerHasTransmog=function() return false end,
+            }
+            local looks=a.WeaponLooks
+            local rows,count=looks.List()
+            eq(#rows,131);eq(count.verified,2);eq(count.owned,1);eq(count.unknown,129)
+            eq(#rows[1].sources,2);eq(rows[1].status,"owned")
+            local matches=looks.List(false,"herod")
+            eq(#matches,1);eq(matches[1].item,7717);eq(matches[1].visualID,100)
+            eq(matches[1].sources[2].sourceID,8717)
+            eq(#looks.List(true),1);eq(looks.List(true)[1].item,17730)
+            state[7717]=false
+            eq(#looks.List(true),2)
+            state[7717]=nil;C_TransmogCollection.PlayerHasTransmog=nil
+            eq(looks.Find(6687).status,"unknown");eq(#looks.List(true),1)
+            appearances[7717]=102
+            eq(#looks.List(),132)
+            C_TransmogCollection=api
+        end)
+    end)
+
+    test("Reef Axe and Waveslicer can share a wardrobe entry, but identical icons alone never merge items",function()
+        session("enUS",function(login)
+            local a=login()
+            local api,items=C_TransmogCollection,C_Item
+            C_Item={GetItemIconByID=function() return 555 end}
+            local same=false
+            C_TransmogCollection={
+                GetItemInfo=function(id)
+                    if id==6905 then return 42,101 end
+                    if id==18324 then return same and 42 or 43,102 end
+                end,
+                GetAppearanceInfoBySource=function(id) return {appearanceIsCollected=true} end,
+            }
+            local looks=a.WeaponLooks
+            eq(#looks.List(),132)
+            same=true
+            local one=looks.List(false,"Gelihast")[1]
+            local two=looks.List(false,"Hydrospawn")[1]
+            eq(one.item,6905);eq(two.item,18324)
+            eq(one.visualID,two.visualID);eq(#two.sources,2)
+            eq(two.sources[1].sourceID,101);eq(two.sources[2].sourceID,102)
+            C_TransmogCollection,C_Item=api,items
+        end)
+    end)
+
+    test("Weapon IDs with absent, invalid or failed wardrobe results stay separate and never count as missing",function()
+        session("plPL",function(login)
+            local a=login()
+            local api=C_TransmogCollection
+            C_TransmogCollection={
+                GetItemInfo=function(id)
+                    if id==6687 then error("no visual yet") end
+                    if id==7717 then return "100",5 end
+                    if id==17730 then return 101,10 end
+                    if id==11816 then return 102,11 end
+                    if id==11931 then return 103,12 end
+                    return 0,5
+                end,
+                GetAppearanceInfoBySource=function(id)
+                    if id==10 then error("not ready") end
+                    if id==12 then return {appearanceIsCollected=true,sourceIsCollected=false} end
+                    return {sourceIsCollected=true}
+                end,
+                PlayerHasTransmogByItemInfo=function(id) return id==11816 end,
+            }
+            local rows,count=a.WeaponLooks.List()
+            eq(#rows,132);eq(count.unknown,130);eq(count.owned,2)
+            eq(#a.WeaponLooks.List(true),0)
+            eq(a.WeaponLooks.Find(17730).visualID,101)
+            assert(#a.WeaponLooks.List(false,"kowalstwo")>=5)
+            C_TransmogCollection=api
+        end)
+    end)
+
+    test("A wardrobe-only source can arrive late and never duplicates a shipped look or leaks across families",function()
+        session("enUS",function(login)
+            local a=login()
+            local api,enums=C_TransmogCollection,Enum
+            local ready=false
+            Enum={TransmogCollectionType={TwoHAxe=15,OneHAxe=14}}
+            C_TransmogCollection={
+                GetCategoryAppearances=function(cat)
+                    if cat==15 then return {{visualID=812},{visualID=813,isHideVisual=true},{visualID=814}} end
+                end,
+                GetAllAppearanceSources=function(id)
+                    if id==812 then return {101,102,103,103} end
+                    if id==814 then error("not available") end
+                end,
+                GetSourceItemID=function(source)
+                    if source==101 then return 7717 end
+                    if source==102 then return 700001 end
+                    if source==103 and ready then return 700002 end
+                end,
+                GetCategoryForItem=function(source) return source==102 and 14 or 15 end,
+                GetItemInfo=function(id)
+                    if id==7717 then return 812,101 end
+                    if id==700002 then return 812,103 end
+                    if id==700003 then return 814,104 end
+                end,
+                GetAppearanceInfoBySource=function() return {appearanceIsCollected=true} end,
+            }
+            local looks=a.WeaponLooks
+            local rows,count=looks.List()
+            eq(count.items,132);eq(count.owned,1)
+            ready=true
+            C_TransmogCollection.GetAppearanceSources=function(visual,kind)
+                if visual==814 and kind==15 then return {{sourceID=104,itemID=700003,categoryID=15}} end
+                if visual==813 then return {{sourceID=105,itemID=700004}} end
+            end
+            rows,count=looks.List()
+            eq(count.items,134);eq(#rows,133);eq(count.owned,2)
+            eq(#looks.List(false,"700002"),1);eq(#looks.Find(7717).sources,2)
+            eq(looks.Find(700001),nil);eq(looks.Find(700004),nil)
+            eq(#looks.List(false,"700002",2),0)
+            eq(select(2,looks.List()).items,134)
+            C_TransmogCollection,Enum=api,enums
+        end)
+    end)
+
+    test("Wardrobe tiles share list totals, deduplicate visual IDs and refresh after learning or losing a source",function()
+        session("plPL",function(login)
+            local a,send=login()
+            local api=C_TransmogCollection
+            local known=false
+            local visuals={[6687]=801,[7717]=801,[17730]=802}
+            local other=a.WeaponLooks.families[2].items[1][1]
+            visuals[other]=803
+            C_TransmogCollection={
+                GetItemInfo=function(id) if visuals[id] then return visuals[id],id+30 end end,
+                GetAppearanceInfoBySource=function(id)
+                    return {appearanceIsCollected=id==7717+30 or (id==17730+30 and known)}
+                end,
+            }
+            SlashCmdList.FOREVERCOMPLETIONIST("bron");drain()
+            local browser=a.UI.chronicle.album.gear
+            local picker,list=browser.weaponPicker,browser.list
+            eq(picker.tiles[1].count.text,"1 / 2")
+            eq(picker.tiles[2].count.text,"0 / 1")
+            eq(picker.tiles[3].count.text,"—")
+            picker.tiles[1].scripts.OnClick()
+            list.missing.captionButton.scripts.OnClick()
+            list.search:SetText("17730");list.search.scripts.OnTextChanged(list.search,true)
+            eq(list.count.text,"1 / 2")
+            list.pickWeapon.scripts.OnClick()
+            eq(picker.tiles[1].count.text,list.count.text)
+            known=true
+            send("TRANSMOG_COLLECTION_SOURCE_ADDED",17760);drain()
+            eq(picker.tiles[1].count.text,"2 / 2")
+            known=false
+            send("TRANSMOG_COLLECTION_SOURCE_REMOVED",17760);drain()
+            eq(picker.tiles[1].count.text,"1 / 2")
+            C_TransmogCollection=nil
+            send("TRANSMOG_COLLECTION_UPDATED");drain()
+            for _,tile in ipairs(picker.tiles) do eq(tile.count.text,"—") end
+            C_TransmogCollection=api
+        end)
+    end)
+
+    test("Weapon summaries read one family at a time, stop while hidden and reuse results on return",function()
+        session("enUS",function(login)
+            local a=login()
+            local api=C_TransmogCollection
+            local browser,looks
+            local calls,active,requests=0,false,0
+            C_TransmogCollection={
+                GetItemInfo=function(id)
+                    if active then calls=calls+1 end
+                    return id,id
+                end,
+                GetAppearanceInfoBySource=function() return {appearanceIsCollected=true} end,
+            }
+            SlashCmdList.FOREVERCOMPLETIONIST("weapons")
+            browser,looks=a.UI.chronicle.album.gear,a.WeaponLooks
+            local picker=browser.weaponPicker
+            local request=a.GearSets.Request
+            a.GearSets.Request=function() requests=requests+1 end
+            active=true
+            eq(picker.tiles[1].count.text,"…")
+            flush()
+            eq(calls,#looks.families[1].items)
+            eq(picker.tiles[1].count.text,"132 / 132")
+            eq(picker.tiles[2].count.text,"…")
+            picker:Hide();drain()
+            eq(calls,132)
+            browser.showWeapons();drain()
+            eq(calls,2472);eq(requests,0)
+            for i,tile in ipairs(picker.tiles) do
+                local n=#looks.families[i].items
+                eq(tile.count.text,n.." / "..n)
+                assert(tile.count:GetUnboundedStringWidth()<=tile.count.width)
+            end
+            browser.refresh();drain();eq(calls,2472)
+            active=false
+            a.GearSets.Request=request
+            C_TransmogCollection=api
+        end)
+    end)
+
+    test("All has one weapon overview with unique progress, a route back, and independent set totals",function()
+        for _,language in ipairs({"plPL","enUS"}) do
+            session(language,function(login)
+                local a,send=login()
+                local api=C_TransmogCollection
+                local looks=a.WeaponLooks
+                local other=looks.families[2].items[1][1]
+                local views={[6687]=801,[7717]=801,[17730]=802,[other]=801}
+                local learned=false
+                C_TransmogCollection={
+                    GetItemInfo=function(id) if views[id] then return views[id],id+30 end end,
+                    GetAppearanceInfoBySource=function(id)
+                        return {appearanceIsCollected=id==7717+30 or (id==17730+30 and learned)}
+                    end,
+                }
+                a.UI.OpenChronicle();a.UI.chronicle.album.selectCategory("sets")
+                local browser=a.UI.chronicle.album.gear
+                local list,picker=browser.list,browser.weaponPicker
+                local first=list.rows[1]
+                assert(first.entry.weaponIndex and list.rows[2].entry.gearSet)
+                eq(first.progress.text,"…");drain()
+                eq(first.progress.text,"1 / 2");eq(first.bar.value,.5)
+                eq(list.count.text,a.Locale.Text("sets.tab").."  ·  —")
+                assert(list.tip:GetUnboundedStringWidth()<=list.tip.width)
+                assert(list.count:GetUnboundedStringWidth()<=list.count.width)
+                assert(first.group:GetUnboundedStringWidth()<=first.group.width)
+                first.scripts.OnClick(first)
+                assert(picker:IsVisible());eq(picker.tiles[1].count.text,"1 / 2")
+                picker.back.scripts.OnClick()
+                eq(list.scope,1);eq(list.page,1);assert(list:IsVisible())
+                for i=2,4 do
+                    list.tabs[i].scripts.OnClick()
+                    for _,row in ipairs(list.rows) do assert(not row.entry or row.entry.gearSet) end
+                end
+                list.tabs[1].scripts.OnClick()
+                list.missing.captionButton.scripts.OnClick()
+                assert(first.entry.weaponIndex)
+                learned=true
+                send("TRANSMOG_COLLECTION_UPDATED");drain()
+                assert(not first.entry or not first.entry.weaponIndex)
+                list.missing.captionButton.scripts.OnClick()
+                eq(first.progress.text,"2 / 2")
+                C_TransmogCollection=nil
+                send("TRANSMOG_COLLECTION_UPDATED");drain()
+                eq(first.progress.text,"—");assert(not first.bar:IsShown())
+                C_TransmogCollection=api
+            end)
+        end
+    end)
+
+    test("All searches across weapon types, ignores superseded searches and reopens the same results",function()
+        session("enUS",function(login)
+            local a=login()
+            local api,try,clear,sheath=C_TransmogCollection,methods.TryOn,methods.Undress,methods.SetSheathed
+            function methods:TryOn(link) self.tried=link end
+            function methods:Undress() end
+            function methods:SetSheathed() end
+            C_TransmogCollection={
+                GetItemInfo=function(id) if id==7717 then return 703,101 end end,
+                GetAppearanceInfoBySource=function() return {appearanceIsCollected=false} end,
+            }
+            a.UI.OpenChronicle();a.UI.chronicle.album.selectCategory("sets")
+            local browser=a.UI.chronicle.album.gear
+            local list=browser.list
+            local function typeQuery(value)
+                list.search:SetText(value)
+                list.search.scripts.OnTextChanged(list.search,true)
+            end
+            typeQuery("Corpsemaker");flush()
+            typeQuery("Ravager");drain()
+            local row=list.rows[1]
+            assert(row.entry.weapon and row.entry.item==7717 and not row.bar:IsShown())
+            eq(row.entry.name,"Ravager");eq(list.scope,1)
+            row.scripts.OnClick(row)
+            eq(browser.page.gearPane.slots[1].item,7717)
+            eq(browser.page.gearPane.model.tried,"item:7717")
+            eq(browser.page.back:GetText(),"‹  Back to results")
+            browser.page.back.scripts.OnClick()
+            assert(list:IsVisible());eq(list.search:GetText(),"Ravager");eq(row.entry.item,7717)
+            typeQuery("#7717");eq(row.entry.item,7717)
+            typeQuery("Herod");drain()
+            local found=false
+            for _,r in ipairs(list.rows) do if r.entry and r.entry.item==7717 then found=true end end
+            assert(found)
+            typeQuery(tostring(a.WeaponLooks.families[18].items[1][1]))
+            assert(row.entry.weapon);eq(row.entry.item,a.WeaponLooks.families[18].items[1][1])
+            typeQuery("2H axes");drain()
+            assert(list.next.enabled)
+            list.next.scripts.OnClick()
+            local anchor=row.entry.item
+            row.scripts.OnClick(row)
+            browser.page.back.scripts.OnClick()
+            eq(list.page,2);eq(row.entry.item,anchor);eq(list.search:GetText(),"2H axes")
+            typeQuery("Kang the Decapitator");drain()
+            eq(row.entry.item,2291)
+            list.missing.captionButton.scripts.OnClick();drain()
+            assert(list.empty:IsShown())
+            typeQuery("Ravager");drain();eq(row.entry.item,7717)
+            typeQuery("The Elements")
+            list.tabs[2].scripts.OnClick();drain()
+            eq(list.scope,2)
+            for _,r in ipairs(list.rows) do assert(not r.entry or r.entry.gearSet) end
+            C_TransmogCollection,methods.TryOn,methods.Undress,methods.SetSheathed=api,try,clear,sheath
+        end)
+    end)
+
+    test("Weapon Back climbs from one-handed axes to types and then All without cycling or losing filters",function()
+        for _,language in ipairs({"plPL","enUS"}) do
+            session(language,function(login)
+                local a=login()
+                local api=C_TransmogCollection
+                C_TransmogCollection={
+                    GetItemInfo=function(id) return id,id end,
+                    GetAppearanceInfoBySource=function() return {appearanceIsCollected=false} end,
+                }
+                a.UI.OpenChronicle();a.UI.chronicle.album.selectCategory("sets");drain()
+                local browser=a.UI.chronicle.album.gear
+                local list,picker=browser.list,browser.weaponPicker
+                list.classes.captionButton.scripts.OnClick()
+                list.missing.captionButton.scripts.OnClick()
+                local first=list.rows[1]
+                assert(first.entry.weaponIndex)
+                first.scripts.OnClick(first)
+                picker.tiles[2].scripts.OnClick()
+                eq(list.title.text,a.Locale.Text("weapons.type.OneHAxe"))
+                eq(list.pickWeapon:GetText(),a.Locale.Text("panel.back"))
+                list.search:SetText("axe");list.search.scripts.OnTextChanged(list.search,true)
+                list.pickWeapon.scripts.OnClick()
+                assert(picker:IsVisible() and not list:IsShown())
+                picker.back.scripts.OnClick()
+                assert(list:IsVisible() and not picker:IsShown() and list.tabs[1].selected:IsShown())
+                eq(list.scope,1);eq(list.search:GetText(),"")
+                assert(list.classes:GetChecked() and list.missing:GetChecked() and first.entry.weaponIndex)
+                list.missing.captionButton.scripts.OnClick()
+                list.search:SetText(a.WeaponLooks.Title(1));list.search.scripts.OnTextChanged(list.search,true)
+                drain()
+                list.next.scripts.OnClick();eq(list.page,2)
+                local anchor=first.entry.item
+                list.tabs[5].scripts.OnClick()
+                for _,family in ipairs({2,5}) do
+                    picker.tiles[family].scripts.OnClick()
+                    list.pickWeapon.scripts.OnClick()
+                end
+                picker.back.scripts.OnClick()
+                eq(list.scope,1);eq(list.page,2);eq(first.entry.item,anchor)
+                eq(list.search:GetText(),a.WeaponLooks.Title(1))
+                list.search:SetText("");list.search.scripts.OnTextChanged(list.search,true)
+                list.tabs[2].scripts.OnClick()
+                list.tabs[5].scripts.OnClick()
+                picker.tiles[3].scripts.OnClick()
+                list.pickWeapon.scripts.OnClick();picker.back.scripts.OnClick()
+                eq(list.scope,2);assert(list.tabs[2].selected:IsShown())
+                C_TransmogCollection=api
+            end)
+        end
+    end)
+
+    test("All weapon families fit, switch and return inside the Chronicle in Polish and English",function()
+        for _,lang in ipairs({"plPL","enUS"}) do
+            session(lang,function(login)
+                local a=login()
+                SlashCmdList.FOREVERCOMPLETIONIST("weapons")
+                local browser=a.UI.chronicle.album.gear
+                local picker,list=browser.weaponPicker,browser.list
+                eq(#picker.tiles,18)
+                for i,tile in ipairs(picker.tiles) do
+                    assert(picker:IsVisible() and not list:IsVisible())
+                    local b=bounds(tile,browser)
+                    assert(b.x>=0 and b.y>=0 and b.x+b.w<=browser.width and b.y+b.h<=browser.height)
+                    assert(tile.name:GetUnboundedStringWidth()<=tile.name.width)
+                    eq(tile.name.text,a.WeaponLooks.Title(i))
+                    local title,count,arrow=bounds(tile.name,tile),bounds(tile.count,tile),bounds(tile.arrow,tile)
+                    assert(title.x+title.w+6<=count.x and count.x+count.w+6<=arrow.x)
+                    tile.scripts.OnClick()
+                    eq(list.family,i);eq(list.rows[1].entry.family,i)
+                    eq(list.title:GetText(),tile.name.text)
+                    assert(list.title:IsVisible() and list.title:GetUnboundedStringWidth()<=list.title.width)
+                    eq(list.pickWeapon:GetText(),a.Locale.Text("panel.back"))
+                    assert(list.pickWeapon:IsVisible() and list.pickWeapon.caption:GetUnboundedStringWidth()<list.pickWeapon.width)
+                    local heading,back,previous=bounds(list.title,browser),bounds(list.pickWeapon,browser),bounds(picker.back,browser)
+                    eq(back.x+back.w,previous.x+previous.w);eq(back.y,previous.y)
+                    local edge=heading.x+heading.w
+                    for _,tab in ipairs(list.tabs) do
+                        local b=bounds(tab,browser)
+                        assert(edge<=b.x and tab.caption:GetUnboundedStringWidth()<b.w)
+                        edge=b.x+b.w
+                    end
+                    assert(edge+10<=back.x)
+                    assert(list.weaponInfo:IsVisible() and list:IsVisible() and not picker:IsShown())
+                    list.weaponInfo.scripts.OnEnter(list.weaponInfo)
+                    eq(ForeverCompletionistTooltipTextLeft2.text,a.Locale.Text("weapons.selection"))
+                    list.weaponInfo.scripts.OnLeave(list.weaponInfo)
+                    list.pickWeapon.scripts.OnClick()
+                end
+                picker.back.scripts.OnClick()
+                eq(list.scope,1);assert(list:IsVisible() and not picker:IsShown())
+                assert(not list.weaponInfo:IsVisible() and not list.pickWeapon:IsShown())
+                eq(list.title.text,a.Locale.Text("sets.tab"))
+                local last=bounds(list.tabs[#list.tabs],browser)
+                eq(last.x+last.w,browser.width-16)
+            end)
+        end
+    end)
+
+    test("Two-handed axes keep the category menu, rotate on the player and link to a boss and back in both languages",function()
+        for _,lang in ipairs({"plPL","enUS"}) do
+            session(lang,function(login)
+                local api,try,clear,sheath=C_TransmogCollection,methods.TryOn,methods.Undress,methods.SetSheathed
+                local equipped,clears,sheathed=nil,0,nil
+                function methods:TryOn(link) equipped=link end
+                function methods:Undress() clears=clears+1 end
+                function methods:SetSheathed(flag) sheathed=flag end
+                local a,send=login()
+                local shared=false
+                C_TransmogCollection={
+                    GetItemInfo=function(id)
+                        if id==6687 or (id==7717 and shared) then return 111,id+1 end
+                        if id==7717 then return 222,id+1 end
+                    end,
+                    GetAppearanceInfoBySource=function(source)
+                        return {appearanceIsCollected=source==6688}
+                    end,
+                }
+                SlashCmdList.FOREVERCOMPLETIONIST(lang=="plPL" and "bron" or "weapons")
+                local album=a.UI.chronicle.album
+                local browser=album.gear
+                browser.weaponPicker.tiles[1].scripts.OnClick()
+                local list=browser.list
+                eq(album.category,"sets");eq(list.scope,5)
+                assert(list:IsVisible() and not list.classes:IsVisible() and not list.classes.captionButton:IsVisible())
+                for _,tab in ipairs(list.tabs) do assert(tab.caption:GetUnboundedStringWidth()<tab.width) end
+                assert(list.tip:GetUnboundedStringWidth()<=list.tip.width)
+                list.next.scripts.OnClick();eq(list.page,2)
+                list.missing.captionButton.scripts.OnClick()
+                eq(list.page,1);eq(list.rows[1].entry.item,7717)
+                assert(not list.rows[1].bar:IsShown() and not list.rows[2]:IsShown())
+                list.search:SetText("Herod");list.search.scripts.OnTextChanged(list.search,true)
+                list.rows[1].scripts.OnClick(list.rows[1])
+                local page=browser.page
+                eq(equipped,"item:7717");eq(clears,0);eq(sheathed,false)
+                assert(page:IsVisible() and album.tabs.sets:IsVisible())
+                assert(page.copyText:find("#222",1,true) and page.copyText:find("#7718",1,true))
+                local pane=page.gearPane
+                eq(pane.slots[1].item,7717);assert(not pane.slots[2]:IsShown())
+                eq(page.back:GetText(),lang=="plPL" and "‹  Wróć do broni" or "‹  Back to weapons")
+                local model=pane.model
+                assert(model.width>model.height*1.35 and model.width<=pane.width-180)
+                assert(model.mouseWheelEnabled);eq(model.distanceScale,1.8)
+                model.scripts.OnMouseWheel(model,-100);eq(model.distanceScale,3)
+                model.scripts.OnMouseWheel(model,100);eq(model.distanceScale,1)
+                model.angle=1
+                model.scripts.OnMouseUp(model,"RightButton");eq(model.angle,0);eq(model.distanceScale,1.8)
+                pane.model.angle=1.2
+                shared=true
+                send("TRANSMOG_COLLECTION_UPDATED");drain()
+                eq(pane.model.angle,1.2);eq(pane.slots[1].item,7717)
+                assert(page.copyText:find("#111",1,true) and page.copyText:find("Ramtusk",1,true))
+                eq(page.actions[2].rewardItem,7717)
+                page.actions[2].action()
+                assert(page.refreshBossJournal and page.TitleText.text:find("Herod",1,true) and album.tabs.sets:IsVisible())
+                page.back.scripts.OnClick()
+                assert(page.gearPane:IsVisible());eq(page.gearPane.slots[1].item,7717)
+                page.back.scripts.OnClick()
+                assert(list:IsVisible() and list.empty:IsShown());eq(list.search:GetText(),"Herod")
+                list.tabs[1].scripts.OnClick()
+                assert(list.classes.captionButton:IsVisible() and list.rows[1].entry.weaponIndex)
+                assert(list.rows[2].entry.gearSet and list.rows[2].bar:IsShown())
+                eq(list.search:GetText(),"");assert(not list.missing:GetChecked())
+                list.tabs[5].scripts.OnClick()
+                browser.weaponPicker.tiles[1].scripts.OnClick()
+                eq(list.search:GetText(),"Herod");assert(list.missing:GetChecked())
+                list.missing.captionButton.scripts.OnClick()
+                eq(list.rows[1].entry.status,"owned")
+                eq(list.rows[1].entry.item,7717)
+                C_TransmogCollection,methods.TryOn,methods.Undress,methods.SetSheathed=api,try,clear,sheath
+            end)
+        end
+    end)
+
+    test("Weapons respect combat and a rejected preview never shows the original weapon as a new look",function()
+        session("plPL",function(login)
+            local a=login()
+            local try,clear,sheath=methods.TryOn,methods.Undress,methods.SetSheathed
+            function methods:SetSheathed() end
+            local result=2
+            function methods:TryOn() return result end
+            function methods:Undress() end
+            inCombat=true
+            SlashCmdList.FOREVERCOMPLETIONIST("BROŃ")
+            assert(not a.UI.ChronicleVisible())
+            inCombat=false
+            SlashCmdList.FOREVERCOMPLETIONIST("BROŃ")
+            local browser=a.UI.chronicle.album.gear
+            browser.weaponPicker.tiles[1].scripts.OnClick()
+            local row=browser.list.rows[1]
+            row.scripts.OnClick(row)
+            local pane=browser.page.gearPane
+            assert(pane.fallback:IsVisible() and not pane.model:IsShown())
+            browser.page.back.scripts.OnClick()
+            result=0
+            row.scripts.OnClick(row)
+            assert(pane.model:IsVisible() and not pane.fallback:IsShown())
+            methods.TryOn,methods.Undress,methods.SetSheathed=try,clear,sheath
+        end)
+    end)
+
+    test("Late weapon data refreshes the selected card without losing the item or requiring a model",function()
+        session("enUS",function(login)
+            local api,items,create=C_TransmogCollection,C_Item,CreateFrame
+            local a,send=login()
+            CreateFrame=function(kind,...)
+                if kind=="DressUpModel" then error("model unavailable") end
+                return create(kind,...)
+            end
+            local loaded,requests=false,0
+            C_Item={
+                IsItemDataCachedByID=function(id) return id~=7717 or loaded end,
+                RequestLoadItemDataByID=function(id) if id==7717 then requests=requests+1 end end,
+                GetItemNameByID=function(id) if id==7717 and loaded then return "Cached axe" end end,
+            }
+            C_TransmogCollection={GetItemInfo=function(id)
+                if id==7717 and loaded then return 112,5000 end
+            end,PlayerHasTransmogByItemInfo=function() return true end}
+            SlashCmdList.FOREVERCOMPLETIONIST("broń")
+            local browser=a.UI.chronicle.album.gear
+            browser.weaponPicker.tiles[1].scripts.OnClick()
+            browser.refresh();eq(requests,1)
+            local row=browser.list.rows[2]
+            row.scripts.OnClick(row)
+            local page=browser.page
+            eq(page.TitleText.text,"Ravager");assert(page.gearPane.fallback:IsShown())
+            loaded=true;send("ITEM_DATA_LOAD_RESULT",7717,true);drain()
+            eq(page.TitleText.text,"Cached axe");assert(page.copyText:find("#112",1,true))
+            eq(a.WeaponLooks.List(false,"Ravager")[1].item,7717)
+            eq(a.WeaponLooks.List(false,"#7717")[1].name,"Cached axe")
+            eq(page.gearPane.slots[1].item,7717);eq(requests,1)
+            C_TransmogCollection,C_Item,CreateFrame=api,items,create
         end)
     end)
 
@@ -13023,7 +13628,8 @@ do
             ui.OpenChronicle()
             ui.chronicle.album.selectCategory("sets")
             local browser=ui.chronicle.album.gear
-            local first=browser.list.rows[1]
+            local first=browser.list.rows[2]
+            assert(first.entry.gearSet)
             first.scripts.OnClick(first)
             local embedded=browser.page.gearPane
             assert(embedded.model.height<standalone.model.height)

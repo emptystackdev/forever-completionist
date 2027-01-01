@@ -535,7 +535,7 @@ function UI.RenderDungeons()
     local catalog, list, zones = adapter.DungeonList(), {}, {}
     local query = (UI.dungeonQuery or ""):lower()
     for _, dungeon in ipairs(catalog) do
-        if dungeon.name:lower():find(query, 1, true) or tostring(dungeon.id):find(query, 1, true) then
+        if adapter.MatchesZone(dungeon.id, dungeon.name, query, true) then
             list[#list + 1] = dungeon
         end
     end
@@ -1445,7 +1445,7 @@ function UI.RenderZones()
     local query = (f.query or ""):lower()
     f.searchHint:SetShown(query == "")
     for _, z in ipairs(f.list or {}) do
-        if query == "" or z.name:lower():find(query, 1, true) or tostring(z.id):find(query, 1, true) then
+        if query == "" or KH.Adapter.MatchesZone(z.id, z.name, query) then
             list[#list + 1] = z
         end
     end
@@ -5708,35 +5708,216 @@ function UI.CreateGearPanel(frame, text)
         list.page = 1
         panel.refresh()
     end
-    text(list, "GameFontNormal", 16, -14, 158, 19):SetText(L("sets.tab"))
-    for index, key in ipairs(KH.GearSets.scopes) do
+    list.title = text(list, "GameFontNormal", 16, -14, 158, 19)
+    local scopes = {unpack(KH.GearSets.scopes)}
+    scopes[#scopes+1] = "weapons.tab"
+    local function selectScope(index, page)
+        local weapons = index == #scopes
+        if weapons ~= (list.scope == #scopes) then
+            local query, missing = list.search:GetText(), list.missing:GetChecked()
+            list.search:SetText(list.otherQuery or "")
+            list.missing:SetChecked(list.otherMissing == true)
+            list.otherQuery, list.otherMissing = query, missing
+        end
+        list.scope, list.page = index, page or 1
+        panel.refresh()
+    end
+    -- Keep the weapon categories inside the Chronicle, with no second window.
+    local picker = CreateFrame("Frame", nil, panel)
+    picker:SetAllPoints()
+    picker:Hide()
+    panel.weaponPicker, picker.tiles = picker, {}
+    text(picker, "GameFontNormal", 16, -14, width - 190, 18):SetText(L("weapons.choose"))
+    text(picker, "GameFontDisableSmall", 16, -44, width, 11):SetText(L("weapons.browse"))
+    local looks = KH.WeaponLooks
+    local function showCount(tile, counts)
+        tile.count:SetText(looks.Fraction(counts))
+        if not counts or counts.verified == 0 then
+            tile.count:SetTextColor(.76, .70, .59)
+        elseif counts.owned == counts.verified and counts.unknown == 0 then
+            tile.count:SetTextColor(.63, .82, .64)
+        else
+            tile.count:SetTextColor(.99, .80, .48)
+        end
+    end
+
+    -- The All row and the type picker share a single, interruptible scan.
+    local pending
+    local function fillNext()
+        pending = false
+        local all = list:IsVisible() and list.scope == 1 and not list.search:GetText():find("%S")
+        if not picker:IsVisible() and not all then return end
+        for i, tile in ipairs(picker.tiles) do
+            if not looks.Counts(i, true) then
+                showCount(tile, looks.Counts(i))
+                if i < #picker.tiles then
+                    pending = true
+                    C_Timer.After(0, fillNext)
+                    return
+                end
+                break
+            end
+        end
+        if all then panel.refresh() end
+    end
+    local function requestCounts()
+        if not pending then
+            pending = true
+            C_Timer.After(0, fillNext)
+        end
+    end
+    local function refreshPicker()
+        for i, tile in ipairs(picker.tiles) do
+            local counts = looks.Counts(i, true)
+            if counts then showCount(tile, counts) else requestCounts() end
+            tile.selected:SetShown(i == list.family)
+        end
+    end
+
+    function panel.showWeapons()
+        -- A type list is a child of the picker. Going up from it must
+        -- not replace the original sets tab with the list we just left.
+        if list.scope ~= #scopes then
+            picker.returnScope, picker.returnPage = list.scope, list.page
+        end
+        if panel.page then panel.page:Hide() end
+        list:Hide()
+        picker:Show()
+        refreshPicker()
+    end
+    picker.back = button(picker, L("panel.back"), 16 + width - 150, -10, 150, function()
+        picker:Hide()
+        list:Show()
+        selectScope(picker.returnScope or 1, picker.returnPage)
+    end)
+    local columns = math.floor((width - 10) / 2)
+    for i, family in ipairs(KH.WeaponLooks.families) do
+        local tile = button(picker, "", 16 + (i-1)%2 * (columns+10), -68 - math.floor((i-1)/2)*47,
+            columns, function()
+                if InCombatLockdown() then return end
+                local changed = list.family ~= i
+                list.family = i
+                picker:Hide()
+                list:Show()
+                if changed then
+                    if list.scope == #scopes then list.search:SetText("") else list.otherQuery = "" end
+                end
+                if list.scope ~= #scopes or changed then selectScope(#scopes) else panel.refresh() end
+            end, "action")
+        tile:SetHeight(43)
+        Skin.CardAction(tile)
+        tile.icon = Skin.FramedIcon(tile, 3, -2, 39)
+        tile.icon:SetTexture(Skin.CollectionIcon("weapons",{item=family.icon}))
+        tile.icon:SetTexCoord(.07,.93,.07,.93)
+        tile.name = text(tile, "GameFontHighlight", 50, -12, columns - 174, 13)
+        tile.name:SetText(looks.Title(i))
+        tile.count = text(tile, "GameFontNormal", columns - 115, -13, 82, 12)
+        tile.count:SetJustifyH("RIGHT")
+        showCount(tile, nil)
+        tile.arrow = Skin.RightArrow(tile, 10)
+        selectionMarker(tile)
+        picker.tiles[i] = tile
+    end
+    local backWidth = 96
+    list.pickWeapon = button(list, L("panel.back"), 16 + width - backWidth, -10, backWidth, panel.showWeapons)
+    for index, key in ipairs(scopes) do
         local tab = button(list, L(key), 0, 0, 1, function()
-            list.scope = index
-            reset()
+            if index == #scopes then return panel.showWeapons() end
+            selectScope(index)
         end, "tab", 13)
         selectionMarker(tab)
         list.tabs[index] = tab
     end
-    fitTabRow(list.tabs, 180, -10, width - 164, 14)
+    local function layoutHeader(weapons)
+        local title = weapons and looks.Title(list.family) or L("sets.tab")
+        if list.title:GetText() == title then return end
+        list.title:SetText(title)
+        list.title:SetFont(Skin.FontPath(), 19, "")
+        if list.title:GetUnboundedStringWidth() > list.title:GetWidth() then
+            list.title:SetFont(Skin.FontPath(), 16, "")
+        end
+        list.pickWeapon:SetShown(weapons)
+        fitTabRow(list.tabs, 180, -10, width - 164 - (weapons and backWidth + 10 or 0), 14)
+    end
     Skin.Divider(list, 16, -41, width)
     list.search = edit(list, 16, -51, 284, L("sets.search"), reset)
     list.searchHint = text(list.search, "GameFontDisableSmall", 8, -4, 268, 11)
-    list.searchHint:SetText(L("sets.search"))
+    list.search:SetScript("OnEnter", function(self)
+        UI.ShowTooltip(self, list.searchHint:GetText(), {L("search.by_name_or_id")})
+    end)
     list.missing = preferenceCheck(list, L("pets.only_missing"), 314, -51, 119, reset)
     list.classes = preferenceCheck(list, L("sets.classes"), 464, -51, 135, reset)
+    local info = CreateFrame("Frame", nil, list)
+    list.weaponInfo = info
+    info:SetPoint("TOPLEFT", 464, -51)
+    info:SetSize(width - 448, 22)
+    info:EnableMouse(true)
+    rowIcon(info, "info", 18, 0)
+    info.label = text(info, "GameFontHighlightSmall", 23, -4, info:GetWidth() - 23, 11)
+    info:SetScript("OnEnter", function(self)
+        UI.ShowTooltip(self, L("weapons.about"), {
+            L("weapons.selection"), L("weapons.shared"), L("weapons.verified"),
+        })
+    end)
+    info:SetScript("OnLeave", UI.HideTooltip)
+    info:SetScript("OnHide", UI.HideTooltip)
     list.tip = text(list, "GameFontDisableSmall", 16, -85, width - 114, 11)
     list.count = text(list, "GameFontNormal", 16 + width - 110, -84, 110, 12)
     list.count:SetJustifyH("RIGHT")
-    list:SetScript("OnHide", function() list.search:ClearFocus() end)
+    local search
+    list:SetScript("OnHide", function()
+        list.search:ClearFocus()
+        if search and not search.done then search = nil end
+    end)
+
+    -- While browsing, put a single route into the weapon wardrobe above
+    -- the sets. A search instead returns individual, directly usable looks.
+    local function includeWeapons(rows, query, missing)
+        if not query:find("%S") then
+            search = nil
+            local counts = looks.Overview()
+            if not counts then requestCounts() end
+            if not missing or (counts and counts.verified > counts.owned) then
+                local verified = counts and counts.verified or 0
+                local done = counts and counts.owned or 0
+                local status = done < verified and "missing" or
+                    (verified > 0 and counts.unknown == 0 and "owned" or "unknown")
+                table.insert(rows, 1, {weaponIndex=true, name=L("weapons.choose"),
+                    group=L("weapons.allTypes",#looks.families), status=status, counts=counts,
+                    percent=verified > 0 and math.floor(100 * done / verified) or nil})
+            end
+            return not counts
+        end
+        local same = search and search.query == query and search.missing == missing
+        if not same or search.revision ~= looks.revision then
+            local current = {query=query,missing=missing,revision=looks.revision,rows=same and search.rows or {}}
+            search = current
+            local function active()
+                return search == current and list:IsVisible() and list.scope == 1
+            end
+            local function finished(matches)
+                if not active() then return end
+                current.rows, current.done = matches, true
+                panel.refresh()
+            end
+            local matches = looks.SearchAll(query, missing, active, finished)
+            if matches then current.rows, current.done = matches, true end
+        end
+        for _, row in ipairs(search.rows) do rows[#rows+1] = row end
+        return not search.done
+    end
 
     function panel.open()
         if panel.page then panel.page:Hide() end
+        picker:Hide()
         list:Show()
         panel.refresh()
     end
     local function openRow(self)
         if not self.entry or InCombatLockdown() then return end
+        if self.entry.weaponIndex then return panel.showWeapons() end
         list:Hide()
+        if self.entry.weapon then return UI.OpenWeaponLook(self.entry.item, panel.open, panel) end
         UI.OpenGearSet(self.entry, panel.open, panel, list.missing:GetChecked() == true)
     end
     for i = 1, 8 do
@@ -5768,36 +5949,76 @@ function UI.CreateGearPanel(frame, text)
     list.pages:SetJustifyH("CENTER")
 
     function panel.refresh()
+        if picker:IsShown() then return refreshPicker() end
         if not list:IsShown() then
             local page = panel.page
             if page and page.refreshGearSet then page.refreshGearSet() end
             return
         end
         local query = list.search:GetText() or ""
-        local rows, counts = KH.GearSets.List(false, list.missing:GetChecked(), query, false,
-            list.scope, list.classes:GetChecked())
+        local weapons = list.scope == #scopes
+        local all = list.scope == 1
+        -- Retain the All results while browsing weapon types so the
+        -- pager can restore the original page before the next refresh.
+        if not all and not weapons then search = nil end
+        local countWidth = all and 164 or 110
+        list.tip:SetWidth(width - countWidth - 4)
+        list.count:SetWidth(countWidth)
+        list.count:ClearAllPoints()
+        list.count:SetPoint("TOPRIGHT", -16, -84)
+        layoutHeader(weapons)
+        list.searchHint:SetText(L(weapons and "weapons.search" or all and "weapons.allSearch" or "sets.search"))
         list.searchHint:SetShown(query == "")
-        list.tip:SetText(L(counts.ready and "sets.tip" or "sets.waiting"))
-        list.count:SetText(counts.ready and L("chronicle.fraction",counts.owned,counts.target) or "—")
+        list.classes:SetShown(not weapons)
+        list.classes.captionButton:SetShown(not weapons)
+        info:SetShown(weapons)
+        local rows, counts, loading
+        if weapons then
+            rows, counts = KH.WeaponLooks.List(list.missing:GetChecked(), query, list.family)
+            info.label:SetText(L("weapons.sample", counts.items))
+            list.tip:SetText(L("weapons.tip", counts.unknown))
+            list.count:SetText(looks.Fraction(counts))
+        else
+            rows, counts = KH.GearSets.List(false, list.missing:GetChecked(), query, false,
+                list.scope, list.classes:GetChecked())
+            if all then loading = includeWeapons(rows, query, list.missing:GetChecked() == true) end
+            list.tip:SetText(L(loading and "weapons.reading" or all and "weapons.allTip"
+                or counts.ready and "sets.tip" or "sets.waiting"))
+            local total = counts.ready and L("chronicle.fraction",counts.owned,counts.target) or "—"
+            list.count:SetText(all and (L("sets.tab") .. "  ·  " .. total) or total)
+        end
         for i, tab in ipairs(list.tabs) do
             tab.selected:SetShown(i == list.scope)
             tab:SetEnabled(i ~= list.scope)
         end
-        list.empty:SetShown(#rows == 0)
-        list.empty:SetText(L(query:find("%S") and "search.no_matches" or "sets.empty"))
+        list.empty:SetShown(#rows == 0 and not loading)
+        list.empty:SetText(L(query:find("%S") and "search.no_matches" or weapons and "weapons.empty"
+            or all and "weapons.allEmpty" or "sets.empty"))
         local offset = collectionPage(list,#rows)
         for i, row in ipairs(list.rows) do
             local entry = rows[offset+i]
             row.entry = entry
             row:SetShown(entry ~= nil)
             if entry then
+                if entry.weapon then KH.GearSets.Request(entry.item) end
                 row.name:SetText(entry.name)
                 row.group:SetText(entry.group)
-                row.icon:SetTexture(Skin.CollectionIcon("sets",entry))
+                row.icon:SetTexture(Skin.CollectionIcon((entry.weapon or entry.weaponIndex) and "weapons" or "sets",entry))
                 Skin.SetIcon(row.status,entry.status == "owned" and "done" or entry.status == "missing" and "available" or "blocked")
-                row.progress:SetText(L("chronicle.fraction",entry.done,entry.total) .. "  ·  " ..
-                    (entry.unknown > 0 and "?" or entry.percent .. "%"))
-                Skin.SetMeterProgress(row.bar, entry.unknown == 0 and entry.percent or nil)
+                local meter = not entry.weapon and (not entry.weaponIndex or entry.percent ~= nil)
+                row.bar:SetShown(meter)
+                row.progress:ClearAllPoints()
+                row.progress:SetPoint("TOPLEFT", width - 159, meter and -5 or -13)
+                if entry.weaponIndex then
+                    row.progress:SetText(looks.Fraction(entry.counts))
+                    Skin.SetMeterProgress(row.bar, entry.percent)
+                elseif entry.weapon then
+                    row.progress:SetText(L("sets." .. entry.status))
+                else
+                    row.progress:SetText(L("chronicle.fraction",entry.done,entry.total) .. "  ·  " ..
+                        (entry.unknown > 0 and "?" or entry.percent .. "%"))
+                    Skin.SetMeterProgress(row.bar, entry.unknown == 0 and entry.percent or nil)
+                end
             end
         end
     end

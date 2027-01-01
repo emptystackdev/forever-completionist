@@ -281,8 +281,10 @@ end
 
 SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
     if not started then init() end
-    msg = string.lower(msg or "")
-    local command, value = string.match(msg, "^(%S*)%s*(.*)$")
+    -- Locale-dependent string.lower can corrupt individual UTF-8 bytes in /fc broń.
+    local command, value = string.match(msg or "", "^(%S*)%s*(.*)$")
+    command = command:gsub("[A-Z]", string.lower):gsub("Ń","ń")
+    value = value:gsub("[A-Z]", string.lower)
     if command == "reset" then
         KH.settings.position = nil; KH.settings.visible = true
         if KH.UI.ChronicleVisible() then KH.UI.chronicle:Hide() end
@@ -331,6 +333,7 @@ SlashCmdList.FOREVERCOMPLETIONIST = function(msg)
     elseif command == "recipes" or command == "przepisy" then KH.UI.ShowCompact("recipes")
     elseif command == "tabards" or command == "tabardy" then KH.UI.ShowCompact("tabards")
     elseif command == "sets" or command == "zestawy" then KH.UI.ShowCompact("sets")
+    elseif command == "weapons" or command == "bron" or command == "broń" then KH.UI.OpenWeaponLooks()
     elseif command == "news" or command == "nowosci" then KH.WhatsNew.Show()
     elseif command == "keys" or command == "klucze" then KH.UI.ShowCompact("keys")
     elseif command == "explore" or command == "eksploracja" then KH.UI.ShowCompact("exploration")
@@ -358,6 +361,7 @@ end
 local dirty, refreshQueued = {}, false
 local function collectionChanged(view)
     if not started then return end
+    if view == "sets" then KH.WeaponLooks.InvalidateCounts() end
     -- Keep journal callbacks synchronous while browsing a collection.
     -- Legacy criteria and wardrobe item data arrive in bursts. Refresh them once per batch.
     if view ~= "exploration" and view ~= "sets" and not InCombatLockdown() and KH.UI.HasVisibleWindow() then
@@ -464,6 +468,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "TOYS_UPDATED" then
         collectionChanged("toys")
     elseif event == "PLAYER_ENTERING_WORLD" then
+        KH.WeaponLooks.InvalidateCounts()
         dungeonLocationDirty = true
         if started then
             KH.WhatsNew.Schedule()

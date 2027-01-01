@@ -2,7 +2,7 @@
 
 Brakuje Ci jednego questa do 100% strefy? Otwórz Kronikę, znajdź brakujące zadanie i sprawdź, gdzie je zacząć. Porównuj postępy swoich postaci, uzupełniaj kolekcje i zdobywaj osiągnięcia.
 
-Wersja 0.46.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
+Wersja 0.47.0. **Strefa** pokazuje questy i postęp wybranej krainy. **Postęp** pokazuje statystyki całej postaci. **Zaległe** zbiera nieukończone zadania ze wszystkich stref. Wyszukiwarka w nagłówku znajduje questy ze wszystkich stref i dungeonów po nazwie, strefie lub ID.
 
 **Jak dotrzeć** podpowiada drogę w 105 zadaniach. W 102 z nich możesz zaznaczyć nowe punkty na mapie. W **The Twin Bears** (#92066) wybierz najpierw bramę w Azsharze, potem portal w tunelu. W **Deviate Hides** (#1486) karta wskaże górną grotę przy odbiorze i oddaniu zadania, a główne wejście podczas polowania. Po oddaniu zadania wskazówki znikną.
 
@@ -81,6 +81,8 @@ W zakładce **Kolekcje** kliknij nazwę bieżącej kolekcji i wybierz kafelek. A
 W **Ustawieniach → Ikony książek na mapie** wybierz **Wszystkie** (domyślnie), **Brakujące** lub **Ukryte**. Wybór dotyczy mapy i minimapy tej postaci. Lista książek ma własne filtry.
 
 Kliknij **Otwórz Kronikę → Postęp → Zestawy**, żeby przejrzeć garderobę i karty bossów. W małym oknie wybierz **Kolekcje → Zestawy** (`/fc zestawy`). Przeciągnij postać, aby ją obrócić. Kliknij część zestawu, żeby znaleźć bossa, etap zadania lub sprzedawcę PvP. Filtr brakujących pomija wyglądy ze znakiem zapytania. Do osiągnięć za 1, 3 i 5 zestawów liczą się zestawy klasy i typu pancerza postaci. Wybór wszystkich klas służy do przeglądania.
+
+**Wyglądy broni.** Wybierz **Kronika → Postęp → Zestawy → Broń** lub poza walką wpisz `/fc bron`. Wybierz jedną z 18 kategorii. Katalog zawiera 2472 przedmioty, w tym tarcze i broń do drugiej ręki. Gra może podać dodatkowe pozycje. Szukaj po nazwie, ID przedmiotu, bossie lub dungeonie. Przeciągnij postać, aby ją obrócić. Kółko myszy zmienia zbliżenie, a prawy przycisk przywraca widok. Kliknij łup bossa, by otworzyć jego kartę. Przedmioty o wspólnym ID wyglądu liczą się raz. Niesprawdzone wpisy pomijamy w liczniku i filtrze braków. Lista nie wpływa na osiągnięcia ani procent ukończenia.
 
 Okno **Co nowego** pojawia się po aktualizacji raz na konto. Otwórz je ponownie poleceniem `/fc nowosci` lub `/fc news`.
 
@@ -204,6 +206,8 @@ Select **Before you go** in the zone picker or type **`/fc prep`**. Search all w
 Results depend on Questie’s location data and your character’s progress. An empty plan means no matching quests were found for this character. Check the zone’s own quest list for completion.
 
 Choose **Open Chronicle → Progress → Gear sets** or open the compact list with `/fc sets`. Drag to rotate the outfit preview. Select a piece to check its boss, quest or PvP vendor. The wardrobe tracks unlocked appearances. Unverified pieces show a question mark and stay out of **Only missing**. Your class and armor type determine which sets count toward the three achievements. **All classes** expands browsing within your faction.
+
+**Weapon appearances.** In **Chronicle → Progress → Gear sets → Weapons** or with `/fc weapons` outside combat, choose from 18 categories covering 2,472 items, including shields and off-hands. The game may supply additional items. Search by item name, item ID, boss or dungeon. Drag to rotate, scroll to zoom and right-click to reset. Select a boss drop to open the journal. Items sharing an appearance ID count once. Unverified entries stay out of **Only missing** and the verified total. This list has no effect on achievements or completion.
 
 **What’s new** appears once per account after this update. Type `/fc news` to open it again.
 

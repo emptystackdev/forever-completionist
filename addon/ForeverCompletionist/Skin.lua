@@ -119,6 +119,7 @@ end
 local collectionIcons = {
     rares = "Ability_Hunter_SniperShot",
     flights = "Ability_Mount_Wyvern_01",
+    weapons = "INV_Axe_04",
     sets = "INV_Chest_Chain_03",
     exploration = "INV_Misc_Map_01",
     books = "INV_Misc_Book_09", companions = "INV_Box_PetCarrier_01", mounts = "Ability_Mount_RidingHorse",

@@ -39,22 +39,27 @@ function Tabards.OnItemData(id, success)
     return true
 end
 
-local function ownership(id)
+-- Keep the visual and the item's source from the same wardrobe read.
+-- A different item may have unlocked this appearance.
+function Tabards.AppearanceState(id, appearance, source)
     local wardrobe = C_TransmogCollection
-    if not wardrobe then return end
-    if wardrobe.GetItemInfo then
-        local appearance, source = wardrobe.GetItemInfo(id)
-        if source and source > 0 and wardrobe.GetAppearanceInfoBySource then
-            local info = wardrobe.GetAppearanceInfoBySource(source)
-            if info and type(info.appearanceIsCollected) == "boolean" then return info.appearanceIsCollected end
-        end
-        if not appearance or appearance == 0 then return end
+    if type(source) == "number" and source > 0 and wardrobe.GetAppearanceInfoBySource then
+        local info = wardrobe.GetAppearanceInfoBySource(source)
+        if info and type(info.appearanceIsCollected) == "boolean" then return info.appearanceIsCollected end
     end
+    if wardrobe.GetItemInfo and (not appearance or appearance == 0) then return end
     if wardrobe.PlayerHasTransmogByItemInfo then
         local known = wardrobe.PlayerHasTransmogByItemInfo(id)
         if type(known) == "boolean" then return known end
     end
     if wardrobe.PlayerHasTransmog then return wardrobe.PlayerHasTransmog(id) end
+end
+
+local function ownership(id)
+    local wardrobe = C_TransmogCollection
+    if not wardrobe then return end
+    if wardrobe.GetItemInfo then return Tabards.AppearanceState(id, wardrobe.GetItemInfo(id)) end
+    return Tabards.AppearanceState(id)
 end
 
 Tabards.AppearanceOwned = ownership
