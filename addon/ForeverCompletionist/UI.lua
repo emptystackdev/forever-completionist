@@ -5813,7 +5813,8 @@ function UI.CreateGearPanel(frame, text)
         selectionMarker(tile)
         picker.tiles[i] = tile
     end
-    list.pickWeapon = button(list, "", 16, -9, 150, panel.showWeapons, "standard", 12)
+    local backWidth = 96
+    list.pickWeapon = button(list, L("panel.back"), 16 + width - backWidth, -10, backWidth, panel.showWeapons)
     for index, key in ipairs(scopes) do
         local tab = button(list, L(key), 0, 0, 1, function()
             if index == #scopes then return panel.showWeapons() end
@@ -5822,7 +5823,17 @@ function UI.CreateGearPanel(frame, text)
         selectionMarker(tab)
         list.tabs[index] = tab
     end
-    fitTabRow(list.tabs, 180, -10, width - 164, 14)
+    local function layoutHeader(weapons)
+        local title = weapons and looks.Title(list.family) or L("sets.tab")
+        if list.title:GetText() == title then return end
+        list.title:SetText(title)
+        list.title:SetFont(Skin.FontPath(), 19, "")
+        if list.title:GetUnboundedStringWidth() > list.title:GetWidth() then
+            list.title:SetFont(Skin.FontPath(), 16, "")
+        end
+        list.pickWeapon:SetShown(weapons)
+        fitTabRow(list.tabs, 180, -10, width - 164 - (weapons and backWidth + 10 or 0), 14)
+    end
     Skin.Divider(list, 16, -41, width)
     list.search = edit(list, 16, -51, 284, L("sets.search"), reset)
     list.searchHint = text(list.search, "GameFontDisableSmall", 8, -4, 268, 11)
@@ -5948,10 +5959,7 @@ function UI.CreateGearPanel(frame, text)
         list.count:SetWidth(countWidth)
         list.count:ClearAllPoints()
         list.count:SetPoint("TOPRIGHT", -16, -84)
-        list.title:SetShown(not weapons)
-        list.title:SetText(L("sets.tab"))
-        list.pickWeapon:SetShown(weapons)
-        if weapons then list.pickWeapon:SetText("‹  " .. KH.WeaponLooks.Title(list.family)) end
+        layoutHeader(weapons)
         list.searchHint:SetText(L(weapons and "weapons.search" or all and "weapons.allSearch" or "sets.search"))
         list.searchHint:SetShown(query == "")
         list.classes:SetShown(not weapons)

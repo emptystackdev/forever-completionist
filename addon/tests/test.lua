@@ -12897,7 +12897,8 @@ do
                 local picker=album.gear.weaponPicker
                 assert(picker:IsVisible() and #picker.tiles==18)
                 picker.tiles[1].scripts.OnClick()
-                eq(list.pickWeapon:GetText(),"‹  "..alt.Locale.Text("weapons.type.TwoHAxe"))
+                eq(list.title:GetText(),alt.Locale.Text("weapons.type.TwoHAxe"))
+                eq(list.pickWeapon:GetText(),alt.Locale.Text("panel.back"))
                 assert(list:IsVisible() and list.rows[1].entry.weapon)
             end)
         end
@@ -13337,7 +13338,19 @@ do
                     assert(title.x+title.w+6<=count.x and count.x+count.w+6<=arrow.x)
                     tile.scripts.OnClick()
                     eq(list.family,i);eq(list.rows[1].entry.family,i)
-                    eq(list.pickWeapon:GetText(),"‹  "..tile.name.text)
+                    eq(list.title:GetText(),tile.name.text)
+                    assert(list.title:IsVisible() and list.title:GetUnboundedStringWidth()<=list.title.width)
+                    eq(list.pickWeapon:GetText(),a.Locale.Text("panel.back"))
+                    assert(list.pickWeapon:IsVisible() and list.pickWeapon.caption:GetUnboundedStringWidth()<list.pickWeapon.width)
+                    local heading,back,previous=bounds(list.title,browser),bounds(list.pickWeapon,browser),bounds(picker.back,browser)
+                    eq(back.x+back.w,previous.x+previous.w);eq(back.y,previous.y)
+                    local edge=heading.x+heading.w
+                    for _,tab in ipairs(list.tabs) do
+                        local b=bounds(tab,browser)
+                        assert(edge<=b.x and tab.caption:GetUnboundedStringWidth()<b.w)
+                        edge=b.x+b.w
+                    end
+                    assert(edge+10<=back.x)
                     assert(list.weaponInfo:IsVisible() and list:IsVisible() and not picker:IsShown())
                     list.weaponInfo.scripts.OnEnter(list.weaponInfo)
                     eq(ForeverCompletionistTooltipTextLeft2.text,a.Locale.Text("weapons.selection"))
@@ -13348,6 +13361,9 @@ do
                 eq(list.family,18);assert(list:IsVisible())
                 list.tabs[1].scripts.OnClick()
                 assert(not list.weaponInfo:IsVisible() and not list.pickWeapon:IsShown())
+                eq(list.title.text,a.Locale.Text("sets.tab"))
+                local last=bounds(list.tabs[#list.tabs],browser)
+                eq(last.x+last.w,browser.width-16)
             end)
         end
     end)
